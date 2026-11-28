@@ -50,7 +50,6 @@ cdef extern from "../core/klein_solve.h":
     ctypedef void (*klein_zgges_fn)()
     ctypedef void (*sdsge_dgeqrf_fn)()
     ctypedef void (*sdsge_dormqr_fn)()
-    int64_t sdsge_pencil_dim(const signed char *incidence, int64_t n_var)
     ctypedef void (*sdsge_ztgexc_fn)()
 
     ctypedef struct klein_spec:
@@ -292,16 +291,6 @@ cdef extern from "estimation.h":
         double *se
         int64_t cov_status
 
-    arena_size sdsge_linear_obj_arena_size(
-        int64_t n_var, int64_t n_state, int64_t n_ctrl, int64_t n_par,
-        int64_t n_exog, int64_t n_obs, int64_t nd) nogil
-    arena_size sdsge_extended_obj_arena_size(
-        int64_t n_var, int64_t n_state, int64_t n_ctrl, int64_t n_par,
-        int64_t n_exog, int64_t n_obs, int64_t nd) nogil
-    arena_size sdsge_unscented_obj_arena_size(
-        int64_t n_var, int64_t n_state, int64_t n_ctrl, int64_t n_par,
-        int64_t n_exog, int64_t n_obs, int64_t nd) nogil
-
     void sdsge_init_params(double *params, const double *base_params,
                            int64_t n_par) nogil
     double sdsge_logprior_at(const sdsge_obj_common *base,
@@ -319,14 +308,9 @@ cdef extern from "estimation.h":
     double sdsge_post_extended(const double *x, void *ctx) noexcept nogil
     double sdsge_post_unscented(const double *x, void *ctx) noexcept nogil
 
-    arena_size sdsge_run_estimation_work_size(const sdsge_estimation_options *opt,
-                                              int64_t n_theta, int64_t L, int64_t K
-                                              ) noexcept nogil
     void sdsge_run_estimation(void *ctx, int64_t n_theta, double *theta,
                               const sdsge_estimation_options *opt,
                               sdsge_estimation_result *out) noexcept nogil
-    void sdsge_lk_max_dims(const sdsge_cov_spec *qspec, const sdsge_cov_spec *rspec,
-                           int64_t *lmax, int64_t *kmax) noexcept nogil
 
 cdef extern from "mcmc.h":
     ctypedef struct sdsge_mcmc_options:
@@ -374,3 +358,10 @@ cdef extern from "mcmc.h":
                            sdsge_mcmc_buffers *buf,
                            sdsge_mcmc_result *out, double *wall_t,
                            double *init_t, double *work) nogil
+
+cdef extern from "ctx_fill.h":
+    arena_size sdsge_obj_ctx_block_size(const sdsge_obj_ctx *ctx, int mode,
+                                        const sdsge_estimation_options *opt) nogil
+    void sdsge_obj_ctx_fill(sdsge_obj_ctx *ctx, int mode,
+                            const sdsge_estimation_options *opt,
+                            double *fblock, int64_t *iblock, const double *y) nogil
