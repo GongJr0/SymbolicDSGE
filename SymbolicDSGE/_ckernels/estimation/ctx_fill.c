@@ -107,7 +107,7 @@ static void sdsge_fill_solve2_outputs(sdsge_solve2 *o, const klein_spec *sp,
   const i64 n2 = 3 * nv + ne;
   o->f_xx = f;
   f += nv * n2 * n2;
-  o->bx = f + nv * n2 * n2;
+  o->bx = f;
   f += ns * ne;
   o->gxx = f;
   f += nc * ns * ns;
