@@ -196,8 +196,9 @@ typedef struct {
  * theta has length n_theta. `has_priors` selects the posterior objective.
  * The caller owns theta, options, and all bound buffers for the call.
  * sdsge_run_estimation_work_size produces the sizers for base.{work, iwork}. */
-arena_size sdsge_run_estimation_work_size(const sdsge_estimation_options *opt,
-                                          i64 n_theta, i64 L, i64 K);
+arena_size sdsge_run_estimation_work_size(sdsge_estimation_method method, i64 m,
+                                          int compute_cov, i64 n_theta, i64 L,
+                                          i64 K);
 void sdsge_run_estimation(void *ctx, i64 n_theta, f64 *SDSGE_RESTRICT theta,
                           const sdsge_estimation_options *opt,
                           sdsge_estimation_result *out);

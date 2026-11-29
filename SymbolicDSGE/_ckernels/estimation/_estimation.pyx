@@ -156,7 +156,7 @@ cdef const double *_fill_P0(sdsge_obj_common *b, object kf_dto,
 # --- filter input fills -----------------------------------------------------
 #
 # One per mode, writing the input struct's static fields in field order. Its
-# buffers, the solve-output aliases, Q/R and `y` are pointed by the block fill.
+# buffers, the solve-output aliases, and Q/R are pointed by the block bind.
 
 cdef void _fill_kf(sdsge_linear_ctx *c, object kf_dto, object sol_dto,
                    list hold) except *:
@@ -167,6 +167,7 @@ cdef void _fill_kf(sdsge_linear_ctx *c, object kf_dto, object sol_dto,
     c.kf_ctx.m = <int64_t>kf_dto.n_obs
     c.kf_ctx.k = <int64_t>sol_dto.n_exog
     c.kf_ctx.T = <int64_t>kf_dto.T
+    c.kf_ctx.y = _f64p2(kf_dto.y_reordered, hold)
     c.kf_ctx.P0 = _fill_P0(&c.base, kf_dto, hold)
     c.kf_ctx.symmetrize = <int>bool(kf_dto.symmetrize)
     c.kf_ctx.joseph_cov = <int>bool(kf_dto.joseph_cov)
@@ -178,6 +179,7 @@ cdef void _fill_ekf(sdsge_extended_ctx *c, object kf_dto, object sol_dto,
                     list hold) except *:
     c.ekf_ctx.meas = <meas_fn><void*><size_t>kf_dto.meas_addr
     c.ekf_ctx.jac = <meas_fn><void*><size_t>kf_dto.jac_addr
+    c.ekf_ctx.y = _f64p2(kf_dto.y_reordered, hold)
     c.ekf_ctx.P0 = _fill_P0(&c.base, kf_dto, hold)
     c.ekf_ctx.T = <int64_t>kf_dto.T
     c.ekf_ctx.n = <int64_t>sol_dto.n_var
@@ -195,6 +197,7 @@ cdef void _fill_ukf(sdsge_unscented_ctx *c, object kf_dto,
     c.solve_ctx.bc_residual = <bc_residual_fn><void*><size_t>sol_dto.bc_residual_addr
 
     c.ukf_ctx.meas = <meas_fn><void*><size_t>kf_dto.meas_addr
+    c.ukf_ctx.obs = _f64p2(kf_dto.y_reordered, hold)
     c.ukf_ctx.P0 = _fill_P0(&c.base, kf_dto, hold)
     c.ukf_ctx.T = <int64_t>kf_dto.T
     c.ukf_ctx.n_state = <int64_t>sol_dto.n_state
@@ -277,18 +280,36 @@ cdef void *_get_obj_ctx(object ctx_dto, str mode, list hold,
 # --- block allocation --------------------------------------------------------
 #
 # The mutable half of a statically filled ctx is one f64 and one i64 block,
-# sized and pointed by ctx_fill. The f64 block is zeroed because x0 and the
-# unscented P0's padding rows are read but never written. A NULL `opt` reserves
-# no optimizer workspace.
+# pointed by the bind.  The f64 block is zeroed because x0 and the unscented
+# P0's padding rows are read but never written, and params are seeded here once
+# it has pointed them.
 
 cdef void _alloc_block(sdsge_obj_ctx *ctx, int filter_mode,
-                       const sdsge_estimation_options *opt, object kf_dto,
+                       const sdsge_estimation_options *opt, object ctx_dto,
                        list hold) except *:
-    cdef arena_size bsz = sdsge_obj_ctx_block_size(ctx, filter_mode, opt)
+    cdef object sol = ctx_dto.solve_ctx
+    cdef object kf = ctx_dto.filter_ctx
+    cdef sdsge_obj_common *b = <sdsge_obj_common*>ctx
+    cdef int64_t n_var = sol.n_var
+    cdef int64_t nd = sdsge_pencil_dim(_i8p(sol.incidence, hold), n_var)
+    cdef arena_size bsz = sdsge_obj_block_size(
+        filter_mode, n_var, sol.n_state, sol.n_ctrl, sol.n_exog, sol.n_par,
+        kf.n_obs, nd, b.q.spec.is_constant, b.r.spec.is_constant, b.derive_P0)
+
+    cdef int64_t lmax, kmax
+    cdef arena_size wsz
+    if opt != NULL:
+        sdsge_lk_max_dims(&b.q.spec, &b.r.spec, &lmax, &kmax)
+        wsz = sdsge_run_estimation_work_size(
+            opt.method, opt.optim.m, opt.compute_cov, b.pmap.n_theta, lmax, kmax)
+        bsz.n_float += wsz.n_float
+        bsz.n_int += wsz.n_int
+
     cdef double[::1] fb = _held(np.zeros(bsz.n_float, np.float64), hold)
     cdef int64_t[::1] ib = _held(np.empty(bsz.n_int, np.int64), hold)
-    cdef const double *y = _f64p2(kf_dto.y_reordered, hold)
-    sdsge_obj_ctx_fill(ctx, filter_mode, opt, &fb[0], &ib[0], y)
+    sdsge_obj_ctx_bind(ctx, filter_mode, opt, &fb[0], &ib[0])
+    sdsge_init_params(b.params, b.pmap.base_params, <int64_t>sol.n_par)
+    b.bk_violations = 0
 
 
 # --- argument checks ---------------------------------------------------------
@@ -464,7 +485,7 @@ def run_estimation(
     est.cov_fd_step_scale = cov_fd_step_scale
     est.cov_fd_absolute_floor = cov_fd_absolute_floor
 
-    _alloc_block(&c, filter_mode, &est, ctx_dto.filter_ctx, hold)
+    _alloc_block(&c, filter_mode, &est, ctx_dto, hold)
 
     vcov = np.empty((d, d), dtype=np.float64)
     se = np.empty(d, dtype=np.float64)
@@ -660,7 +681,7 @@ def run_mcmc(
             opt_i = NULL
             if i == 0:
                 opt_i = &map_opt
-            _alloc_block(&ctxs[i], filter_mode, opt_i, ctx_dto.filter_ctx, hold)
+            _alloc_block(&ctxs[i], filter_mode, opt_i, ctx_dto, hold)
             bufs[i].kept = &keptv[i, 0, 0]
             bufs[i].kept_lp = &keptlpv[i, 0]
             bufs[i].kept_lj = &keptljv[i, 0]
@@ -758,7 +779,7 @@ def loglik(object ctx_dto, theta not None):
     cdef sdsge_obj_ctx c
     cdef int filter_mode
     cdef void *ctxp = _get_obj_ctx(ctx_dto, mode, hold, &c, &filter_mode)
-    _alloc_block(&c, filter_mode, NULL, ctx_dto.filter_ctx, hold)
+    _alloc_block(&c, filter_mode, NULL, ctx_dto, hold)
     return _do_eval(ctxp, filter_mode, theta, False, False)
 
 
@@ -773,7 +794,7 @@ def logpost(object ctx_dto, theta not None, bint jacobian=False):
     cdef sdsge_obj_ctx c
     cdef int filter_mode
     cdef void *ctxp = _get_obj_ctx(ctx_dto, mode, hold, &c, &filter_mode)
-    _alloc_block(&c, filter_mode, NULL, ctx_dto.filter_ctx, hold)
+    _alloc_block(&c, filter_mode, NULL, ctx_dto, hold)
     return _do_eval(ctxp, filter_mode, theta,
                     bool(ctx_dto.prior.has_prior), jacobian)
 

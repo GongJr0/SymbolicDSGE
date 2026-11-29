@@ -51,6 +51,7 @@ cdef extern from "../core/klein_solve.h":
     ctypedef void (*sdsge_dgeqrf_fn)()
     ctypedef void (*sdsge_dormqr_fn)()
     ctypedef void (*sdsge_ztgexc_fn)()
+    int64_t sdsge_pencil_dim(const signed char *incidence, int64_t n_var)
 
     ctypedef struct klein_spec:
         sdsge_residual_fn residual
@@ -308,9 +309,14 @@ cdef extern from "estimation.h":
     double sdsge_post_extended(const double *x, void *ctx) noexcept nogil
     double sdsge_post_unscented(const double *x, void *ctx) noexcept nogil
 
+    arena_size sdsge_run_estimation_work_size(int method, int64_t m,
+                                              int compute_cov, int64_t n_theta,
+                                              int64_t L, int64_t K) noexcept nogil
     void sdsge_run_estimation(void *ctx, int64_t n_theta, double *theta,
                               const sdsge_estimation_options *opt,
                               sdsge_estimation_result *out) noexcept nogil
+    void sdsge_lk_max_dims(const sdsge_cov_spec *qspec, const sdsge_cov_spec *rspec,
+                           int64_t *lmax, int64_t *kmax) noexcept nogil
 
 cdef extern from "mcmc.h":
     ctypedef struct sdsge_mcmc_options:
@@ -359,9 +365,11 @@ cdef extern from "mcmc.h":
                            sdsge_mcmc_result *out, double *wall_t,
                            double *init_t, double *work) nogil
 
-cdef extern from "ctx_fill.h":
-    arena_size sdsge_obj_ctx_block_size(const sdsge_obj_ctx *ctx, int mode,
-                                        const sdsge_estimation_options *opt) nogil
-    void sdsge_obj_ctx_fill(sdsge_obj_ctx *ctx, int mode,
+cdef extern from "ctx_bind.h":
+    arena_size sdsge_obj_block_size(int mode, int64_t n_var, int64_t n_state,
+                                    int64_t n_ctrl, int64_t n_exog, int64_t n_par,
+                                    int64_t n_obs, int64_t nd, int q_constant,
+                                    int r_constant, int derive_P0) nogil
+    void sdsge_obj_ctx_bind(sdsge_obj_ctx *ctx, int mode,
                             const sdsge_estimation_options *opt,
-                            double *fblock, int64_t *iblock, const double *y) nogil
+                            double *fblock, int64_t *iblock) nogil

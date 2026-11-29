@@ -581,14 +581,7 @@ static void sdsge_fill_cov(void *ctx, i64 d, const f64 *SDSGE_RESTRICT theta,
 }
 
 /* Standard errors in the caller's parameter space, from the theta-space
- * covariance. The jacobian of theta -> parameters is block diagonal: a scalar
- * depends on its own theta entry alone and a CPC block on its own run, so no
- * d*d jacobian is ever formed and V's cross terms never reach a diagonal
- * entry. A scalar's row is |dx/dz|, which the transform's own log-jacobian
- * already carries, exact and free; only a block is differenced, over the
- * entries kernel. Filled with NaN first, and a covariance that failed is NaN
- * already, so both it and a negative variance report themselves in place with
- * no status to consult. */
+ * covariance. */
 static arena_size sdsge_fill_se_arena_size(i64 L, i64 K) {
   return make_sizer(2 * L * L + 3 * L + K * K, 0);
 }
@@ -634,9 +627,8 @@ static void sdsge_fill_se(const sdsge_obj_common *SDSGE_RESTRICT b, i64 d,
   f64 *chol = minus + lmax;      /* K*K: the entries
                                     kernel's factor */
 
-  /* Central difference of a closed-form algebraic map, so the step is the
-   * first-derivative optimum and not opt->cov_fd_step_scale, which is tuned
-   * for a second derivative of the filter. */
+  /*  opt->cov_fd_step_scale is tuned for a second derivative of the filter.
+   * Transformed for a first-derivative */
   const f64 step = cbrt(DBL_EPSILON);
   const sdsge_cov_spec *specs[2] = {&b->q.spec, &b->r.spec};
   for (int sp = 0; sp < 2; ++sp) {
@@ -687,17 +679,18 @@ static void sdsge_fill_se(const sdsge_obj_common *SDSGE_RESTRICT b, i64 d,
   }
 }
 
-arena_size sdsge_run_estimation_work_size(const sdsge_estimation_options *opt,
-                                          i64 n_theta, i64 L, i64 K) {
+arena_size sdsge_run_estimation_work_size(sdsge_estimation_method method, i64 m,
+                                          int compute_cov, i64 n_theta, i64 L,
+                                          i64 K) {
   arena_size cov = make_sizer(0, 0), se = make_sizer(0, 0),
              optim = make_sizer(0, 0);
-  if (opt->compute_cov) {
+  if (compute_cov) {
     cov = sdsge_fill_cov_arena_size(n_theta);
     se = sdsge_fill_se_arena_size(L, K);
   }
-  if (opt->method == ESTIMATION_LBFGSB) {
-    optim = sdsge_lbfgsb_arena_size(n_theta, opt->optim.m);
-  } else if (opt->method == ESTIMATION_NELDER_MEAD) {
+  if (method == ESTIMATION_LBFGSB) {
+    optim = sdsge_lbfgsb_arena_size(n_theta, m);
+  } else if (method == ESTIMATION_NELDER_MEAD) {
     optim = sdsge_neldermead_arena_size(n_theta);
   }
   return sdsge_max_arena(sdsge_max_arena(cov, se), optim);
