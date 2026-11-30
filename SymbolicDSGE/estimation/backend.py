@@ -101,7 +101,8 @@ class PyCovSpec(NamedTuple):
 class FilterDTO:
 
     observables: list[str]
-    y_reordered: NDF
+    # None when y arrives per replication from an MC input lane.
+    y_reordered: NDF | None
     mode: str
     meas_addr: int
     # Allocation dimensions for filters
@@ -164,6 +165,34 @@ class EstimDTO(NamedTuple):
     r_spec: PyCovSpec
     prior: PyPriorTables
     n_theta: int
+
+
+def q_is_constant(
+    config: ModelConfig,
+    param_names: Sequence[str],
+    matrix_blocks: Mapping[str, MatrixPriorBlock],
+) -> bool:
+    """Whether no part of Q is estimated."""
+    if "Q_corr" in matrix_blocks:
+        return False
+    std, corr = r.active_Q(param_names, config)
+    return not (std or corr)
+
+
+def r_is_constant(
+    config: ModelConfig,
+    observables: Sequence[str],
+    param_names: Sequence[str],
+    matrix_blocks: Mapping[str, MatrixPriorBlock],
+    R_override: NDF | None,
+) -> bool:
+    """Whether no part of R is estimated. An ``R_override`` fixes R outright."""
+    if R_override is not None:
+        return True
+    if "R_corr" in matrix_blocks:
+        return False
+    std, corr = r.active_R(param_names, config, observables)
+    return not (std or corr)
 
 
 # ---------------------------------------------------------------------------
@@ -264,11 +293,7 @@ def _build_q_spec(
         corr_pairs.append((i, j, pname))
 
     block = matrix_blocks.get("Q_corr")
-    is_constant = not (
-        block is not None
-        or any(name in param_index for name in std_names)
-        or any(pname in param_index for _, _, pname in corr_pairs)
-    )
+    is_constant = q_is_constant(config, list(param_index), matrix_blocks)
     theta_slice = block.theta_slice if block is not None else slice(0, 0)
 
     return PyCovSpec(
@@ -329,10 +354,8 @@ def _build_r_spec(
                     corr_pairs.append((i, j, pname))
 
     block = matrix_blocks.get("R_corr")
-    is_constant = R_override is not None or not (
-        block is not None
-        or any(name in param_index for name in std_names)
-        or any(pname in param_index for _, _, pname in corr_pairs)
+    is_constant = r_is_constant(
+        config, obs_list, list(param_index), matrix_blocks, R_override
     )
     theta_slice = block.theta_slice if block is not None else slice(0, 0)
 
@@ -498,11 +521,10 @@ def _seed_params(
     )
 
 
-def reorder_observables(
+def resolve_observables(
     compiled: CompiledModel,
     observables: Sequence[str] | None,
-    y: NDF | pd.DataFrame,
-) -> tuple[list[str], NDF]:
+) -> tuple[list[str], NDI]:
     canon = compiled.observable_names
     canon_idx = {name: i for i, name in enumerate(canon)}
 
@@ -521,14 +543,24 @@ def reorder_observables(
         raise ValueError(f"Unknown observables not in compiled model: {missing}")
 
     obs_canonical = sorted(obs_given, key=lambda n: canon_idx[n])
+    pos_in_given = {name: j for j, name in enumerate(obs_given)}
+    columns = np.array([pos_in_given[name] for name in obs_canonical], dtype=np.int64)
+    return obs_canonical, columns
 
+
+def reorder_observables(
+    compiled: CompiledModel,
+    observables: Sequence[str] | None,
+    y: NDF | pd.DataFrame,
+) -> tuple[list[str], NDF]:
+    obs, col = resolve_observables(compiled, observables)
     if isinstance(y, pd.DataFrame):
-        missing_cols = [n for n in obs_given if n not in y.columns]
+        missing_cols = [n for n in obs if n not in y.columns]
         if missing_cols:
             raise ValueError(f"DataFrame is missing observable columns: {missing_cols}")
         # copy=True: pandas can hand back a read-only view under copy-on-write,
         # which the UKF hot loop (writable memoryview) rejects.
-        y_reordered = y.loc[:, obs_canonical].to_numpy(dtype=float64, copy=True)
+        y_reordered = y.loc[:, obs].to_numpy(dtype=float64, copy=True)
     else:
         y_arr = asarray(y, dtype=float64)
         if y_arr.ndim != 2:
@@ -536,17 +568,16 @@ def reorder_observables(
                 f"Observation data must be 2D. Shape (T,m) expected, got {y_arr.shape}."
             )
         _, m = y_arr.shape
-        if m != len(obs_given):
+        if m != col.shape[0]:
             raise ValueError(
-                f"y has {m} columns but observable list has {len(obs_given)} names."
+                f"y has {m} columns but observable list has {col.shape[0]} names."
             )
-        pos_in_given = {name: j for j, name in enumerate(obs_given)}
-        y_reordered = y_arr[:, [pos_in_given[name] for name in obs_canonical]]
+        y_reordered = y_arr[:, col]
 
     if np.isnan(y_reordered).any():
         raise ValueError("Observation data contains NaN values.")
 
-    return obs_canonical, y_reordered
+    return obs, y_reordered
 
 
 def _build_R(
@@ -588,12 +619,12 @@ def _build_R(
 def prepare_linear(
     *,
     compiled: CompiledModel,
-    y: NDF | pd.DataFrame,
-    observables: Sequence[str] | None,
+    obs: list[str],
     filter: LinearKalman,
+    T: int,
+    y_reordered: NDF | None,
     P0: NDF | None = None,
 ) -> LinearKalmanDTO:
-    obs, y_reordered = reorder_observables(compiled, observables, y)
     return LinearKalmanDTO(
         observables=obs,
         y_reordered=y_reordered,
@@ -604,27 +635,27 @@ def prepare_linear(
         jitter=filter.jitter,
         symmetrize=filter.symmetrize,
         joseph_cov=bool(filter.joseph_cov),
-        T=y_reordered.shape[0],
-        n_obs=y_reordered.shape[1],
+        T=T,
+        n_obs=len(obs),
     )
 
 
 def prepare_extended(
     *,
     compiled: CompiledModel,
-    y: NDF | pd.DataFrame,
-    observables: Sequence[str] | None,
+    obs: list[str],
     filter: ExtendedKalman,
+    T: int,
+    y_reordered: NDF | None,
     P0: NDF | None = None,
 ) -> ExtendedKalmanDTO:
-    obs, y_reordered = reorder_observables(compiled, observables, y)
     return ExtendedKalmanDTO(
         observables=obs,
         y_reordered=y_reordered,
         mode=filter.mode.value,
         meas_addr=compiled.construct_measurement_cfunc(obs).address,
-        T=y_reordered.shape[0],
-        n_obs=y_reordered.shape[1],
+        T=T,
+        n_obs=len(obs),
         P0=_resolve_P0(filter.mode, compiled.n_state, compiled.n_var, P0),
         jitter=filter.jitter,
         symmetrize=filter.symmetrize,
@@ -636,19 +667,19 @@ def prepare_extended(
 def prepare_unscented(
     *,
     compiled: CompiledModel,
-    y: NDF | pd.DataFrame,
-    observables: Sequence[str] | None,
+    obs: list[str],
     filter: UnscentedKalman,
+    T: int,
+    y_reordered: NDF | None,
     P0: NDF | None = None,
 ) -> UnscentedKalmanDTO:
-    obs, y_reordered = reorder_observables(compiled, observables, y)
     return UnscentedKalmanDTO(
         observables=obs,
         y_reordered=y_reordered,
         mode=filter.mode.value,
         meas_addr=compiled.construct_measurement_cfunc(obs).address,
-        T=y_reordered.shape[0],
-        n_obs=y_reordered.shape[1],
+        T=T,
+        n_obs=len(obs),
         P0=_resolve_P0(filter.mode, compiled.n_state, compiled.n_var, P0),
         jitter=filter.jitter,
         symmetrize=filter.symmetrize,
@@ -661,23 +692,43 @@ def prepare_unscented(
 def prepare_filter_run(
     *,
     compiled: CompiledModel,
-    y: NDF | pd.DataFrame,
-    observables: Sequence[str] | None,
+    obs: list[str],
     filter: Filter,
+    T: int,
+    y_reordered: NDF | None,
     P0: NDF | None = None,
 ) -> FilterDTO:
+    """Filter inputs for canonical ``observables``.
+
+    ``y_reordered`` is ``None`` when the observations are bound later.
+    """
     match filter:
         case LinearKalman():
             return prepare_linear(
-                compiled=compiled, y=y, observables=observables, filter=filter, P0=P0
+                compiled=compiled,
+                obs=obs,
+                filter=filter,
+                T=T,
+                y_reordered=y_reordered,
+                P0=P0,
             )
         case ExtendedKalman():
             return prepare_extended(
-                compiled=compiled, y=y, observables=observables, filter=filter, P0=P0
+                compiled=compiled,
+                obs=obs,
+                filter=filter,
+                T=T,
+                y_reordered=y_reordered,
+                P0=P0,
             )
         case UnscentedKalman():
             return prepare_unscented(
-                compiled=compiled, y=y, observables=observables, filter=filter, P0=P0
+                compiled=compiled,
+                obs=obs,
+                filter=filter,
+                T=T,
+                y_reordered=y_reordered,
+                P0=P0,
             )
         case _:
             raise ValueError(f"Unknown filter type: {type(filter).__name__}.")

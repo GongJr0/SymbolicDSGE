@@ -72,6 +72,14 @@ def check_parameters(
         seen.add(param)
 
 
+def check_r_is_present(config: ModelConfig, R: NDF | None) -> None:
+    if config.calibration.measurement_noise is None and R is None:
+        raise ValueError(
+            "R must be provided in symbolic or scalar form, either through the "
+            "model configuration or as a parameter override."
+        )
+
+
 def resolve_theta_layout(
     requested: Sequence[str],
     priored: Mapping[str, Prior] | None,

@@ -114,16 +114,12 @@ class Estimator:
         else:
             compiled = compile_model(config)
 
+        r.check_r_is_present(config, R)
         self.estimated_params, self.priors = r.get_names_and_priors(
             estimated_params, compiled
         )
         self.config = deepcopy(config)
         self.compiled = compiled
-        if config.calibration.measurement_noise is None and R is None:
-            raise ValueError(
-                "R must be provided in symbolic or scalar form, either through the "
-                "model configuration or as a parameter override."
-            )
 
         self.observables = observables
         self.y = y
@@ -131,11 +127,13 @@ class Estimator:
         self.ss_seed = ss_seed
         self.R = R
         self.P0 = P0
+        obs, y_reordered = b.reorder_observables(compiled, observables, y)
         self._prepared_filter = b.prepare_filter_run(
             compiled=compiled,
-            y=y,
-            observables=observables,
+            obs=obs,
             filter=filter,
+            T=y_reordered.shape[0],
+            y_reordered=y_reordered,
             P0=P0,
         )
 
@@ -191,10 +189,8 @@ class Estimator:
             ss_seed=_coerce_ss_seed(self.ss_seed),
         )
 
-        y = dto.y_reordered.tolist()
-
         return EstimatorSpec(
-            y=y,
+            y=cast(NDF, dto.y_reordered).tolist(),
             params=params,
         )
 
