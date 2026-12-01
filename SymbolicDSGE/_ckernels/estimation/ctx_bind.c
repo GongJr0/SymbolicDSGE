@@ -7,6 +7,7 @@
 #include "../kalman/linear.h"
 #include "../kalman/unscented.h"
 #include "estimation.h"
+#include <stddef.h>
 
 static inline const f64 *sdsge_cov_ptr(const sdsge_cov_build *cb) {
   return cb->spec.is_constant ? cb->spec.constant : cb->out;
