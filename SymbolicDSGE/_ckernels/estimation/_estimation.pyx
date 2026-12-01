@@ -124,8 +124,7 @@ cdef void _fill_prior(sdsge_prior_tables *pr, object pt, list hold) except *:
     pr.n_theta = _rows(pt.dist_codes)
 
 
-cdef void _fill_klein_spec(klein_spec *sp, object sol_dto,
-                           list hold, const double *params,
+cdef void _fill_klein_spec(klein_spec *sp, object sol_dto, list hold,
                            const signed char *incidence) except *:
 
     sp.residual = <sdsge_residual_fn><void*><size_t>sol_dto.residual_addr
@@ -136,7 +135,6 @@ cdef void _fill_klein_spec(klein_spec *sp, object sol_dto,
     # estimation rejects either ordering.
     sp.ztgexc = NULL
     sp.ss_seed = _f64p(sol_dto.ss_seed, hold)
-    sp.params = params
     sp.incidence = incidence
     sp.n_var = <int64_t>sol_dto.n_var
     sp.n_state = <int64_t>sol_dto.n_state
@@ -145,209 +143,46 @@ cdef void _fill_klein_spec(klein_spec *sp, object sol_dto,
     sp.n_par = <int64_t>sol_dto.n_par
 
 
-cdef inline const double *_cov_ptr(sdsge_cov_build *cb):
-    return cb.spec.constant if cb.spec.is_constant else cb.out
-
-
-# --- allocators -------------------------------------------------------------
-#
-# Each one allocates a struct's buffers and populates the given struct with pointers
-# to them. The arrays are rooted in `hold`, a list the CALLER owns. That way, the
-# callsite and lifetime of allocations are separately managed.
-
-cdef void _alloc_base(sdsge_obj_common *b, object sol_dto, int64_t n_obs,
-                      arena_size asz, list hold) except *:
-    cdef int64_t n_par = sol_dto.n_par
-    cdef int64_t n_exog = sol_dto.n_exog
-
-    params = _held(np.empty(n_par, np.float64), hold)
-    cdef double[::1] pv = params
-    b.params = &pv[0]
-
-    cdef double[:, ::1] qo = _held(np.empty((n_exog, n_exog), np.float64), hold)
-    cdef double[:, ::1] qc = _held(np.empty((n_exog, n_exog), np.float64), hold)
-    cdef double[::1] qs = _held(np.empty(n_exog, np.float64), hold)
-    b.q.out = &qo[0, 0]
-    b.q.corr = &qc[0, 0]
-    b.q.std = &qs[0]
-
-    cdef double[:, ::1] ro = _held(np.empty((n_obs, n_obs), np.float64), hold)
-    cdef double[:, ::1] rc = _held(np.empty((n_obs, n_obs), np.float64), hold)
-    cdef double[::1] rs = _held(np.empty(n_obs, np.float64), hold)
-    b.r.out = &ro[0, 0]
-    b.r.corr = &rc[0, 0]
-    b.r.std = &rs[0]
-
-    cdef double[::1] ar = _held(np.empty(asz.n_float, np.float64), hold)
-    cdef int64_t[::1] ia = _held(np.empty(asz.n_int, np.int64), hold)
-    b.arena = &ar[0]
-    b.iarena = &ia[0]
-
-    # set in _alloc_work
-    b.work = NULL
-    b.iwork = NULL
-
-    b.bk_violations = 0
-
-cdef void _alloc_work(sdsge_obj_common *b, const sdsge_estimation_options *opt,
-                      int64_t d, list hold) except *:
-    cdef int64_t lmax, kmax
-    sdsge_lk_max_dims(&b.q.spec, &b.r.spec, &lmax, &kmax)
-    cdef arena_size wsz = sdsge_run_estimation_work_size(opt, d, lmax, kmax)
-    cdef double[::1] w = _held(np.empty(wsz.n_float, np.float64), hold)
-    cdef int64_t[::1] iw = _held(np.empty(wsz.n_int, np.int64), hold)
-    b.work = &w[0]
-    b.iwork = &iw[0]
-
-cdef void _alloc_solve1(sdsge_solve1 *o, object sol_dto, int64_t nd,
-                        list hold) except *:
-    cdef int64_t n_var = sol_dto.n_var
-    cdef int64_t n_state = sol_dto.n_state
-    cdef int64_t n_ctrl = sol_dto.n_ctrl
-    cdef int64_t n_exog = sol_dto.n_exog
-
-    cdef double[::1] ss = _held(np.empty(n_var, np.float64), hold)
-    cdef double[:, ::1] ar = _held(np.empty((n_var, n_var), np.float64), hold)
-    cdef double[:, ::1] br = _held(np.empty((n_var, n_var), np.float64), hold)
-    cdef double[:, ::1] cr = _held(np.empty((n_var, n_var), np.float64), hold)
-    cdef double[:, ::1] dr = _held(np.empty((n_var, n_exog), np.float64), hold)
-    cdef double complex[::1, :] sc = _held(
-        np.empty((nd, nd), np.complex128, order="F"), hold)
-    cdef double complex[::1, :] tc = _held(
-        np.empty((nd, nd), np.complex128, order="F"), hold)
-    cdef double complex[::1, :] zc = _held(
-        np.empty((nd, nd), np.complex128, order="F"), hold)
-    cdef double[:, ::1] f = _held(np.empty((n_ctrl, n_state), np.float64), hold)
-    cdef double[:, ::1] p = _held(np.empty((n_state, n_state), np.float64), hold)
-    cdef double complex[::1] eig = _held(np.empty(nd, np.complex128), hold)
-    cdef double[:, ::1] A = _held(np.empty((n_var, n_var), np.float64), hold)
-    cdef double[:, ::1] B = _held(np.empty((n_var, n_exog), np.float64), hold)
-    cdef int64_t[::1] od = _held(np.empty(n_var, np.int64), hold)
-
-    o.ss = &ss[0]
-    o.a_real = &ar[0, 0]
-    o.b_real = &br[0, 0]
-    o.c_real = &cr[0, 0]
-    o.d_real = &dr[0, 0]
-    o.s = <c128*>&sc[0, 0]
-    o.t = <c128*>&tc[0, 0]
-    o.z = <c128*>&zc[0, 0]
-    o.f = &f[0, 0]
-    o.p = &p[0, 0]
-    o.eig = <c128*>&eig[0]
-    o.A = &A[0, 0]
-    o.B = &B[0, 0]
-    o.order = &od[0]
-
-
-cdef void _alloc_solve2(sdsge_solve2 *o, object sol_dto,
-                        list hold) except *:
-    cdef int64_t n_var = sol_dto.n_var
-    cdef int64_t n_state = sol_dto.n_state
-    cdef int64_t n_ctrl = sol_dto.n_ctrl
-    cdef int64_t n_exog = sol_dto.n_exog
-    cdef int64_t n2 = 3 * n_var + n_exog
-
-    cdef double[:, :, ::1] fxx = _held(
-        np.empty((n_var, n2, n2), np.float64), hold)
-    cdef double[:, ::1] bx = _held(np.empty((n_state, n_exog), np.float64), hold)
-    cdef double[:, :, ::1] gxx = _held(
-        np.empty((n_ctrl, n_state, n_state), np.float64), hold)
-    cdef double[:, :, ::1] hxx = _held(
-        np.empty((n_state, n_state, n_state), np.float64), hold)
-    cdef double[:, :, ::1] gxu = _held(
-        np.empty((n_ctrl, n_state, n_exog), np.float64), hold)
-    cdef double[:, :, ::1] hxu = _held(
-        np.empty((n_state, n_state, n_exog), np.float64), hold)
-    cdef double[:, :, ::1] guu = _held(
-        np.empty((n_ctrl, n_exog, n_exog), np.float64), hold)
-    cdef double[:, :, ::1] huu = _held(
-        np.empty((n_state, n_exog, n_exog), np.float64), hold)
-    cdef double[::1] gss = _held(np.empty(n_ctrl, np.float64), hold)
-    cdef double[::1] hss = _held(np.empty(n_state, np.float64), hold)
-
-    o.f_xx = &fxx[0, 0, 0]
-    o.bx = &bx[0, 0]
-    o.gxx = &gxx[0, 0, 0]
-    o.hxx = &hxx[0, 0, 0]
-    o.gxu = &gxu[0, 0, 0]
-    o.hxu = &hxu[0, 0, 0]
-    o.guu = &guu[0, 0, 0]
-    o.huu = &huu[0, 0, 0]
-    o.gss = &gss[0]
-    o.hss = &hss[0]
-
-
-cdef const double *_alloc_P0(sdsge_obj_common *b, object kf_dto, int64_t fdim,
-                             list hold) except NULL:
-    cdef double[:, ::1] own
+cdef const double *_fill_P0(sdsge_obj_common *b, object kf_dto,
+                            list hold) except *:
+    """A supplied P0, or NULL with `derive_P0` set for the block to carve."""
     if kf_dto.P0 is None:
-        own = _held(np.zeros((fdim, fdim), np.float64), hold)
         b.derive_P0 = 1
-        return &own[0, 0]
+        return NULL
     b.derive_P0 = 0
     return _f64p2(kf_dto.P0, hold)
 
 
 # --- filter input fills -----------------------------------------------------
 #
-# One per mode, allocating the filter's own buffers and then writing the input
-# struct in field order so it reads as the checklist the C header is.
-# `y` and a supplied `P0` are the only DTO-rooted pointers in these structs.
+# One per mode, writing the input struct's static fields in field order. Its
+# buffers, the solve-output aliases, and Q/R are pointed by the block bind.
 
-cdef void _alloc_fill_kf(sdsge_linear_ctx *c, object kf_dto, object sol_dto,
-                         list hold) except *:
-    cdef sdsge_obj_common *b = &c.base
-    cdef int64_t n_var = sol_dto.n_var
-    cdef int64_t n_obs = kf_dto.n_obs
-
+cdef void _fill_kf(sdsge_linear_ctx *c, object kf_dto, object sol_dto,
+                   list hold) except *:
     c.meas = <meas_fn><void*><size_t>kf_dto.meas_addr
     c.jac = <meas_fn><void*><size_t>kf_dto.jac_addr
 
-    cdef double[:, ::1] C = _held(np.empty((n_obs, n_var), np.float64), hold)
-    cdef double[::1] d = _held(np.empty(n_obs, np.float64), hold)
-    cdef double[::1] x0 = _held(np.zeros(n_var, np.float64), hold)
-
-    c.kf_ctx.n = n_var
-    c.kf_ctx.m = n_obs
+    c.kf_ctx.n = <int64_t>sol_dto.n_var
+    c.kf_ctx.m = <int64_t>kf_dto.n_obs
     c.kf_ctx.k = <int64_t>sol_dto.n_exog
     c.kf_ctx.T = <int64_t>kf_dto.T
-    c.kf_ctx.A = c.solve_out.A
-    c.kf_ctx.B = c.solve_out.B
-    c.kf_ctx.C = &C[0, 0]
-    c.kf_ctx.d = &d[0]
-    c.kf_ctx.Q = _cov_ptr(&b.q)
-    c.kf_ctx.R = _cov_ptr(&b.r)
-    c.kf_ctx.steady_state = c.solve_out.ss
     c.kf_ctx.y = _f64p2(kf_dto.y_reordered, hold)
-    c.kf_ctx.x0 = &x0[0]
-    c.kf_ctx.P0 = _alloc_P0(b, kf_dto, n_var, hold)
+    c.kf_ctx.P0 = _fill_P0(&c.base, kf_dto, hold)
     c.kf_ctx.symmetrize = <int>bool(kf_dto.symmetrize)
     c.kf_ctx.joseph_cov = <int>bool(kf_dto.joseph_cov)
     c.kf_ctx.jitter = <double>kf_dto.jitter
     c.kf_ctx.store_history = 0
 
 
-cdef void _alloc_fill_ekf(sdsge_extended_ctx *c, object kf_dto, object sol_dto,
-                          list hold) except *:
-    cdef sdsge_obj_common *b = &c.base
-    cdef int64_t n_var = sol_dto.n_var
-
-    cdef double[::1] x0 = _held(np.zeros(n_var, np.float64), hold)
-
+cdef void _fill_ekf(sdsge_extended_ctx *c, object kf_dto, object sol_dto,
+                    list hold) except *:
     c.ekf_ctx.meas = <meas_fn><void*><size_t>kf_dto.meas_addr
     c.ekf_ctx.jac = <meas_fn><void*><size_t>kf_dto.jac_addr
-    c.ekf_ctx.A = c.solve_out.A
-    c.ekf_ctx.B = c.solve_out.B
-    c.ekf_ctx.calib_params = b.params
-    c.ekf_ctx.Q = _cov_ptr(&b.q)
-    c.ekf_ctx.R = _cov_ptr(&b.r)
-    c.ekf_ctx.steady_state = c.solve_out.ss
     c.ekf_ctx.y = _f64p2(kf_dto.y_reordered, hold)
-    c.ekf_ctx.x0 = &x0[0]
-    c.ekf_ctx.P0 = _alloc_P0(b, kf_dto, n_var, hold)
+    c.ekf_ctx.P0 = _fill_P0(&c.base, kf_dto, hold)
     c.ekf_ctx.T = <int64_t>kf_dto.T
-    c.ekf_ctx.n = n_var
+    c.ekf_ctx.n = <int64_t>sol_dto.n_var
     c.ekf_ctx.m = <int64_t>kf_dto.n_obs
     c.ekf_ctx.k = <int64_t>sol_dto.n_exog
     c.ekf_ctx.n_par = <int64_t>sol_dto.n_par
@@ -357,37 +192,15 @@ cdef void _alloc_fill_ekf(sdsge_extended_ctx *c, object kf_dto, object sol_dto,
     c.ekf_ctx.store_history = 0
 
 
-cdef void _alloc_fill_ukf(sdsge_unscented_ctx *c, object kf_dto,
-                          object sol_dto, list hold) except *:
-    cdef sdsge_obj_common *b = &c.base
-    cdef int64_t n_state = sol_dto.n_state
-
+cdef void _fill_ukf(sdsge_unscented_ctx *c, object kf_dto,
+                    object sol_dto, list hold) except *:
     c.solve_ctx.bc_residual = <bc_residual_fn><void*><size_t>sol_dto.bc_residual_addr
-    c.solve_ctx.Q = _cov_ptr(&b.q)
-
-    cdef double[::1] z0 = _held(np.zeros(2 * n_state, np.float64), hold)
 
     c.ukf_ctx.meas = <meas_fn><void*><size_t>kf_dto.meas_addr
-    c.ukf_ctx.hx = c.solve1_out.p
-    c.ukf_ctx.gx = c.solve1_out.f
-    c.ukf_ctx.bu = c.solve1_out.B
-    c.ukf_ctx.hxx = c.solve2_out.hxx
-    c.ukf_ctx.gxx = c.solve2_out.gxx
-    c.ukf_ctx.hxu = c.solve2_out.hxu
-    c.ukf_ctx.gxu = c.solve2_out.gxu
-    c.ukf_ctx.huu = c.solve2_out.huu
-    c.ukf_ctx.guu = c.solve2_out.guu
-    c.ukf_ctx.hss = c.solve2_out.hss
-    c.ukf_ctx.gss = c.solve2_out.gss
-    c.ukf_ctx.steady_state = c.solve1_out.ss
-    c.ukf_ctx.params = b.params
-    c.ukf_ctx.Q = _cov_ptr(&b.q)
-    c.ukf_ctx.R = _cov_ptr(&b.r)
     c.ukf_ctx.obs = _f64p2(kf_dto.y_reordered, hold)
-    c.ukf_ctx.z0 = &z0[0]
-    c.ukf_ctx.P0 = _alloc_P0(b, kf_dto, 2 * n_state, hold)
+    c.ukf_ctx.P0 = _fill_P0(&c.base, kf_dto, hold)
     c.ukf_ctx.T = <int64_t>kf_dto.T
-    c.ukf_ctx.n_state = n_state
+    c.ukf_ctx.n_state = <int64_t>sol_dto.n_state
     c.ukf_ctx.n_ctrl = <int64_t>sol_dto.n_ctrl
     c.ukf_ctx.n_exog = <int64_t>sol_dto.n_exog
     c.ukf_ctx.n_obs = <int64_t>kf_dto.n_obs
@@ -402,54 +215,45 @@ cdef void _alloc_fill_ukf(sdsge_unscented_ctx *c, object kf_dto,
 
 # --- objective ctx struct fills -------------------------------------------------
 #
-# Per-mode fillers receive typed structs from the outer _get_obj_ctx.
-# The getter takes one caller owned union slot, fills the arm the mode names,
-# and hands it back as the void the native entry points take.
+# Per-mode fillers receive typed structs from the outer _get_obj_ctx and write
+# every static field. The getter takes one caller owned union slot, fills the arm
+# the mode names, and hands it back as the void the native entry points take.
+# The mutable half stays unpointed until `_alloc_block`.
 
 cdef void _fill_obj_ctx_linear(object ctx_dto, sdsge_linear_ctx *c, object sol,
-                               object kf, const signed char *inc, int64_t nd,
-                               arena_size asz, list hold) except *:
+                               object kf, const signed char *inc,
+                               list hold) except *:
     cdef sdsge_obj_common *b = &c.base
-    _alloc_base(b, sol, kf.n_obs, asz, hold)
     _fill_param_map(&b.pmap, ctx_dto.pmap, hold)
     _fill_cov_build(&b.q, ctx_dto.q_spec, hold)
     _fill_cov_build(&b.r, ctx_dto.r_spec, hold)
     _fill_prior(&b.prior, ctx_dto.prior, hold)
-    _fill_klein_spec(&c.solve_ctx, sol, hold, b.params, inc)
-    _alloc_solve1(&c.solve_out, sol, nd, hold)
-    _alloc_fill_kf(c, kf, sol, hold)
-    sdsge_init_params(b.params, b.pmap.base_params, <int64_t>sol.n_par)
+    _fill_klein_spec(&c.solve_ctx, sol, hold, inc)
+    _fill_kf(c, kf, sol, hold)
 
 
 cdef void _fill_obj_ctx_extended(object ctx_dto, sdsge_extended_ctx *c, object sol,
-                                 object kf, const signed char *inc, int64_t nd,
-                                 arena_size asz, list hold) except *:
+                                 object kf, const signed char *inc,
+                                 list hold) except *:
     cdef sdsge_obj_common *b = &c.base
-    _alloc_base(b, sol, kf.n_obs, asz, hold)
     _fill_param_map(&b.pmap, ctx_dto.pmap, hold)
     _fill_cov_build(&b.q, ctx_dto.q_spec, hold)
     _fill_cov_build(&b.r, ctx_dto.r_spec, hold)
     _fill_prior(&b.prior, ctx_dto.prior, hold)
-    _fill_klein_spec(&c.solve_ctx, sol, hold, b.params, inc)
-    _alloc_solve1(&c.solve_out, sol, nd, hold)
-    _alloc_fill_ekf(c, kf, sol, hold)
-    sdsge_init_params(b.params, b.pmap.base_params, <int64_t>sol.n_par)
+    _fill_klein_spec(&c.solve_ctx, sol, hold, inc)
+    _fill_ekf(c, kf, sol, hold)
 
 
 cdef void _fill_obj_ctx_unscented(object ctx_dto, sdsge_unscented_ctx *c,
                                   object sol, object kf, const signed char *inc,
-                                  int64_t nd, arena_size asz, list hold) except *:
+                                  list hold) except *:
     cdef sdsge_obj_common *b = &c.base
-    _alloc_base(b, sol, kf.n_obs, asz, hold)
     _fill_param_map(&b.pmap, ctx_dto.pmap, hold)
     _fill_cov_build(&b.q, ctx_dto.q_spec, hold)
     _fill_cov_build(&b.r, ctx_dto.r_spec, hold)
     _fill_prior(&b.prior, ctx_dto.prior, hold)
-    _fill_klein_spec(&c.solve_ctx.first, sol, hold, b.params, inc)
-    _alloc_solve1(&c.solve1_out, sol, nd, hold)
-    _alloc_solve2(&c.solve2_out, sol, hold)
-    _alloc_fill_ukf(c, kf, sol, hold)
-    sdsge_init_params(b.params, b.pmap.base_params, <int64_t>sol.n_par)
+    _fill_klein_spec(&c.solve_ctx.first, sol, hold, inc)
+    _fill_ukf(c, kf, sol, hold)
 
 
 cdef void *_get_obj_ctx(object ctx_dto, str mode, list hold,
@@ -458,33 +262,54 @@ cdef void *_get_obj_ctx(object ctx_dto, str mode, list hold,
     cdef object sol = ctx_dto.solve_ctx
     cdef object kf = ctx_dto.filter_ctx
     cdef const signed char *inc = _i8p(sol.incidence, hold)
-    cdef int64_t nd = sdsge_pencil_dim(inc, <int64_t>sol.n_var)
-    cdef arena_size asz
 
     if mode == "linear":
-        asz = sdsge_linear_obj_arena_size(
-            sol.n_var, sol.n_state, sol.n_ctrl, sol.n_par, sol.n_exog,
-            kf.n_obs, nd)
-        _fill_obj_ctx_linear(
-            ctx_dto, &storage.linear, sol, kf, inc, nd, asz, hold)
+        _fill_obj_ctx_linear(ctx_dto, &storage.linear, sol, kf, inc, hold)
         filter_mode[0] = 0
     elif mode == "extended":
-        asz = sdsge_extended_obj_arena_size(
-            sol.n_var, sol.n_state, sol.n_ctrl, sol.n_par, sol.n_exog,
-            kf.n_obs, nd)
-        _fill_obj_ctx_extended(
-            ctx_dto, &storage.extended, sol, kf, inc, nd, asz, hold)
+        _fill_obj_ctx_extended(ctx_dto, &storage.extended, sol, kf, inc, hold)
         filter_mode[0] = 1
     elif mode == "unscented":
-        asz = sdsge_unscented_obj_arena_size(
-            sol.n_var, sol.n_state, sol.n_ctrl, sol.n_par, sol.n_exog,
-            kf.n_obs, nd)
-        _fill_obj_ctx_unscented(
-            ctx_dto, &storage.unscented, sol, kf, inc, nd, asz, hold)
+        _fill_obj_ctx_unscented(ctx_dto, &storage.unscented, sol, kf, inc, hold)
         filter_mode[0] = 2
     else:
         raise ValueError(f"unsupported native filter mode {mode!r}")
     return <void*>storage
+
+
+# --- block allocation --------------------------------------------------------
+#
+# The mutable half of a statically filled ctx is one f64 and one i64 block,
+# pointed by the bind.  The f64 block is zeroed because x0 and the unscented
+# P0's padding rows are read but never written, and params are seeded here once
+# it has pointed them.
+
+cdef void _alloc_block(sdsge_obj_ctx *ctx, int filter_mode,
+                       const sdsge_estimation_options *opt, object ctx_dto,
+                       list hold) except *:
+    cdef object sol = ctx_dto.solve_ctx
+    cdef object kf = ctx_dto.filter_ctx
+    cdef sdsge_obj_common *b = <sdsge_obj_common*>ctx
+    cdef int64_t n_var = sol.n_var
+    cdef int64_t nd = sdsge_pencil_dim(_i8p(sol.incidence, hold), n_var)
+    cdef arena_size bsz = sdsge_obj_block_size(
+        filter_mode, n_var, sol.n_state, sol.n_ctrl, sol.n_exog, sol.n_par,
+        kf.n_obs, nd, b.q.spec.is_constant, b.r.spec.is_constant, b.derive_P0)
+
+    cdef int64_t lmax, kmax
+    cdef arena_size wsz
+    if opt != NULL:
+        sdsge_lk_max_dims(&b.q.spec, &b.r.spec, &lmax, &kmax)
+        wsz = sdsge_run_estimation_work_size(
+            opt.method, opt.optim.m, opt.compute_cov, b.pmap.n_theta, lmax, kmax)
+        bsz.n_float += wsz.n_float
+        bsz.n_int += wsz.n_int
+
+    cdef double[::1] fb = _held(np.zeros(bsz.n_float, np.float64), hold)
+    cdef int64_t[::1] ib = _held(np.empty(bsz.n_int, np.int64), hold)
+    sdsge_obj_ctx_bind(ctx, filter_mode, opt, &fb[0], &ib[0])
+    sdsge_init_params(b.params, b.pmap.base_params, <int64_t>sol.n_par)
+    b.bk_violations = 0
 
 
 # --- argument checks ---------------------------------------------------------
@@ -660,7 +485,7 @@ def run_estimation(
     est.cov_fd_step_scale = cov_fd_step_scale
     est.cov_fd_absolute_floor = cov_fd_absolute_floor
 
-    _alloc_work(b, &est, d, hold)
+    _alloc_block(&c, filter_mode, &est, ctx_dto, hold)
 
     vcov = np.empty((d, d), dtype=np.float64)
     se = np.empty(d, dtype=np.float64)
@@ -806,6 +631,8 @@ def run_mcmc(
     cdef int filter_mode
     cdef int64_t i
     cdef sdsge_obj_common *bi
+    cdef sdsge_obj_ctx tmpl
+    cdef const sdsge_estimation_options *opt_i
     cdef sdsge_obj_ctx *ctxs = NULL
     cdef sdsge_mcmc_buffers *bufs = NULL
     cdef sdsge_mcmc_result *outs = NULL
@@ -840,22 +667,25 @@ def run_mcmc(
         if ctxs == NULL or bufs == NULL or outs == NULL:
             raise MemoryError("could not allocate MCMC chain scaffolding")
 
-        # One context per chain. Every mutable buffer a context points at is
-        # allocated inside the fill, so chains share nothing the kernel writes;
-        # what they do share is const and DTO-rooted.
-        for i in range(n_chains):
-            _get_obj_ctx(ctx_dto, mode, hold, &ctxs[i], &filter_mode)
-            bi = <sdsge_obj_common*>&ctxs[i]
-            bi.prior.include_logjac = 1
-            bufs[i].kept = &keptv[i, 0, 0]
-            bufs[i].kept_lp = &keptlpv[i, 0]
-            bufs[i].kept_lj = &keptljv[i, 0]
-            bufs[i].init_theta = &thetaiv[i, 0]
+        _get_obj_ctx(ctx_dto, mode, hold, &tmpl, &filter_mode)
+        bi = <sdsge_obj_common*>&tmpl
+        bi.prior.include_logjac = 1
 
         # The MAP leg the chain may start from, driven through the same options
         # struct a point estimate uses.
         _fill_map_options(&map_opt, hold, d, filter_mode, map_options)
-        _alloc_work(<sdsge_obj_common*>ctxs, &map_opt, d, hold)
+
+        # Copied static template, copied per chain.
+        for i in range(n_chains):
+            ctxs[i] = tmpl
+            opt_i = NULL
+            if i == 0:
+                opt_i = &map_opt
+            _alloc_block(&ctxs[i], filter_mode, opt_i, ctx_dto, hold)
+            bufs[i].kept = &keptv[i, 0, 0]
+            bufs[i].kept_lp = &keptlpv[i, 0]
+            bufs[i].kept_lj = &keptljv[i, 0]
+            bufs[i].init_theta = &thetaiv[i, 0]
 
         mopt.n_draws = n_draws
         mopt.burn_in = burn_in
@@ -949,6 +779,7 @@ def loglik(object ctx_dto, theta not None):
     cdef sdsge_obj_ctx c
     cdef int filter_mode
     cdef void *ctxp = _get_obj_ctx(ctx_dto, mode, hold, &c, &filter_mode)
+    _alloc_block(&c, filter_mode, NULL, ctx_dto, hold)
     return _do_eval(ctxp, filter_mode, theta, False, False)
 
 
@@ -963,6 +794,7 @@ def logpost(object ctx_dto, theta not None, bint jacobian=False):
     cdef sdsge_obj_ctx c
     cdef int filter_mode
     cdef void *ctxp = _get_obj_ctx(ctx_dto, mode, hold, &c, &filter_mode)
+    _alloc_block(&c, filter_mode, NULL, ctx_dto, hold)
     return _do_eval(ctxp, filter_mode, theta,
                     bool(ctx_dto.prior.has_prior), jacobian)
 

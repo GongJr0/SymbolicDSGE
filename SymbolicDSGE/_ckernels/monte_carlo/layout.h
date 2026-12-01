@@ -2,6 +2,7 @@
 #define SDSGE_MC_LAYOUT_H
 
 #include "../_common/sdsge_common.h"
+#include "../estimation/estimation.h"
 
 /* from core_steps.h */
 /* Source passthrough. ``input`` is the bound (n, p) source span in the input
@@ -227,5 +228,14 @@ i64 sdsge_mc_transform_output_rows(i64 kind, i64 n, i64 order, i64 window);
  * The int lane is unconditional. A step that cannot fail still answers both
  * questions at a constant; a reader never has to know which kind it holds. */
 arena_offset sdsge_mc_transform_output_arena_offset(i64 rows, i64 p);
+
+/* estimation.c */
+arena_size sdsge_mc_estim_step_input_arena_size(
+    sdsge_filter_mode mode, i64 n_var, i64 n_state, i64 n_ctrl, i64 n_exog,
+    i64 n_par, i64 n_obs, i64 nd, i64 n_theta, i64 T, i64 L, i64 K,
+    int q_constant, int r_constant, int derive_P0,
+    sdsge_estimation_method method, i64 m);
+arena_offset sdsge_mc_estim_step_output_arena_offset(i64 n_theta);
+arena_size sdsge_mc_estim_step_output_arena_size(i64 n_theta);
 
 #endif // !SDSGE_MC_LAYOUT_H

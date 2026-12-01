@@ -11,6 +11,8 @@
 #include "layout.h"
 
 #include "../core/core.h"
+#include "../estimation/ctx_bind.h"
+#include "../estimation/estimation.h"
 
 /* from core_steps.c */
 arena_offset sdsge_passthrough_arena_offset(const i64 n, const i64 p) {
@@ -655,4 +657,44 @@ arena_offset sdsge_mc_transform_output_arena_offset(const i64 rows,
   off.ioffset[0] = 1;        // bool(any_failed_sources)
   off.ioffset[1] = 2;        // status
   return off;
+}
+
+arena_size sdsge_mc_estim_step_input_arena_size(
+    sdsge_filter_mode mode, i64 n_var, i64 n_state, i64 n_ctrl, i64 n_exog,
+    i64 n_par, i64 n_obs, i64 nd, i64 n_theta, i64 T, i64 L, i64 K,
+    int q_constant, int r_constant, int derive_P0,
+    sdsge_estimation_method method, i64 m) {
+  arena_size blk =
+      sdsge_obj_block_size(mode, n_var, n_state, n_ctrl, n_exog, n_par, n_obs,
+                           nd, q_constant, r_constant, derive_P0);
+  arena_size wrk = sdsge_run_estimation_work_size(method, m, 1, n_theta, L, K);
+
+  arena_size ysz = make_sizer(T * n_obs, 0);
+
+  return add_arena(blk, add_arena(wrk, ysz));
+}
+
+arena_offset sdsge_mc_estim_step_output_arena_offset(i64 n_theta) {
+  arena_offset off = make_offset(5, 7);
+
+  off.foffset[0] = n_theta;                            // theta_hat
+  off.foffset[1] = off.foffset[0] + n_theta * n_theta; // vcov
+  off.foffset[2] = off.foffset[1] + 1;                 // loglik
+  off.foffset[3] = off.foffset[2] + 1;                 // logprior
+  off.foffset[4] = off.foffset[3] + 1;                 // logpost
+
+  off.ioffset[0] = 1;                  // bool(any_failed_sources)
+  off.ioffset[1] = off.ioffset[0] + 1; // status
+  off.ioffset[2] = off.ioffset[1] + 1; // optimizer status
+  off.ioffset[3] = off.ioffset[2] + 1; // success
+  off.ioffset[4] = off.ioffset[3] + 1; // nfev
+  off.ioffset[5] = off.ioffset[4] + 1; // nit
+  off.ioffset[6] = off.ioffset[5] + 1; // cov_status
+
+  return off;
+}
+
+arena_size sdsge_mc_estim_step_output_arena_size(i64 n_theta) {
+  arena_offset off = sdsge_mc_estim_step_output_arena_offset(n_theta);
+  return make_sizer(off.foffset[off.n_fbuf - 1], off.ioffset[off.n_ibuf - 1]);
 }

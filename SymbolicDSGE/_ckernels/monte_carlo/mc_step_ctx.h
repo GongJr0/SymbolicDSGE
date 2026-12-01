@@ -2,6 +2,7 @@
 #define MC_STEP_CTX_H
 
 #include "core_steps.h"
+#include "estimation.h"
 #include "regression.h"
 #include "tests.h"
 #include "transforms.h"
@@ -55,6 +56,8 @@ typedef union {
   sdsge_mc_rolling_std_step_ctx rolling_std;
   sdsge_mc_user_transform_step_ctx user_transform;
 
+  // estimation.h
+  sdsge_mc_estim_step_ctx estim;
 } sdsge_mc_step_ctx;
 
 #endif // MC_STEP_CTX_H

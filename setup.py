@@ -33,7 +33,7 @@ _LIB_DIR = "sdsge_libs"
 _EXTRA_DEPS = {
     "core": ["rng"],
     "estimation": ["core", "kalman", "optim", "rng"],
-    "monte_carlo": ["core", "kalman", "regression", "diag"],
+    "monte_carlo": ["core", "kalman", "regression", "diag", "estimation"],
     "occbin": ["core"],
 }
 
