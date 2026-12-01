@@ -3,7 +3,6 @@
 #include "../estimation/ctx_bind.h"
 #include "../estimation/estimation.h"
 #include "layout.h"
-#include <math.h>
 #include <string.h>
 
 static int sdsge_mc_estim_status(const int status,
@@ -51,10 +50,15 @@ int sdsge_mc_estim_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
 
   sdsge_estimation_result res;
   res.vcov = float_out + ooff.foffset[0];
-  res.se = float_out + ooff.foffset[1];
   sdsge_run_estimation(&c, n_theta, theta, opt, &res);
 
-  f64 *dens = float_out + ooff.foffset[2]; // loglik, logprior, logpost
+  int_out[ooff.ioffset[1]] = res.base.status;
+  int_out[ooff.ioffset[2]] = (i64)res.base.success;
+  int_out[ooff.ioffset[3]] = res.base.nfev;
+  int_out[ooff.ioffset[4]] = res.base.nit;
+  int_out[ooff.ioffset[5]] = res.cov_status;
+
+  f64 *dens = float_out + ooff.foffset[1]; // loglik, logprior, logpost
   const f64 obj = -res.base.fun;
   if (opt->has_priors) {
     const f64 lp = sdsge_logprior_at(b, theta);
