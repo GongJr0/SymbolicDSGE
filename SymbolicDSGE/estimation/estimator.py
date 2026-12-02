@@ -10,7 +10,7 @@ from dataclasses import fields
 
 import numpy as np
 import pandas as pd
-from numpy import asarray, float64
+from numpy import float64
 from numpy.typing import NDArray
 
 from ..bayesian.priors import Prior
@@ -321,20 +321,15 @@ class Estimator:
         *,
         config: Mapping[str, Any] | None = None,
     ) -> OptimizationResult:
-        x = asarray(res["x"], dtype=float64)
-        theta = dict(zip(self.param_names, res["params"]))
+        theta = {k: float(v) for k, v in zip(self.param_names, res["params"])}
 
         vcov = res.get("vcov")
-        se = res.get("se")
         common: dict[str, Any] = dict(
-            x=x,
             theta=theta,
             vcov=vcov,
-            se=dict(zip(self.param_names, se)) if se is not None else None,
             cov_status=int(res.get("cov_status", 0)),
             success=bool(res["success"]),
             message=str(res["message"]),
-            fun=float64(res["fun"]),
             nfev=int(res["nfev"]),
             nit=int(res["nit"]),
             optimizer_config=dict(config or {}),
@@ -378,7 +373,6 @@ class Estimator:
         self,
         routine: Literal["mle", "map"],
         has_priors: bool,
-        jacobian: bool = False,
         theta0: Mapping[str, float] | None = None,
         bounds: Mapping[str, tuple[float | None, float | None]] | None = None,
         method: Literal["L-BFGS-B", "Nelder-Mead"] = "L-BFGS-B",
@@ -403,7 +397,6 @@ class Estimator:
         res = run_estimation(
             ctx,
             method,
-            include_logjac=jacobian,
             theta0=theta,
             lo=lo,
             hi=hi,
@@ -438,7 +431,6 @@ class Estimator:
                 "fd_step": fd_step,
                 "xatol": xatol,
                 "fatol": fatol,
-                "jacobian": jacobian,
                 "cov": cov,
                 "cov_fd_step_scale": cov_fd_step_scale,
                 "cov_fd_absolute_floor": cov_fd_absolute_floor,
@@ -518,7 +510,6 @@ class Estimator:
             self._point_estimate(
                 routine="mle",
                 has_priors=False,
-                jacobian=False,
                 theta0=theta0,
                 bounds=bounds,
                 method=method,
@@ -543,7 +534,6 @@ class Estimator:
         theta0: Mapping[str, float] | None = None,
         bounds: Mapping[str, tuple[float | None, float | None]] | None = None,
         method: Literal["L-BFGS-B", "Nelder-Mead"] = "L-BFGS-B",
-        jacobian: bool = False,
         m: int = 10,
         maxiter: int = 15000,
         maxfun: int = 15000,
@@ -567,8 +557,6 @@ class Estimator:
             Bounds to restrict the parameter search space, keyed by estimated parameter name, as ``(lower, upper)`` with ``None`` for an open side. Bounds are read in parameter space and mapped through the parameter's transform, so a bound tighter than the transform's own region is the only one that binds. A member of an estimated correlation block cannot be bounded.
         method : Literal["L-BFGS-B", "Nelder-Mead"]
             Optimization method to use for the estimation. "L-BFGS-B" is a quasi-Newton method suitable for large problems, while "Nelder-Mead" is a derivative-free method.
-        jacobian : bool
-            Whether to include the log-Jacobian term from the parameter transforms in the log-posterior calculation. This is should be ``True`` if you MAP results and/or covariance will later feed an MCMC run, and ``False`` if you are only interested in the MAP point estimate.
         m : int
             L-BFGS-B memory parameter. The number of previous gradients and updates to store for approximating the inverse Hessian matrix. Larger values may improve convergence but increase memory usage.
         maxiter : int
@@ -608,7 +596,6 @@ class Estimator:
             self._point_estimate(
                 routine="map",
                 has_priors=True,
-                jacobian=jacobian,
                 theta0=theta0,
                 bounds=bounds,
                 method=method,

@@ -47,11 +47,9 @@ def estimator(solved_test) -> Estimator:
 
 def _optimization_result() -> MAPResult:
     return MAPResult(
-        x=np.array([0.71], dtype=np.float64),
         theta={PARAM: float64(0.71)},
         success=True,
         message="ok",
-        fun=float64(1.0),
         nfev=12,
         nit=4,
         optimizer_config={

@@ -132,11 +132,9 @@ def test_posterior_kde_plot_warns_and_skips_a_constant_parameter(monkeypatch):
 
 def test_map_result_spec_roundtrips():
     res = MAPResult(
-        x=np.array([0.1, 0.2], dtype=np.float64),
         theta={"a": float64(0.1), "b": float64(0.2)},
         success=True,
         message="converged",
-        fun=float64(-3.5),
         nfev=42,
         nit=7,
         optimizer_config={"method": "L-BFGS-B"},
@@ -154,11 +152,9 @@ def test_map_result_spec_roundtrips():
 
 def test_mle_result_spec_roundtrips():
     res = MLEResult(
-        x=np.array([1.0], dtype=np.float64),
         theta={"a": float64(1.0)},
         success=True,
         message="ok",
-        fun=float64(-2.0),
         nfev=5,
         nit=None,
         optimizer_config={
@@ -429,11 +425,9 @@ def test_posterior_point_rejects_an_unknown_point():
 def test_apply_to_writes_the_optimum_over_the_calibration(parsed_test):
     untouched = parsed_test.calibration.parameters["kappa"]
     res = MLEResult(
-        x=np.zeros(2, dtype=np.float64),
         theta={"phi_pi": float64(4.0), "rho_r": float64(0.5)},
         success=True,
         message="ok",
-        fun=float64(-1.0),
         nfev=1,
         nit=1,
         optimizer_config={"method": "L-BFGS-B"},

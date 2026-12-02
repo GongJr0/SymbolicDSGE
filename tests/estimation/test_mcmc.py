@@ -47,7 +47,7 @@ def test_mcmc_records_sampler_config(mcmc_estimator):
     assert cfg["proposal_cov"] is None
     assert out.to_spec().meta["sampler_config"] == cfg
 
-    mode = mcmc_estimator.map(theta0=_OFF_MODE, jacobian=True)
+    mode = mcmc_estimator.map(theta0=_OFF_MODE)
     supplied = mcmc_estimator.mcmc(
         theta0=mode.theta, compute_map=False, proposal_cov=mode.vcov, **_MCMC_KW
     )
@@ -104,7 +104,7 @@ def test_mcmc_supplied_covariance_reproduces_the_internal_hessian_chain(
     """The documented workflow: pay for the MAP once, hand the sampler its
     covariance, and get the chain the sampler would have built for itself.
     """
-    mode = mcmc_estimator.map(theta0=_OFF_MODE, jacobian=True)
+    mode = mcmc_estimator.map(theta0=_OFF_MODE)
     found = mcmc_estimator.mcmc(theta0=_OFF_MODE, compute_map=True, **_MCMC_KW)
     supplied = mcmc_estimator.mcmc(
         theta0=mode.theta, compute_map=False, proposal_cov=mode.vcov, **_MCMC_KW
@@ -120,7 +120,7 @@ def test_mcmc_supplied_covariance_reproduces_the_internal_hessian_chain(
 def test_mcmc_supplied_covariance_seeds_the_adaptation_recursion(mcmc_estimator):
     """The supplied matrix is the Haario seed too, not just the first factor."""
     kw = dict(n_draws=20, burn_in=10, random_state=7, adapt=True, adapt_start=5)
-    mode = mcmc_estimator.map(theta0=_OFF_MODE, jacobian=True)
+    mode = mcmc_estimator.map(theta0=_OFF_MODE)
 
     found = mcmc_estimator.mcmc(theta0=mode.theta, compute_map=False, **kw)
     supplied = mcmc_estimator.mcmc(
@@ -161,7 +161,7 @@ def test_mcmc_clamps_adapt_end_to_the_chain_length(mcmc_estimator):
 
 def test_mcmc_proposal_covariance_sets_the_proposal_width(mcmc_estimator):
     kw = dict(n_draws=25, burn_in=5, random_state=7, adapt=False)
-    mode = mcmc_estimator.map(theta0=_OFF_MODE, jacobian=True)
+    mode = mcmc_estimator.map(theta0=_OFF_MODE)
     cov = np.asarray(mode.vcov)
 
     narrow = mcmc_estimator.mcmc(
@@ -225,7 +225,7 @@ def test_mcmc_rejects_a_proposal_covariance_that_is_not_finite(mcmc_estimator, b
 
 
 def test_mcmc_rejects_a_proposal_covariance_alongside_compute_map(mcmc_estimator):
-    mode = mcmc_estimator.map(theta0=_OFF_MODE, jacobian=True)
+    mode = mcmc_estimator.map(theta0=_OFF_MODE)
     with pytest.raises(ValueError, match="compute_map"):
         mcmc_estimator.mcmc(
             theta0=_OFF_MODE,
@@ -240,7 +240,7 @@ def test_map_with_logjac_is_the_mode_the_sampler_starts_from(transformed_estimat
     kw = dict(n_draws=30, burn_in=5, random_state=11, cov_fd_step_scale=0.5)
     found = transformed_estimator.mcmc(**kw)
 
-    over_theta = transformed_estimator.map(cov=False, jacobian=True)
+    over_theta = transformed_estimator.map(cov=False)
     reused = transformed_estimator.mcmc(
         theta0=dict(over_theta.theta), compute_map=False, **kw
     )

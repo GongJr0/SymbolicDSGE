@@ -290,7 +290,6 @@ cdef extern from "estimation.h":
         sdsge_optim_result base
         double *params
         double *vcov
-        double *se
         int64_t cov_status
 
     void sdsge_init_params(double *params, const double *base_params,

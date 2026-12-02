@@ -66,11 +66,9 @@ def test_load_bundle_fixture_end_to_end():
 
 
 _OPT_META = {
-    "x": [1.0, -2.0],
     "theta": {"a": 1.0, "b": -2.0},
     "success": True,
     "message": "converged",
-    "fun": 1.5,
     "nfev": 7,
     "nit": 3,
     "optimizer_config": {"method": "L-BFGS-B"},
@@ -98,7 +96,6 @@ def test_rebuild_optimization_result():
     res = MAPResult.from_spec(_OPT_META)
     assert isinstance(res, (MAPResult, OptimizationResult))
     assert res.theta["a"] == pytest.approx(1.0)
-    assert np.allclose(res.x, [1.0, -2.0])
     assert res.nfev == 7
 
 

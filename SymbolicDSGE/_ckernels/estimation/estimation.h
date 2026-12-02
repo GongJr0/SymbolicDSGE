@@ -162,6 +162,7 @@ f64 sdsge_logprior_at(const sdsge_obj_common *SDSGE_RESTRICT base,
 #define SDSGE_ESTIMATION_OK 0
 #define SDSGE_ESTIMATION_EHESSIAN (-1801)
 #define SDSGE_ESTIMATION_ENOTSPD (-1802)
+#define SDSGE_ESTIMATION_EJACOBIAN (-1803)
 
 /* Covariance of the estimate at `theta`, in factored form: `factor` is lower
  * triangular and satisfies factor * factor^T = H^-1, where H = -d^2
@@ -174,6 +175,17 @@ i64 sdsge_estimation_cov_factor(sdsge_objective_fn logpost, void *obj_ctx,
                                 f64 fd_step_scale, f64 fd_absolute_floor,
                                 f64 *SDSGE_RESTRICT factor,
                                 f64 *SDSGE_RESTRICT work);
+
+/* Carries a lower-triangular d*d `factor` between theta and parameter space in
+ * place: factor := J factor, or J^-1 factor when `inverse`, with J the Jacobian
+ * of the theta -> params map at `theta`. `work` holds the sizer's f64, from
+ * sdsge_lk_max_dims' L and K. Returns SDSGE_ESTIMATION_EJACOBIAN when the
+ * inverse meets a singular J; the forward map always succeeds. */
+arena_size sdsge_factor_apply_jacobian_arena_size(i64 L, i64 K);
+i64 sdsge_factor_apply_jacobian(const sdsge_obj_common *SDSGE_RESTRICT b,
+                                i64 d, const f64 *SDSGE_RESTRICT theta,
+                                f64 *SDSGE_RESTRICT factor,
+                                f64 *SDSGE_RESTRICT work, int inverse);
 
 /* What an estimation call returns: the optimizer's own result, plus the
  * asymptotic covariance of the point it found. `vcov` (n_theta*n_theta,
@@ -188,7 +200,6 @@ typedef struct {
   sdsge_optim_result base;
   f64 *params;
   f64 *vcov;
-  f64 *se;
   i64 cov_status;
 } sdsge_estimation_result;
 

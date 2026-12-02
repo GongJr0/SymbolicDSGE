@@ -124,26 +124,20 @@ class OptimizationResultSpec(TypedDict):
 
     Attributes
     ----------
-    x : Sequence[float]
-        Optimized parameter values in the order of ``param_names``.
     theta : Sequence[float]
         Optimized parameter values as a mapping from parameter names to values.
     success : bool
         Whether the optimization converged successfully.
     message : str
         Error message or success message from the optimizer.
-    fun : float
-        Objective function value at the optimum.
     nfev : int
         Number of function evaluations performed by the optimizer.
     nit : int | None
         Number of iternations if applicable for the method used.
     vcov : Sequence[Sequence[float]] | None
-        Covariance (Hessian) of the objective funtion at the optimum. Computed when opted-in.
+        Covariance of the estimated parameters at the optimum, in parameter space. Computed when opted-in.
     cov_status : int
         Covariance solve status code. Non-zero is a failure.
-    se : Mapping[str, float] | None
-        Standard errors of the estimated parameters, computed from the covariance matrix.
     optimizer_config : dict[str, Any]
         Routine configuration to reproduce this run.
     loglik : float
@@ -155,17 +149,13 @@ class OptimizationResultSpec(TypedDict):
 
     """
 
-    x: Sequence[float]
     theta: Mapping[str, float]
     success: bool
     message: str
-    fun: float
     nfev: int
     nit: int | None
     vcov: Sequence[Sequence[float]] | None
     cov_status: int
-    se: Mapping[str, float] | None
-
     # Run reprodiction needs call arguments
     optimizer_config: dict[str, Any]
 

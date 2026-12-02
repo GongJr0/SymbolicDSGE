@@ -62,29 +62,28 @@ def _assert_theta_named(est: Estimator, res) -> None:
 def _assert_mle_packing(est: Estimator, res: MLEResult) -> None:
     assert isinstance(res, MLEResult)
     assert res.loglik == pytest.approx(float(est.loglik(res.theta)), abs=1e-6)
-    assert res.fun == pytest.approx(-res.loglik, abs=1e-9)
     _assert_theta_named(est, res)
 
 
 @pytest.mark.parametrize(
-    "mode,golden_fun",
+    "mode,golden_ll",
     [
-        ("linear", 203.5359358702),
-        ("extended", 203.5359358702),
-        ("unscented", 205.1999554164),
+        ("linear", -203.5359358702),
+        ("extended", -203.5359358702),
+        ("unscented", -205.1999554164),
     ],
 )
-def test_mle_lbfgsb_oracle(solved_post82, y_post82, mode, golden_fun):
+def test_mle_lbfgsb_oracle(solved_post82, y_post82, mode, golden_ll):
     est = _mle_estimator(solved_post82, y_post82, mode)
     res = est.mle(theta0=_TH0, bounds=_BNDS)
-    assert res.fun == pytest.approx(golden_fun, abs=1e-3)
+    assert res.loglik == pytest.approx(golden_ll, abs=1e-3)
     _assert_mle_packing(est, res)
 
 
 def test_mle_nelder_mead_oracle(solved_post82, y_post82):
     est = _mle_estimator(solved_post82, y_post82, "linear")
     res = est.mle(theta0=_TH0, bounds=_BNDS, method="Nelder-Mead")
-    assert res.fun == pytest.approx(203.5359358684, abs=1e-3)
+    assert res.loglik == pytest.approx(-203.5359358684, abs=1e-3)
     _assert_mle_packing(est, res)
 
 
@@ -107,11 +106,10 @@ def test_map_lbfgsb_oracle(solved_post82, y_post82):
     )
     res = est.map(theta0={"psi_pi": 2.0}, bounds={"psi_pi": (1.0, 5.0)})
     assert isinstance(res, MAPResult)
-    assert res.fun == pytest.approx(204.3426449357, abs=1e-3)
+    assert res.logpost == pytest.approx(-204.3426449357, abs=1e-3)
 
     lp = float(est.loglik(res.theta))
     lpr = float(est.logprior(res.theta))
     assert res.logprior == pytest.approx(lpr, abs=1e-6)
     assert res.logpost == pytest.approx(lp + lpr, abs=1e-6)
-    assert res.fun == pytest.approx(-res.logpost, abs=1e-9)
     _assert_theta_named(est, res)

@@ -418,7 +418,6 @@ def run_estimation(
     double[::1] lo,
     double[::1] hi,
     bint has_priors,
-    bint include_logjac,
     int m,
     int maxiter,
     int maxfun,
@@ -449,7 +448,7 @@ def run_estimation(
     cdef int filter_mode
     cdef void *ctxp = _get_obj_ctx(ctx_dto, mode, hold, &c, &filter_mode)
     cdef sdsge_obj_common *b = <sdsge_obj_common*>ctxp
-    b.prior.include_logjac = <int>include_logjac
+    b.prior.include_logjac = 0
 
     x = np.array(theta0, dtype=np.float64, copy=True)
     cdef double[::1] xv = x
@@ -484,17 +483,14 @@ def run_estimation(
 
     _alloc_block(&c, filter_mode, &est, ctx_dto, hold)
 
-    vcov = np.empty((d, d), dtype=np.float64)
-    se = np.empty(d, dtype=np.float64)
     params = np.empty(d, dtype=np.float64)
+    vcov = np.empty((d, d), dtype=np.float64)
     cdef double[:, ::1] vcovv = vcov
-    cdef double[::1] sev = se
     cdef double[::1] pv = params
 
     cdef sdsge_estimation_result res
     res.params = &pv[0]
     res.vcov = &vcovv[0, 0]
-    res.se = &sev[0]
 
     cdef double lpr = 0.0
     with nogil:
@@ -503,7 +499,6 @@ def run_estimation(
             lpr = sdsge_logprior_at(b, &xv[0])
 
     return {
-        "x": x,
         "params": params,
         "fun": res.base.fun,
         "nfev": int(res.base.nfev),
@@ -516,7 +511,6 @@ def run_estimation(
         "bk_violations": int(b.bk_violations),
         "logprior": float(lpr),
         "vcov": vcov if compute_cov else None,
-        "se": se if compute_cov else None,
         "cov_status": int(res.cov_status),
     }
 

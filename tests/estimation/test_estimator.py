@@ -221,7 +221,6 @@ def test_mle_records_optimizer_config(post82_estimator):
         "fd_step",
         "xatol",
         "fatol",
-        "jacobian",
         "cov",
         "cov_fd_step_scale",
         "cov_fd_absolute_floor",
@@ -276,19 +275,6 @@ def test_mle_se_is_the_plain_diagonal(post82_estimator):
     se_theta = np.sqrt(np.diag(res.vcov))
     for i, name in enumerate(res.theta):
         assert float(res.se[name]) == pytest.approx(float(se_theta[i]))
-
-
-def test_map_include_logjac_selects_a_different_mode(transformed_estimator):
-    """The jacobian moves the mode, which is the whole reason for the flag."""
-    over_params = transformed_estimator.map(cov=False)
-    over_theta = transformed_estimator.map(cov=False, jacobian=True)
-
-    assert over_params.success and over_theta.success
-    assert not np.allclose(over_params.x, over_theta.x)
-    # the coupling carries: psi_pi is on the identity and still moves
-    assert float(over_params.theta["psi_pi"]) != pytest.approx(
-        float(over_theta.theta["psi_pi"])
-    )
 
 
 def test_map_without_priors_raises(post82_estimator):

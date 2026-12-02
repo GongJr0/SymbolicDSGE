@@ -22,7 +22,6 @@ def run_estimation(
     lo: _F64,
     hi: _F64,
     has_priors: bool,
-    include_logjac: bool,
     m: int,
     maxiter: int,
     maxfun: int,

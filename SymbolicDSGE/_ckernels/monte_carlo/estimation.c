@@ -50,7 +50,6 @@ int sdsge_mc_estim_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
 
   sdsge_estimation_result res;
   res.vcov = float_out + ooff.foffset[0];
-  res.se = NULL;
   res.params = NULL;
   sdsge_run_estimation(&c, n_theta, theta, opt, &res);
 

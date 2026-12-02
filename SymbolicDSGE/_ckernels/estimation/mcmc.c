@@ -9,7 +9,8 @@
 #include "../optim/optim.h"          /* sdsge_optim_result */
 #include "../rng/philox.h" /* sdsge_philox_standard_{normal,uniform}_fill,
                             * sdsge_philox_seed */
-#include "estimation.h"    /* sdsge_run_estimation, sdsge_objective_fn */
+#include "estimation.h"    /* sdsge_run_estimation, sdsge_objective_fn,
+                            * sdsge_factor_apply_jacobian */
 #include "prior_program.h"
 #include "sdsge_time.h" /* sdsge_monotime_sec */
 
@@ -182,7 +183,15 @@ sdsge_mcmc_resolve_pcov(sdsge_objective_fn logpost, void *obj_ctx,
           "User-supplied proposal covariance is not positive definite";
       return;
     }
-    memcpy(C, pcov, d * d * sizeof(f64));
+    if (sdsge_factor_apply_jacobian((const sdsge_obj_common *)obj_ctx, d,
+                                    current, L, hessian_work,
+                                    1) != SDSGE_ESTIMATION_OK) {
+      out->status = SDSGE_ESTIMATION_EJACOBIAN;
+      out->message = "Proposal covariance cannot be mapped to unconstrained "
+                     "space: the transform Jacobian is singular at theta0";
+      return;
+    }
+    sdsge_matmul_abt(L, L, C, d, d, d); /* C = L @ L^T */
   }
 }
 

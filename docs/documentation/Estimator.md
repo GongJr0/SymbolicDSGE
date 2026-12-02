@@ -178,11 +178,9 @@ after the burn-in phase, and integer values are the iteration at which adaptatio
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| x | `np.ndarray` | Optimized unconstrained vector |
 | theta | `dict[str, float]` | The estimated parameters at the optimum, in constrained space, keyed by `estimated_params`. Parameters that were not estimated are not included: they stay at the model's calibration. |
 | success | `bool` | Optimizer convergence flag |
 | message | `str` | Optimizer status message |
-| fun | `float` | Objective value at optimum |
 | loglik | `float` | Log-likelihood at optimum |
 | vcov | `np.ndarray | None` | Covariance of the estimated parameters at the optimum, or `None` if `cov=False` was passed to the estimator. |
 | se | `dict[str, float] | None` | Standard errors of the estimated parameters at the optimum, or `None` if `cov=False` was passed to the estimator. |
@@ -217,11 +215,9 @@ __Returns:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| x | `np.ndarray` | Optimized unconstrained vector |
 | theta | `dict[str, float]` | The estimated parameters at the optimum, in constrained space, keyed by `estimated_params`. Parameters that were not estimated are not included: they stay at the model's calibration. |
 | success | `bool` | Optimizer convergence flag |
 | message | `str` | Optimizer status message |
-| fun | `float` | Objective value at optimum |
 | logprior | `float` | Log-prior at optimum |
 | logpost | `float` | Log-posterior at optimum |
 | vcov | `np.ndarray | None` | Covariance of the estimated parameters at the optimum, or `None` if `cov=False` was passed to the estimator. |
