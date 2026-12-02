@@ -146,6 +146,7 @@ static void sdsge_mcmc_map_point(void *obj_ctx, i64 n_theta,
                                  sdsge_mcmc_result *out) {
   sdsge_estimation_result map_out;
   /* Defensive, blocks the covariance solve (compute_cov=0 in cython). */
+  map_out.params = NULL;
   map_out.vcov = NULL;
   sdsge_run_estimation(obj_ctx, n_theta, theta, map_opt, &map_out);
   if (!map_out.base.success) {

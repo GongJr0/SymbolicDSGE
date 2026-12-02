@@ -288,6 +288,7 @@ cdef extern from "estimation.h":
 
     ctypedef struct sdsge_estimation_result:
         sdsge_optim_result base
+        double *params
         double *vcov
         double *se
         int64_t cov_status

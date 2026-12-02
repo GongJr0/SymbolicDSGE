@@ -94,6 +94,15 @@ void sdsge_transform_inverse_and_logjac(i64 code,
   }
 }
 
+f64 sdsge_transform_jac_sgn(i64 code) {
+  switch (code) {
+  case SDSGE_TRANSFORM_UPPER_BOUNDED:
+    return -1.0;
+  default:
+    return 1.0;
+  }
+}
+
 void sdsge_dist_logpdf(i64 code, f64 *SDSGE_RESTRICT params, f64 x,
                        f64 *SDSGE_RESTRICT out_logpdf) {
   switch (code) {

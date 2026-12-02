@@ -186,6 +186,7 @@ i64 sdsge_estimation_cov_factor(sdsge_objective_fn logpost, void *obj_ctx,
  * the estimate itself stands. */
 typedef struct {
   sdsge_optim_result base;
+  f64 *params;
   f64 *vcov;
   f64 *se;
   i64 cov_status;
@@ -194,7 +195,8 @@ typedef struct {
 /* Minimize the configured likelihood or negative log posterior in place.
  * `ctx` must point to the filter-mode context selected by opt->filter_mode;
  * theta has length n_theta. `has_priors` selects the posterior objective.
- * The caller owns theta, options, and all bound buffers for the call.
+ * The caller owns theta, options, and all bound buffers for the call. `params`
+ * holds the parameter-space optimum, passing NULL skips the fill.
  * sdsge_run_estimation_work_size produces the sizers for base.{work, iwork}. */
 arena_size sdsge_run_estimation_work_size(sdsge_estimation_method method, i64 m,
                                           int compute_cov, i64 n_theta, i64 L,

@@ -84,8 +84,13 @@ void sdsge_transform_inverse_and_logjac(i64 code,
 void sdsge_dist_logpdf(i64 code, f64 *SDSGE_RESTRICT params, f64 x,
                        f64 *SDSGE_RESTRICT out_logpdf);
 
-/* LKJ-Cholesky log-jacobian (out-param and returning variants) and log-density
- * over the `len` packed lower-triangle entries of a `dim`x`dim` block. */
+/* Sign of the transform's jacobian, constant per code since all transforms are
+ * monotone. */
+f64 sdsge_transform_jac_sgn(i64 code);
+
+/* LKJ-Cholesky log-jacobian (out-param and returning variants) and
+ * log-density over the `len` packed lower-triangle entries of a `dim`x`dim`
+ * block. */
 void sdsge_lkj_chol_logjac(f64 *SDSGE_RESTRICT z, i64 dim, i64 len,
                            f64 *SDSGE_RESTRICT out_logjac);
 f64 sdsge_lkj_chol_logjac_return(f64 *SDSGE_RESTRICT z, i64 dim, i64 len);
@@ -95,14 +100,15 @@ void sdsge_lkj_chol_logpdf_from_z(f64 *SDSGE_RESTRICT z, i64 dim, i64 len,
 
 /* Full packed log-prior (per-replication hot path). scalar_*_params are
  * row-major n_scalar x stride; each block's z is the contiguous theta run
- * theta[matrix_offsets[b] .. +matrix_lengths[b]). Returns the scalar logprior,
- * or NaN if any term is NaN.
+ * theta[matrix_offsets[b] .. +matrix_lengths[b]). Returns the scalar
+ * logprior, or NaN if any term is NaN.
  *
  * `include_logjac` chooses which density this is. With it, the result is the
- * prior over theta, the change-of-variables density the sampler walks. Without
- * it, the result is the prior over the parameters themselves, evaluated at the
- * theta that maps to them. The two have different modes: a maximizer reporting
- * a parameter value wants the second, a sampler drawing theta wants the first.
+ * prior over theta, the change-of-variables density the sampler walks.
+ * Without it, the result is the prior over the parameters themselves,
+ * evaluated at the theta that maps to them. The two have different modes: a
+ * maximizer reporting a parameter value wants the second, a sampler drawing
+ * theta wants the first.
  */
 f64 sdsge_logprior_program(f64 *SDSGE_RESTRICT theta,
                            const sdsge_prior_tables *pr);

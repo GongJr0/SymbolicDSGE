@@ -435,9 +435,7 @@ def run_estimation(
     """Native MLE/MAP over the linear / extended / unscented objective. Marshal
     the mode's context DTO into its C ctx, then minimize ``-loglik``
     (``has_priors=0``) or ``-logpost`` (``has_priors=1``) with the native
-    L-BFGS-B / Nelder-Mead driver. Returns the driver result plus ``params`` (the
-    named parameter vector scattered at x_best) and ``logprior`` (MAP), all
-    resolved natively with no filter re-eval.
+    L-BFGS-B / Nelder-Mead driver.
 
     ``compute_cov`` also returns ``vcov``, the asymptotic covariance at the
     optimum, from a finite-difference Hessian costing
@@ -451,7 +449,6 @@ def run_estimation(
     cdef int filter_mode
     cdef void *ctxp = _get_obj_ctx(ctx_dto, mode, hold, &c, &filter_mode)
     cdef sdsge_obj_common *b = <sdsge_obj_common*>ctxp
-    cdef int64_t n_par = ctx_dto.solve_ctx.n_par
     b.prior.include_logjac = <int>include_logjac
 
     x = np.array(theta0, dtype=np.float64, copy=True)
@@ -489,10 +486,13 @@ def run_estimation(
 
     vcov = np.empty((d, d), dtype=np.float64)
     se = np.empty(d, dtype=np.float64)
+    params = np.empty(d, dtype=np.float64)
     cdef double[:, ::1] vcovv = vcov
     cdef double[::1] sev = se
+    cdef double[::1] pv = params
 
     cdef sdsge_estimation_result res
+    res.params = &pv[0]
     res.vcov = &vcovv[0, 0]
     res.se = &sev[0]
 
@@ -504,7 +504,7 @@ def run_estimation(
 
     return {
         "x": x,
-        "params": np.array(<double[:n_par]>b.params, dtype=np.float64, copy=True),
+        "params": params,
         "fun": res.base.fun,
         "nfev": int(res.base.nfev),
         "nit": int(res.base.nit),

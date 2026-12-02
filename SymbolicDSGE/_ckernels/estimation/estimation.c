@@ -679,6 +679,14 @@ static void sdsge_fill_se(const sdsge_obj_common *SDSGE_RESTRICT b, i64 d,
   }
 }
 
+static inline void sdsge_gather_params(const sdsge_obj_common *base,
+                                       const i64 n_theta,
+                                       f64 *SDSGE_RESTRICT params) {
+  for (i64 i = 0; i < n_theta; ++i) {
+    params[i] = base->params[base->pmap.param_slot[i]];
+  }
+}
+
 arena_size sdsge_run_estimation_work_size(sdsge_estimation_method method, i64 m,
                                           int compute_cov, i64 n_theta, i64 L,
                                           i64 K) {
@@ -730,4 +738,7 @@ void sdsge_run_estimation(void *ctx, i64 n_theta, f64 *SDSGE_RESTRICT theta,
   /* Last, not before the covariance: its probes scatter perturbed params, and
    * callers read the ctx expecting it to sit at the returned theta. */
   sdsge_fill_at_theta(b, theta);
+  if (out->params) {
+    sdsge_gather_params(b, n_theta, out->params);
+  }
 }

@@ -322,13 +322,7 @@ class Estimator:
         config: Mapping[str, Any] | None = None,
     ) -> OptimizationResult:
         x = asarray(res["x"], dtype=float64)
-        # res["params"] is the calib-order parameter vector at x_best. Only the
-        # estimated names are this result's own; every other parameter sits at
-        # the calibration it entered with and belongs to the model, not here.
-        params_at_x = dict(
-            zip((str(name) for name in self.compiled.calib_params), res["params"])
-        )
-        theta = {name: float64(params_at_x[name]) for name in self.param_names}
+        theta = dict(zip(self.param_names, res["params"]))
 
         vcov = res.get("vcov")
         se = res.get("se")
