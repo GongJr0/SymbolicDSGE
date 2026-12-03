@@ -630,9 +630,8 @@ class Estimator:
         adapt_epsilon: float = 1e-8,
         init_scale: float = 1.0,
         proposal_scale: float = 1,
-        compute_map: bool = True,
+        init_at_map: bool = True,
         map_options: dict[str, Any] | None = None,
-        proposal_cov: NDF | None = None,
         cov_fd_step_scale: float = 1.0,
         cov_fd_absolute_floor: float = 0.1,
         n_jobs: int | None = None,
@@ -666,21 +665,19 @@ class Estimator:
         adapt_epsilon : float
             Small constant added to the diagonal of the proposal covariance during adaptation to ensure positive definiteness.
         init_scale : float
-            Scaling factor for the standard deviation of the initial points in each chain. Points are drawn from a Gaussian centered at the first-chain theta0 and proposal cov. ``compute_map=True`` starts the first chain at the MAP point and the associated proposal covariance is shared across all chains.
+            Scaling factor for the standard deviation of the initial points in each chain. Points are drawn from a Gaussian centered at the first-chain theta0 and proposal cov. ``init_at_map=True`` starts the first chain at the MAP point and the associated proposal covariance is shared across all chains.
         proposal_scale : float
             Scaling factor for proposal **standard deviation**: `2.38/sqrt(d) * proposal_scale`.
             The default of 1 corresponds to the standard "optimal" point for a Gaussian random-walk MH.
-        compute_map : bool
-            Whether to compute the MAP estimate to use it as initial guess and the hessian point for the (initial or fixed) proposal covariance.
+        init_at_map : bool
+            Start the chain at the MAP point in unconstrained sampling space. When `True`, theta0 seeds the MAP initial guess rather than the chains.
         map_options : dict[str, Any] | None
             Keyword arguments to pass when calling :meth:`map` to compute the MAP estimate. ``None`` uses the default options.
             Refer to :meth:`map` for the available options.
-        proposal_cov : NDF | None
-            Direct, user-specified proposal covariance matrix. Cannot be used when ``compute_map=True``.
         cov_fd_step_scale : float
-            Scale of the finite difference approximation step used to compute the Hessian for the proposal covariance. Used when solving for the proposal covariance from the MAP estimate. Ignored if ``proposal_cov`` is provided.
+            Scale of the finite difference approximation step used to compute the Hessian for the proposal covariance.
         cov_fd_absolute_floor : float
-            Absolute floor for the finite difference approximation step used to compute the Hessian for the proposal covariance. Used when solving for the proposal covariance from the MAP estimate. Ignored if ``proposal_cov`` is provided.
+            Absolute floor for the finite difference approximation step used to compute the Hessian for the proposal covariance.
         n_jobs : int | None
             Number of parallel jobs to run.
 
@@ -740,10 +737,9 @@ class Estimator:
             adapt_epsilon=adapt_epsilon,
             init_scale=init_scale,
             proposal_scale=proposal_scale,
-            proposal_cov=proposal_cov,
             cov_fd_step_scale=cov_fd_step_scale,
             cov_fd_absolute_floor=cov_fd_absolute_floor,
-            compute_map=compute_map,
+            compute_map=init_at_map,
             map_options=native_map_options,
             n_jobs=n_jobs,
         )
@@ -773,11 +769,8 @@ class Estimator:
             "init_scale": float(init_scale),
             "proposal_scale": float(proposal_scale),
             "adapt_epsilon": float(adapt_epsilon),
-            "compute_map": bool(compute_map),
+            "init_at_map": bool(init_at_map),
             "map_options": usr_opts,
-            "proposal_cov": (
-                proposal_cov.tolist() if proposal_cov is not None else None
-            ),
             "cov_fd_step_scale": float(cov_fd_step_scale),
             "cov_fd_absolute_floor": float(cov_fd_absolute_floor),
             "n_jobs": int(n_jobs) if n_jobs is not None else None,

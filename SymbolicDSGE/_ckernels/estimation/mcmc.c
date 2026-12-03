@@ -10,7 +10,7 @@
 #include "../rng/philox.h" /* sdsge_philox_standard_{normal,uniform}_fill,
                             * sdsge_philox_seed */
 #include "estimation.h"    /* sdsge_run_estimation, sdsge_objective_fn,
-                            * sdsge_factor_apply_jacobian */
+                            * sdsge_estimation_cov_factor */
 #include "prior_program.h"
 #include "sdsge_time.h" /* sdsge_monotime_sec */
 
@@ -146,7 +146,8 @@ static void sdsge_mcmc_map_point(void *obj_ctx, i64 n_theta,
                                  const sdsge_estimation_options *map_opt,
                                  sdsge_mcmc_result *out) {
   sdsge_estimation_result map_out;
-  /* Defensive, blocks the covariance solve (compute_cov=0 in cython). */
+  /* Defensive, blocks the covariance solve (compute_cov=0 in cython) and param
+   * gather. */
   map_out.params = NULL;
   map_out.vcov = NULL;
   sdsge_run_estimation(obj_ctx, n_theta, theta, map_opt, &map_out);
@@ -158,41 +159,22 @@ static void sdsge_mcmc_map_point(void *obj_ctx, i64 n_theta,
 }
 
 static void
-sdsge_mcmc_resolve_pcov(sdsge_objective_fn logpost, void *obj_ctx,
-                        const sdsge_mcmc_options *opt, i64 d,
-                        const f64 *SDSGE_RESTRICT pcov,
-                        f64 *SDSGE_RESTRICT current, f64 *SDSGE_RESTRICT L,
-                        f64 *C, // aliases hessian_work by design, no *restrict
-                        f64 *hessian_work, sdsge_mcmc_result *out) {
-  if (opt->needs_hessian) {
-    i64 status = sdsge_estimation_cov_factor(
-        logpost, obj_ctx, current, d, opt->hessian_fd_step_scale,
-        opt->hessian_fd_absolute_floor, L, hessian_work);
-    if (status != SDSGE_ESTIMATION_OK) {
-      out->status = status;
-      out->message = status == SDSGE_ESTIMATION_ENOTSPD
-                         ? "MAP Hessian is not positive definite"
-                         : "MCMC Hessian construction failed";
-      return;
-    }
-    sdsge_matmul_abt(L, L, C, d, d, d); /* C = L @ L^T */
-  } else {
-    if (sdsge_chol(pcov, 0.0, L, d) != SDSGE_OK) {
-      out->status = SDSGE_ESTIMATION_ENOTSPD;
-      out->message =
-          "User-supplied proposal covariance is not positive definite";
-      return;
-    }
-    if (sdsge_factor_apply_jacobian((const sdsge_obj_common *)obj_ctx, d,
-                                    current, L, hessian_work,
-                                    1) != SDSGE_ESTIMATION_OK) {
-      out->status = SDSGE_ESTIMATION_EJACOBIAN;
-      out->message = "Proposal covariance cannot be mapped to unconstrained "
-                     "space: the transform Jacobian is singular at theta0";
-      return;
-    }
-    sdsge_matmul_abt(L, L, C, d, d, d); /* C = L @ L^T */
+sdsge_mcmc_solve_pcov(sdsge_objective_fn logpost, void *obj_ctx,
+                      const sdsge_mcmc_options *opt, i64 d,
+                      f64 *SDSGE_RESTRICT current, f64 *SDSGE_RESTRICT L,
+                      f64 *C, // aliases hessian_work by design, no *restrict
+                      f64 *hessian_work, sdsge_mcmc_result *out) {
+  i64 status = sdsge_estimation_cov_factor(
+      logpost, obj_ctx, current, d, opt->hessian_fd_step_scale,
+      opt->hessian_fd_absolute_floor, L, hessian_work);
+  if (status != SDSGE_ESTIMATION_OK) {
+    out->status = status;
+    out->message = status == SDSGE_ESTIMATION_ENOTSPD
+                       ? "Hessian is not positive definite"
+                       : "MCMC Hessian construction failed";
+    return;
   }
+  sdsge_matmul_abt(L, L, C, d, d, d); /* C = L @ L^T */
 }
 
 static void sdsge_mcmc_init_point(sdsge_objective_fn logpost, void *obj_ctx,
@@ -345,7 +327,6 @@ arena_size sdsge_mcmc_arena_size(i64 d, i64 n_chains, const void *obj_ctx) {
 }
 i64 sdsge_mcmc_run(sdsge_objective_fn logpost, sdsge_obj_ctx *obj_ctx,
                    const f64 *SDSGE_RESTRICT theta0, i64 d, i64 n_chains,
-                   const f64 *SDSGE_RESTRICT pcov,
                    const sdsge_mcmc_options *opt,
                    const sdsge_estimation_options *map_opt,
                    sdsge_mcmc_buffers *buf, sdsge_mcmc_result *out, f64 *wall_t,
@@ -382,8 +363,8 @@ i64 sdsge_mcmc_run(sdsge_objective_fn logpost, sdsge_obj_ctx *obj_ctx,
   memcpy(buf[0].init_theta, base_current, d * sizeof(f64));
 
   /* Proposal covariance of base, feeds successive chains directly. */
-  sdsge_mcmc_resolve_pcov(logpost, &obj_ctx[0], opt, d, pcov, base_current,
-                          base_L, base_C, base_C, base_out);
+  sdsge_mcmc_solve_pcov(logpost, &obj_ctx[0], opt, d, base_current, base_L,
+                        base_C, base_C, base_out);
 
   if (base_out->status != SDSGE_MCMC_OK) {
     sdsge_mcmc_nan_buffers(&buf[0], d, opt->n_draws);

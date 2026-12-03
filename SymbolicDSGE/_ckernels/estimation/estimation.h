@@ -162,7 +162,6 @@ f64 sdsge_logprior_at(const sdsge_obj_common *SDSGE_RESTRICT base,
 #define SDSGE_ESTIMATION_OK 0
 #define SDSGE_ESTIMATION_EHESSIAN (-1801)
 #define SDSGE_ESTIMATION_ENOTSPD (-1802)
-#define SDSGE_ESTIMATION_EJACOBIAN (-1803)
 
 /* Covariance of the estimate at `theta`, in factored form: `factor` is lower
  * triangular and satisfies factor * factor^T = H^-1, where H = -d^2
@@ -176,26 +175,10 @@ i64 sdsge_estimation_cov_factor(sdsge_objective_fn logpost, void *obj_ctx,
                                 f64 *SDSGE_RESTRICT factor,
                                 f64 *SDSGE_RESTRICT work);
 
-/* Carries a lower-triangular d*d `factor` between theta and parameter space in
- * place: factor := J factor, or J^-1 factor when `inverse`, with J the Jacobian
- * of the theta -> params map at `theta`. `work` holds the sizer's f64, from
- * sdsge_lk_max_dims' L and K. Returns SDSGE_ESTIMATION_EJACOBIAN when the
- * inverse meets a singular J; the forward map always succeeds. */
-arena_size sdsge_factor_apply_jacobian_arena_size(i64 L, i64 K);
-i64 sdsge_factor_apply_jacobian(const sdsge_obj_common *SDSGE_RESTRICT b,
-                                i64 d, const f64 *SDSGE_RESTRICT theta,
-                                f64 *SDSGE_RESTRICT factor,
-                                f64 *SDSGE_RESTRICT work, int inverse);
-
-/* What an estimation call returns: the optimizer's own result, plus the
- * asymptotic covariance of the point it found. `vcov` (n_theta*n_theta,
- * row-major) is caller-owned and may be NULL, which reads the same as
- * opt->compute_cov == 0. It is the covariance of theta, the vector the
- * optimizer moves, which is also the space the sampler's proposal wants;
- * carrying it into the caller's own parameter space is the caller's job.
- * `cov_status` is deliberately not the optimizer's: a Hessian that is not
- * positive definite at the optimum leaves NaN behind and says so there, while
- * the estimate itself stands. */
+/* `vcov` (n_theta*n_theta, row-major) is caller-owned and may be NULL, which is
+ * equivalent to opt->compute_cov == 0. It's the covariance in parameter space.
+ * `params` holds the parameter-space optimum, passing NULL skips the fill.
+ * `cov_status` is the code returned from a failed hessian build. */
 typedef struct {
   sdsge_optim_result base;
   f64 *params;
@@ -206,8 +189,7 @@ typedef struct {
 /* Minimize the configured likelihood or negative log posterior in place.
  * `ctx` must point to the filter-mode context selected by opt->filter_mode;
  * theta has length n_theta. `has_priors` selects the posterior objective.
- * The caller owns theta, options, and all bound buffers for the call. `params`
- * holds the parameter-space optimum, passing NULL skips the fill.
+ * The caller owns theta, options, and all bound buffers for the call.
  * sdsge_run_estimation_work_size produces the sizers for base.{work, iwork}. */
 arena_size sdsge_run_estimation_work_size(sdsge_estimation_method method, i64 m,
                                           int compute_cov, i64 n_theta, i64 L,

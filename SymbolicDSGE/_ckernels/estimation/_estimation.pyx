@@ -437,9 +437,7 @@ def run_estimation(
     L-BFGS-B / Nelder-Mead driver.
 
     ``compute_cov`` also returns ``vcov``, the asymptotic covariance at the
-    optimum, from a finite-difference Hessian costing
-    ``n_theta * (n_theta + 1) + 1`` further objective evaluations. It is the
-    covariance of theta, the vector minimized here. A Hessian that is not
+    optimum. It is the covariance in parameter space. A Hessian that is not
     positive definite there leaves NaN throughout and reports it on
     ``cov_status``; the estimate itself is unaffected."""
     cdef str mode = ctx_dto.filter_ctx.mode
@@ -530,7 +528,6 @@ def run_mcmc(
     double adapt_epsilon,
     double init_scale,
     double proposal_scale,
-    proposal_cov,
     double cov_fd_step_scale,
     double cov_fd_absolute_floor,
     bint compute_map,
@@ -542,8 +539,8 @@ def run_mcmc(
     the acceptance / BK counters.
 
     ``theta0`` is where the chain begins. With ``compute_map`` the MAP is found
-    from it first and the chain begins at the mode instead; without, ``theta0``
-    is taken to be that mode already and the proposal Hessian is built there.
+    from it first and the chain begins at the mode instead. Otherwise theta0 is
+    the start point and the proposal Hessian is built there.
 
     ``n_chains`` above 1 runs that many chains, each starting from a perturbation
     of chain 0's point."""
@@ -591,35 +588,6 @@ def run_mcmc(
     map_options.setdefault("lo", np.full(d, -np.inf, dtype=np.float64))
     map_options.setdefault("hi", np.full(d, np.inf, dtype=np.float64))
 
-    cdef bint needs_hessian = True
-    if proposal_cov is not None:
-        needs_hessian = False
-        if compute_map:
-            raise ValueError(
-                    "``compute_map=True`` will overwrite the proposal covariance. "
-                    "To manually provide a proposal covariance, "
-                    "set ``compute_map=False``."
-                    )
-        proposal_cov = np.ascontiguousarray(proposal_cov, dtype=np.float64)
-        if proposal_cov.shape != (d, d):
-            raise ValueError(
-                "proposal_cov must be square with elements row and column counts "
-                "equal to the number of estimated parameters. "
-                f"Expected shape ({d}, {d}), got {proposal_cov.shape}."
-            )
-        if not np.all(np.isfinite(proposal_cov)):
-            raise ValueError("proposal_cov must be finite.")
-
-        sym_tol = float(np.sqrt(np.finfo(np.float64).eps))
-        asym = np.abs(proposal_cov - proposal_cov.T).max()
-        if asym > sym_tol * np.abs(proposal_cov).max():
-            raise ValueError(
-                "proposal_cov is not symmetric under the relative tolerance "
-                f"{sym_tol:.3e}."
-            )
-    else:
-        proposal_cov = np.zeros((d, d), dtype=np.float64)
-
     cdef str mode = ctx_dto.filter_ctx.mode
     cdef list hold = []
     cdef int filter_mode
@@ -630,8 +598,6 @@ def run_mcmc(
     cdef sdsge_obj_ctx *ctxs = NULL
     cdef sdsge_mcmc_buffers *bufs = NULL
     cdef sdsge_mcmc_result *outs = NULL
-
-    cdef double[:, ::1] pcov = proposal_cov
 
     # Chain-major even at n_chains == 1, so one fill loop serves both drivers.
     # The single-chain return slices chain 0 back out.
@@ -691,7 +657,6 @@ def run_mcmc(
         mopt.adapt_interval = adapt_interval
         mopt.adapt_epsilon = adapt_epsilon
         mopt.proposal_scale = proposal_scale
-        mopt.needs_hessian = <int>needs_hessian
         mopt.hessian_fd_step_scale = cov_fd_step_scale
         mopt.hessian_fd_absolute_floor = cov_fd_absolute_floor
         mopt.init_scale = init_scale
@@ -705,14 +670,14 @@ def run_mcmc(
         with threadpool_limits(limits=1, user_api="blas"):
             with nogil:
                 rc = sdsge_mcmc_run(logpost, ctxs, &theta0[0], d, n_chains,
-                                    &pcov[0, 0], &mopt, &map_opt, bufs, outs,
-                                    &wall_t, &init_t, &work[0])
+                                    &mopt, &map_opt, bufs, outs, &wall_t,
+                                    &init_t, &work[0])
 
         if rc != 0:
             codes = []
             messages = []
             for k in range(n_chains):
-                codes.append(outs[i].status)
+                codes.append(outs[k].status)
                 messages.append(
                     (<bytes>outs[k].message).decode()
                     if outs[k].message != NULL

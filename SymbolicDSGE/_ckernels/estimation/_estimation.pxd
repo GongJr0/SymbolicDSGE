@@ -330,7 +330,6 @@ cdef extern from "mcmc.h":
         int64_t adapt_interval
         double adapt_epsilon
         double proposal_scale
-        int needs_hessian
         double hessian_fd_step_scale
         double hessian_fd_absolute_floor
         double init_scale
@@ -358,8 +357,7 @@ cdef extern from "mcmc.h":
     int64_t sdsge_mcmc_run(sdsge_objective_fn logpost,
                            sdsge_obj_ctx *obj_ctx,
                            const double *theta0, int64_t d,
-                           int64_t n_chains, const double *pcov,
-                           const sdsge_mcmc_options *opt,
+                           int64_t n_chains, const sdsge_mcmc_options *opt,
                            const sdsge_estimation_options *map_opt,
                            sdsge_mcmc_buffers *buf,
                            sdsge_mcmc_result *out, double *wall_t,

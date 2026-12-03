@@ -50,7 +50,6 @@ def run_mcmc(
     adapt_epsilon: float,
     init_scale: float,
     proposal_scale: float,
-    proposal_cov: _F64 | None,
     cov_fd_step_scale: float,
     cov_fd_absolute_floor: float,
     compute_map: bool,

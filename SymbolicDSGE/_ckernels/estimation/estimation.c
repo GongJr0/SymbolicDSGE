@@ -548,13 +548,13 @@ i64 sdsge_estimation_cov_factor(sdsge_objective_fn logpost, void *obj_ctx,
   return SDSGE_ESTIMATION_OK;
 }
 
-arena_size sdsge_factor_apply_jacobian_arena_size(i64 L, i64 K) {
+static arena_size sdsge_factor_to_paramspace_arena_size(i64 L, i64 K) {
   return make_sizer(L * L + 3 * L + K * K, 0);
 }
-i64 sdsge_factor_apply_jacobian(const sdsge_obj_common *SDSGE_RESTRICT b, i64 d,
-                                const f64 *SDSGE_RESTRICT theta,
-                                f64 *SDSGE_RESTRICT factor,
-                                f64 *SDSGE_RESTRICT work, int inverse) {
+static void sdsge_factor_to_paramspace(const sdsge_obj_common *SDSGE_RESTRICT b,
+                                       i64 d, const f64 *SDSGE_RESTRICT theta,
+                                       f64 *SDSGE_RESTRICT factor,
+                                       f64 *SDSGE_RESTRICT work) {
   const sdsge_prior_tables *pr = &b->prior;
   f64 x, logjac;
   i64 len;
@@ -570,25 +570,13 @@ i64 sdsge_factor_apply_jacobian(const sdsge_obj_common *SDSGE_RESTRICT b, i64 d,
         &logjac);
     const f64 jac = sdsge_transform_jac_sgn(code) * exp(logjac);
     f64 *row = factor + i * d;
-    if (inverse) {
-      if (jac == 0.0 || !isfinite(jac)) {
-        return SDSGE_ESTIMATION_EJACOBIAN;
-      }
-      for (i64 k = 0; k <= i; ++k) {
-        row[k] /= jac;
-      }
-    } else {
-      for (i64 k = 0; k <= i; ++k) {
-        row[k] *= jac;
-      }
+    for (i64 k = 0; k <= i; ++k) {
+      row[k] *= jac;
     }
   }
 
   i64 lmax, kmax;
   sdsge_lk_max_dims(&b->q.spec, &b->r.spec, &lmax, &kmax);
-  if (lmax == 0) {
-    return SDSGE_ESTIMATION_OK;
-  }
 
   f64 *jac = work;                /* L*L: d(corr entries)/dz */
   f64 *probe = jac + lmax * lmax; /* L: the perturbed z */
@@ -627,35 +615,16 @@ i64 sdsge_factor_apply_jacobian(const sdsge_obj_common *SDSGE_RESTRICT b, i64 d,
     }
 
     f64 *band = factor + off * d;
-    if (inverse) {
-      for (i64 i = 0; i < blen; ++i) {
-        const f64 diag = jac[i * blen + i];
-        if (diag == 0.0 || !isfinite(diag)) {
-          return SDSGE_ESTIMATION_EJACOBIAN;
+    for (i64 k = 0; k < off + blen; ++k) {
+      for (i64 i = blen - 1; i >= 0; --i) {
+        f64 acc = 0.0;
+        for (i64 m = 0; m <= i; ++m) {
+          acc += jac[i * blen + m] * band[m * d + k];
         }
-      }
-      for (i64 k = 0; k < off + blen; ++k) {
-        for (i64 i = 0; i < blen; ++i) {
-          f64 s = band[i * d + k];
-          for (i64 m = 0; m < i; ++m) {
-            s -= jac[i * blen + m] * band[m * d + k];
-          }
-          band[i * d + k] = s / jac[i * blen + i];
-        }
-      }
-    } else {
-      for (i64 k = 0; k < off + blen; ++k) {
-        for (i64 i = blen - 1; i >= 0; --i) {
-          f64 acc = 0.0;
-          for (i64 m = 0; m <= i; ++m) {
-            acc += jac[i * blen + m] * band[m * d + k];
-          }
-          band[i * d + k] = acc;
-        }
+        band[i * d + k] = acc;
       }
     }
   }
-  return SDSGE_ESTIMATION_OK;
 }
 
 /* vcov = (J L)(J L)^T, the covariance in parameter space. */
@@ -663,7 +632,7 @@ static arena_size sdsge_fill_cov_arena_size(i64 d, i64 L, i64 K) {
   return sdsge_max_arena(
       make_sizer(3 * d * d + 4 * d, 0),
       add_arena(make_sizer(d * d, 0),
-                sdsge_factor_apply_jacobian_arena_size(L, K)));
+                sdsge_factor_to_paramspace_arena_size(L, K)));
 }
 static void sdsge_fill_cov(void *ctx, i64 d, const f64 *SDSGE_RESTRICT theta,
                            const sdsge_estimation_options *opt,
@@ -689,8 +658,8 @@ static void sdsge_fill_cov(void *ctx, i64 d, const f64 *SDSGE_RESTRICT theta,
     return;
   }
 
-  sdsge_factor_apply_jacobian((const sdsge_obj_common *)ctx, d, theta, factor,
-                              scratch, 0);
+  sdsge_factor_to_paramspace((const sdsge_obj_common *)ctx, d, theta, factor,
+                             scratch);
   sdsge_matmul_abt(factor, factor, out->vcov, d, d, d);
   out->cov_status = SDSGE_ESTIMATION_OK;
 }
@@ -749,7 +718,7 @@ void sdsge_run_estimation(void *ctx, i64 n_theta, f64 *SDSGE_RESTRICT theta,
   /* Last, not before the covariance: its probes scatter perturbed params, and
    * callers read the ctx expecting it to sit at the returned theta. */
   sdsge_fill_at_theta(b, theta);
-  if (out->params) {
+  if (out->params != NULL) {
     sdsge_gather_params(b, n_theta, out->params);
   }
 }
