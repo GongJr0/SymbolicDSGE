@@ -791,8 +791,7 @@ def test_spd_member_without_prior_warns_nothing(solved_post82, role_context):
     assert ctx.codes["meas_infl"] is TransformCode.IDENTITY
 
 
-@pytest.mark.parametrize("include_logjac", [False, True])
-def test_logpost_decomposes_into_loglik_and_logprior(post82_estimator, include_logjac):
+def test_logpost_decomposes_into_loglik_and_logprior(post82_estimator):
     """The three objectives answer consistently under either convention: the
     jacobian is the prior's to carry, so it moves both sides together."""
     prior = make_prior(
@@ -803,6 +802,6 @@ def test_logpost_decomposes_into_loglik_and_logprior(post82_estimator, include_l
     est = post82_estimator(estimated_params={"psi_pi": prior})
     at = {"psi_pi": 2.0}
 
-    assert est.logpost(at, include_logjac) == pytest.approx(
-        est.loglik(at) + est.logprior(at, include_logjac), rel=1e-12
+    assert est.logpost(at) == pytest.approx(
+        est.loglik(at) + est.logprior(at), rel=1e-12
     )

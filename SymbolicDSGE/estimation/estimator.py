@@ -259,19 +259,13 @@ class Estimator:
         )
         return loglik(ctx, theta)
 
-    def logprior(
-        self, params: Mapping[str, float] | None = None, include_logjac: bool = False
-    ) -> float64:
+    def logprior(self, params: Mapping[str, float] | None = None) -> float64:
         """Log-prior of the parameters given the specified priors.
 
         Parameters
         ----------
         params : Mapping[str, float] | None
             Values of the estimated parameters. Omitted parameters use the calibrated values from the model.
-        include_logjac : bool
-            Whether to include the log-Jacobian term from the parameter transforms in the log-prior calculation.
-            MAP estimation does not sample a distribution, therefore the change RV jacobian term should not be included.
-            MCMC sampling does apply prior transformations on distributions, therefore the change RV jacobian term should be included.
 
         Returns
         -------
@@ -282,21 +276,15 @@ class Estimator:
         ctx, theta, _, _ = self._build_call_context(
             priored=self.priors is not None, theta0=params
         )
-        return logprior(ctx, theta, include_logjac)
+        return logprior(ctx, theta)
 
-    def logpost(
-        self, params: Mapping[str, float] | None = None, include_logjac: bool = False
-    ) -> float64:
+    def logpost(self, params: Mapping[str, float] | None = None) -> float64:
         """Log-posterior of the parameters given the data, model, and priors.
 
         Parameters
         ----------
         params : Mapping[str, float] | None
             Values of the estimated parameters. Omitted parameters use the calibrated values from the model.
-        include_logjac : bool
-            Whether to include the log-Jacobian term from the parameter transforms in the log-posterior calculation.
-            MAP estimation does not sample a distribution, therefore the change RV jacobian term should not be included.
-            MCMC sampling does apply prior transformations on distributions, therefore the change RV jacobian term should be included.
 
         Returns
         -------
@@ -307,7 +295,7 @@ class Estimator:
         ctx, theta, _, _ = self._build_call_context(
             priored=self.priors is not None, theta0=params
         )
-        return logpost(ctx, theta, include_logjac)
+        return logpost(ctx, theta)
 
     def _report_search_warning_count(self, kind: str, n_err: int) -> None:
         print(

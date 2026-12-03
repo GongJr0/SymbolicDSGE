@@ -742,11 +742,9 @@ def loglik(object ctx_dto, theta not None):
     return _do_eval(ctxp, filter_mode, theta, False, False)
 
 
-def logpost(object ctx_dto, theta not None, bint jacobian=False):
-    """Log-posterior at ``theta``. ``jacobian`` picks the density: with it, the
-    density over theta the sampler walks; without, the prior over the parameters
-    read at ``theta``. Equals the log-likelihood when the run carries no
-    prior."""
+def logpost(object ctx_dto, theta not None):
+    """Log-posterior at ``theta``. Equals the log-likelihood
+    when the run carries no prior."""
     _check_theta(ctx_dto, theta)
     cdef str mode = ctx_dto.filter_ctx.mode
     cdef list hold = []
@@ -755,18 +753,11 @@ def logpost(object ctx_dto, theta not None, bint jacobian=False):
     cdef void *ctxp = _get_obj_ctx(ctx_dto, mode, hold, &c, &filter_mode)
     _alloc_block(&c, filter_mode, NULL, ctx_dto, hold)
     return _do_eval(ctxp, filter_mode, theta,
-                    bool(ctx_dto.prior.has_prior), jacobian)
+                    bool(ctx_dto.prior.has_prior), 0)
 
 
-def logprior(object ctx_dto, theta not None, bint jacobian=False):
-    """The packed log-prior at ``theta``, read off the context's prior tables.
-
-    ``jacobian=True`` picks the density over the theta a sampler walks. ``False``
-    picks the prior over the parameters theta maps to. A run carrying no prior
-    has ``has_prior`` clear and the kernel returns 0.0.
-
-    No solve, no filter and no mode: this wires the base alone, which is all
-    ``sdsge_logprior_at`` reads."""
+def logprior(object ctx_dto, theta not None):
+    """The packed log-prior at ``theta``."""
     _check_theta(ctx_dto, theta)
     cdef int64_t n_par = ctx_dto.solve_ctx.n_par
     cdef list hold = []
@@ -776,7 +767,7 @@ def logprior(object ctx_dto, theta not None, bint jacobian=False):
     b.params = &paramsv[0]
     _fill_param_map(&b.pmap, ctx_dto.pmap, hold)
     _fill_prior(&b.prior, ctx_dto.prior, hold)
-    b.prior.include_logjac = <int>bool(jacobian)
+    b.prior.include_logjac = 0
     sdsge_init_params(b.params, b.pmap.base_params, n_par)
 
     cdef double[::1] th = np.ascontiguousarray(theta, dtype=np.float64)
