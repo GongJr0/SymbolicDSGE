@@ -270,7 +270,7 @@ class Estimator:
         Returns
         -------
         float64
-            Log-prior value of the parameters given the specified priors, optionally including the log-Jacobian term.
+            Log-prior value of the parameters given the specified priors.
 
         """
         ctx, theta, _, _ = self._build_call_context(
@@ -289,7 +289,7 @@ class Estimator:
         Returns
         -------
         float64
-            Log-posterior value of the parameters given the data, model, and priors, optionally including the log-Jacobian term.
+            Log-posterior value of the parameters given the data, model, and priors.
 
         """
         ctx, theta, _, _ = self._build_call_context(
@@ -450,7 +450,7 @@ class Estimator:
 
         Parameters
         ----------
-        theta0 : NDF | Mapping[str, float] | None
+        theta0 : Mapping[str, float] | None
             Initial guess for the parameter vector. If None, uses the model calibration.
         bounds : Mapping[str, tuple[float | None, float | None]] | None
             Bounds to restrict the parameter search space, keyed by estimated parameter name, as ``(lower, upper)`` with ``None`` for an open side. Bounds are read in parameter space and mapped through the parameter's transform, so a bound tighter than the transform's own region is the only one that binds. A member of an estimated correlation block cannot be bounded.
@@ -539,7 +539,7 @@ class Estimator:
 
         Parameters
         ----------
-        theta0 : NDF | Mapping[str, float] | None
+        theta0 : Mapping[str, float] | None
             Initial guess for the parameter vector. If None, uses the model calibration.
         bounds : Mapping[str, tuple[float | None, float | None]] | None
             Bounds to restrict the parameter search space, keyed by estimated parameter name, as ``(lower, upper)`` with ``None`` for an open side. Bounds are read in parameter space and mapped through the parameter's transform, so a bound tighter than the transform's own region is the only one that binds. A member of an estimated correlation block cannot be bounded.
@@ -636,7 +636,7 @@ class Estimator:
             Number of initial draws to discard as burn-in.
         thin : int
             Thinning factor: keep every ``thin``-th draw after burn-in.
-        theta0 : NDF | Mapping[str, float] | None
+        theta0 : Mapping[str, float] | None
             Initial guess for the parameter vector. If None, uses the model calibration.
         random_state : int | None
             Seed for the random number generator. If None, uses a random seed.

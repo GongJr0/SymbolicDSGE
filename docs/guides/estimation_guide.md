@@ -147,7 +147,7 @@ MCMC sampling concluded in 5.78 seconds with 19034.66 iterations per second.
 
 ## Inspecting the Results
 
-The estimation will return a `MCMCResult`, `MLERestult`, or `MAPResult` depending on the specified method. Alongside other metadata, these objects report:
+The estimation will return a `MCMCResult`, `MLEResult`, or `MAPResult` depending on the specified method. Alongside other metadata, these objects report:
 
 - Order of parameters in the sample array(s)
 - Each sample drawn (if multiple are drawn)
