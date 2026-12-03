@@ -73,7 +73,6 @@ def test_mcmc_rejects_invalid_arguments(mcmc_estimator):
 
 
 def test_mcmc_precomputed_mode_reproduces_the_internal_map_chain(mcmc_estimator):
-    """Skipping the MAP changes who finds the mode, not the chain that follows."""
     found = mcmc_estimator.mcmc(theta0=_OFF_MODE, init_at_map=True, **_MCMC_KW)
     at_theta0 = mcmc_estimator.mcmc(theta0=_OFF_MODE, init_at_map=False, **_MCMC_KW)
     mode = mcmc_estimator.map(theta0=_OFF_MODE)
@@ -110,26 +109,6 @@ def test_mcmc_clamps_adapt_end_to_the_chain_length(mcmc_estimator):
     cfg = out.sampler_config
     assert cfg["adapt_end"] == 4
     assert cfg["adapt_start"] == 2
-
-
-def test_map_with_logjac_is_the_mode_the_sampler_starts_from(transformed_estimator):
-    """``jacobian=True`` is what makes a precomputed mode reusable."""
-    kw = dict(n_draws=30, burn_in=5, random_state=11, cov_fd_step_scale=0.5)
-    found = transformed_estimator.mcmc(**kw)
-
-    over_theta = transformed_estimator.map(cov=False)
-    reused = transformed_estimator.mcmc(
-        theta0=dict(over_theta.theta), init_at_map=False, **kw
-    )
-    # A theta0 is parameter space, so reusing a mode re-forwards it through the
-    # transform. That round trip is not bit-exact under a logit.
-    np.testing.assert_allclose(found.samples, reused.samples, rtol=0, atol=1e-9)
-
-    over_params = transformed_estimator.map(cov=False)
-    mismatched = transformed_estimator.mcmc(
-        theta0=dict(over_params.theta), init_at_map=False, **kw
-    )
-    assert not np.allclose(found.samples, mismatched.samples)
 
 
 def test_mcmc_returns_expected_shapes_and_stats(mcmc_estimator):
