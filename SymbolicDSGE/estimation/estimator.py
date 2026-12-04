@@ -5,7 +5,7 @@ from __future__ import annotations
 import warnings
 from time import perf_counter
 from typing import Any, Literal, Mapping, Sequence, cast
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import fields
 
 import numpy as np
@@ -31,6 +31,7 @@ from .._ckernels.estimation import (
 
 from .results import MCMCResult, MLEResult, MAPResult, OptimizationResult
 from .spec import EstimatorSpec, EstimatorParams, _coerce_ss_seed
+from .optimizers import Optimizer, LBFGSB
 
 from . import backend as b
 from . import resolvers as r
@@ -363,41 +364,24 @@ class Estimator:
         has_priors: bool,
         theta0: Mapping[str, float] | None = None,
         bounds: Mapping[str, tuple[float | None, float | None]] | None = None,
-        method: Literal["L-BFGS-B", "Nelder-Mead"] = "L-BFGS-B",
-        m: int = 10,
-        maxiter: int = 15000,
-        maxfun: int = 15000,
-        maxls: int = 20,
-        factr: float = 1e7,
-        pgtol: float = 1e-5,
-        fd_step: float = 0.0,
-        xatol: float = 1e-4,
-        fatol: float = 1e-4,
+        optimizer: Optimizer = LBFGSB(),
         cov: bool = True,
         cov_fd_step_scale: float = 1.0,
         cov_fd_absolute_floor: float = 0.1,
     ) -> OptimizationResult:
-
+        optimizer._validate()
+        opt = copy(optimizer)
         ctx, theta, lo, hi = self._build_call_context(
             priored=has_priors, theta0=theta0, bounds=bounds
         )
 
         res = run_estimation(
             ctx,
-            method,
             theta0=theta,
             lo=lo,
             hi=hi,
             has_priors=has_priors,
-            m=m,
-            maxiter=maxiter,
-            maxfun=maxfun,
-            maxls=maxls,
-            factr=factr,
-            pgtol=pgtol,
-            fd_step=fd_step,
-            xatol=xatol,
-            fatol=fatol,
+            opt=opt,
             compute_cov=cov,
             cov_fd_step_scale=cov_fd_step_scale,
             cov_fd_absolute_floor=cov_fd_absolute_floor,
@@ -408,17 +392,8 @@ class Estimator:
             res,
             config={
                 "theta0": dict(theta0) if theta0 is not None else None,
-                "method": method,
                 "bounds": r.serialize_bounds(bounds),
-                "m": m,
-                "maxiter": maxiter,
-                "maxfun": maxfun,
-                "maxls": maxls,
-                "factr": factr,
-                "pgtol": pgtol,
-                "fd_step": fd_step,
-                "xatol": xatol,
-                "fatol": fatol,
+                "optimizer": opt,
                 "cov": cov,
                 "cov_fd_step_scale": cov_fd_step_scale,
                 "cov_fd_absolute_floor": cov_fd_absolute_floor,
@@ -432,16 +407,7 @@ class Estimator:
         *,
         theta0: Mapping[str, float] | None = None,
         bounds: Mapping[str, tuple[float | None, float | None]] | None = None,
-        method: Literal["L-BFGS-B", "Nelder-Mead"] = "L-BFGS-B",
-        m: int = 10,
-        maxiter: int = 15000,
-        maxfun: int = 15000,
-        maxls: int = 20,
-        factr: float = 1e7,
-        pgtol: float = 1e-5,
-        fd_step: float = 0.0,
-        xatol: float = 1e-4,
-        fatol: float = 1e-4,
+        optimizer: Optimizer = LBFGSB(),
         cov: bool = True,
         cov_fd_step_scale: float = 1.0,
         cov_fd_absolute_floor: float = 0.1,
@@ -454,26 +420,8 @@ class Estimator:
             Initial guess for the parameter vector. If None, uses the model calibration.
         bounds : Mapping[str, tuple[float | None, float | None]] | None
             Bounds to restrict the parameter search space, keyed by estimated parameter name, as ``(lower, upper)`` with ``None`` for an open side. Bounds are read in parameter space and mapped through the parameter's transform, so a bound tighter than the transform's own region is the only one that binds. A member of an estimated correlation block cannot be bounded.
-        method : Literal["L-BFGS-B", "Nelder-Mead"]
-            Optimization method to use for the estimation. "L-BFGS-B" is a quasi-Newton method suitable for large problems, while "Nelder-Mead" is a derivative-free method.
-        m : int
-            L-BFGS-B memory parameter. The number of previous gradients and updates to store for approximating the inverse Hessian matrix. Larger values may improve convergence but increase memory usage.
-        maxiter : int
-            Maximum number of iterations for the optimization algorithm. The optimization will stop if this limit is reached.
-        maxfun : int
-            Maximum number of function evaluations for the optimization algorithm. The optimization will stop if this limit is reached.
-        maxls : int
-            Maximum number of line search steps for the optimization algorithm. The optimization will stop if this limit is reached.
-        factr : float
-            L-BFGS-B convergence criterion. The optimization will stop when the change in the objective function is less than ``factr * machine_epsilon``.
-        pgtol : float
-            L-BFGS-B convergence criterion. The optimization will stop when the projected gradient is less than ``pgtol``.
-        fd_step : float
-            Step size for finite difference approximation of gradients. If 0.0, the algorithm will choose an appropriate step size automatically.
-        xatol : float
-            Nelder-Mead convergence criterion. The optimization will stop when the change in the parameter vector is less than ``xatol``.
-        fatol : float
-            Nelder-Mead convergence criterion. The optimization will stop when the change in the objective function is less than ``fatol``.
+        optimizer : Optimizer
+            Optimizer to use for the estimation. Defaults to L-BFGS-B with standard settings.
         cov : bool
             Whether to compute the covariance matrix of the estimated parameters. If True, the covariance matrix will be computed using the inverse Hessian at the optimum.
         cov_fd_step_scale : float
@@ -500,16 +448,7 @@ class Estimator:
                 has_priors=False,
                 theta0=theta0,
                 bounds=bounds,
-                method=method,
-                m=m,
-                maxiter=maxiter,
-                maxfun=maxfun,
-                maxls=maxls,
-                factr=factr,
-                pgtol=pgtol,
-                fd_step=fd_step,
-                xatol=xatol,
-                fatol=fatol,
+                optimizer=optimizer,
                 cov=cov,
                 cov_fd_step_scale=cov_fd_step_scale,
                 cov_fd_absolute_floor=cov_fd_absolute_floor,
@@ -521,16 +460,7 @@ class Estimator:
         *,
         theta0: Mapping[str, float] | None = None,
         bounds: Mapping[str, tuple[float | None, float | None]] | None = None,
-        method: Literal["L-BFGS-B", "Nelder-Mead"] = "L-BFGS-B",
-        m: int = 10,
-        maxiter: int = 15000,
-        maxfun: int = 15000,
-        maxls: int = 20,
-        factr: float = 1e7,
-        pgtol: float = 1e-5,
-        fd_step: float = 0.0,
-        xatol: float = 1e-4,
-        fatol: float = 1e-4,
+        optimizer: Optimizer = LBFGSB(),
         cov: bool = True,
         cov_fd_step_scale: float = 1.0,
         cov_fd_absolute_floor: float = 0.1,
@@ -543,26 +473,8 @@ class Estimator:
             Initial guess for the parameter vector. If None, uses the model calibration.
         bounds : Mapping[str, tuple[float | None, float | None]] | None
             Bounds to restrict the parameter search space, keyed by estimated parameter name, as ``(lower, upper)`` with ``None`` for an open side. Bounds are read in parameter space and mapped through the parameter's transform, so a bound tighter than the transform's own region is the only one that binds. A member of an estimated correlation block cannot be bounded.
-        method : Literal["L-BFGS-B", "Nelder-Mead"]
-            Optimization method to use for the estimation. "L-BFGS-B" is a quasi-Newton method suitable for large problems, while "Nelder-Mead" is a derivative-free method.
-        m : int
-            L-BFGS-B memory parameter. The number of previous gradients and updates to store for approximating the inverse Hessian matrix. Larger values may improve convergence but increase memory usage.
-        maxiter : int
-            Maximum number of iterations for the optimization algorithm. The optimization will stop if this limit is reached.
-        maxfun : int
-            Maximum number of function evaluations for the optimization algorithm. The optimization will stop if this limit is reached.
-        maxls : int
-            Maximum number of line search steps for the optimization algorithm. The optimization will stop if this limit is reached.
-        factr : float
-            L-BFGS-B convergence criterion. The optimization will stop when the change in the objective function is less than ``factr * machine_epsilon``.
-        pgtol : float
-            L-BFGS-B convergence criterion. The optimization will stop when the projected gradient is less than ``pgtol``.
-        fd_step : float
-            Step size for finite difference approximation of gradients. If 0.0, the algorithm will choose an appropriate step size automatically.
-        xatol : float
-            Nelder-Mead convergence criterion. The optimization will stop when the change in the parameter vector is less than ``xatol``.
-        fatol : float
-            Nelder-Mead convergence criterion. The optimization will stop when the change in the objective function is less than ``fatol``.
+        optimizer : Optimizer
+            Optimizer to use for the estimation. Defaults to L-BFGS-B with standard settings.
         cov : bool
             Whether to compute the covariance matrix of the estimated parameters. If True, the covariance matrix will be computed using the inverse Hessian at the optimum.
         cov_fd_step_scale : float
@@ -586,16 +498,7 @@ class Estimator:
                 has_priors=True,
                 theta0=theta0,
                 bounds=bounds,
-                method=method,
-                m=m,
-                maxiter=maxiter,
-                maxfun=maxfun,
-                maxls=maxls,
-                factr=factr,
-                pgtol=pgtol,
-                fd_step=fd_step,
-                xatol=xatol,
-                fatol=fatol,
+                optimizer=optimizer,
                 cov=cov,
                 cov_fd_step_scale=cov_fd_step_scale,
                 cov_fd_absolute_floor=cov_fd_absolute_floor,
@@ -619,7 +522,7 @@ class Estimator:
         init_scale: float = 1.0,
         proposal_scale: float = 1,
         init_at_map: bool = True,
-        map_options: dict[str, Any] | None = None,
+        map_optimizer: Optimizer = LBFGSB(),
         cov_fd_step_scale: float = 1.0,
         cov_fd_absolute_floor: float = 0.1,
         n_jobs: int | None = None,
@@ -659,9 +562,8 @@ class Estimator:
             The default of 1 corresponds to the standard "optimal" point for a Gaussian random-walk MH.
         init_at_map : bool
             Start the chain at the MAP point in unconstrained sampling space. When `True`, theta0 seeds the MAP initial guess rather than the chains.
-        map_options : dict[str, Any] | None
-            Keyword arguments to pass when calling :meth:`map` to compute the MAP estimate. ``None`` uses the default options.
-            Refer to :meth:`map` for the available options.
+        map_optimizer : Optimizer
+            Optimizer to use for the MAP search if ``init_at_map`` is True. Defaults to L-BFGS-B with standard settings.
         cov_fd_step_scale : float
             Scale of the finite difference approximation step used to compute the Hessian for the proposal covariance.
         cov_fd_absolute_floor : float
@@ -683,6 +585,9 @@ class Estimator:
         if self.priors is None:
             raise ValueError("MCMC requires priors to define a posterior.")
 
+        map_optimizer._validate()
+        opt = copy(map_optimizer)
+
         total_draws = n_chains * (n_draws * thin + burn_in)
         if adapt_end == "burn_in":
             adapt_end = max(1, burn_in)
@@ -693,15 +598,7 @@ class Estimator:
         if adapt_start is None:
             adapt_start = max(1, min((adapt_end + 1) // 2, 1000))
 
-        map_bounds = None if map_options is None else map_options.get("bounds")
-        ctx, theta, map_lo, map_hi = self._build_call_context(
-            priored=True, theta0=theta0, bounds=map_bounds
-        )
-
-        native_map_options = dict(map_options or {})
-        native_map_options.pop("bounds", None)
-        native_map_options["lo"] = map_lo
-        native_map_options["hi"] = map_hi
+        ctx, theta, _, _ = self._build_call_context(priored=True, theta0=theta0)
 
         if random_state is None:
             rng = np.random.default_rng()
@@ -728,7 +625,7 @@ class Estimator:
             cov_fd_step_scale=cov_fd_step_scale,
             cov_fd_absolute_floor=cov_fd_absolute_floor,
             compute_map=init_at_map,
-            map_options=native_map_options,
+            map_optimizer=opt,
             n_jobs=n_jobs,
         )
         elapsed = max(perf_counter() - t0, np.finfo(float).eps)
@@ -739,10 +636,6 @@ class Estimator:
             f"MCMC sampling concluded in {elapsed:.2f} seconds with {float(total_steps / elapsed):.2f} iterations per second."
         )
         self._report_search_warning_count("mcmc", out["bk_violations"])
-
-        usr_opts = dict(map_options) if map_options is not None else None
-        if usr_opts and "bounds" in usr_opts:
-            usr_opts["bounds"] = r.serialize_bounds(usr_opts["bounds"])
 
         sampler_config = {
             "n_chains": int(n_chains),
@@ -758,7 +651,7 @@ class Estimator:
             "proposal_scale": float(proposal_scale),
             "adapt_epsilon": float(adapt_epsilon),
             "init_at_map": bool(init_at_map),
-            "map_options": usr_opts,
+            "map_optimizer": opt,
             "cov_fd_step_scale": float(cov_fd_step_scale),
             "cov_fd_absolute_floor": float(cov_fd_absolute_floor),
             "n_jobs": int(n_jobs) if n_jobs is not None else None,

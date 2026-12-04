@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Literal, cast
 import warnings
 
@@ -14,6 +14,7 @@ from functools import cached_property
 import pandas as pd
 
 from ...core.config import ModelConfig
+from ..optimizers import Optimizer
 from ..spec import (
     MCMCResultMeta,
     MCMCResultSpec,
@@ -105,10 +106,12 @@ class MCMCResult:
     n_draws: int
     burn_in: int
     thin: int
-    sampler_config: dict[str, Any] = field(default_factory=dict)
+    sampler_config: dict[str, Any]
 
     def to_spec(self) -> MCMCResultSpec:
         """Project to the scalar text metadata carried in a ``.sdsge`` bundle."""
+        conf = dict(self.sampler_config)
+        conf["map_optimizer"] = conf["map_optimizer"].to_spec()
         meta = MCMCResultMeta(
             param_names=list(self.param_names),
             accepted_burn_in=self.accepted_burn_in.tolist(),
@@ -121,7 +124,7 @@ class MCMCResult:
             n_draws=int(self.n_draws),
             burn_in=int(self.burn_in),
             thin=int(self.thin),
-            sampler_config=dict(self.sampler_config),
+            sampler_config=conf,
         )
 
         return MCMCResultSpec(
@@ -152,6 +155,8 @@ class MCMCResult:
         meta = data.meta
         n_chains = int(meta["n_chains"])
         n_draws = int(meta["n_draws"])
+        conf = dict(meta["sampler_config"])
+        conf["map_optimizer"] = Optimizer.from_spec(conf["map_optimizer"])
         return cls(
             param_names=tuple(meta["param_names"]),
             samples=np.asarray(data.samples, dtype=float64).reshape(
@@ -173,7 +178,7 @@ class MCMCResult:
             n_draws=int(meta["n_draws"]),
             burn_in=int(meta["burn_in"]),
             thin=int(meta["thin"]),
-            sampler_config=dict(meta["sampler_config"]),
+            sampler_config=conf,
         )
 
     @cached_property

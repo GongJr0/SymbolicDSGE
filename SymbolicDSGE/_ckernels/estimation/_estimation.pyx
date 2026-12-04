@@ -346,45 +346,29 @@ cdef int _method_code(str method) except -1:
     raise ValueError(f"unsupported native method {method!r}")
 
 
-cdef void _fill_map_options(sdsge_estimation_options *est, list hold,
-                            int64_t d, int filter_mode,
-                            dict map_options) except *:
-    """The MAP leg's options, read off the mapping the public API accepts.
-
-    The fallbacks are the native side's own: an omitted key takes one rather
-    than erroring, which is what lets `map_options` be partial. `hold` roots
-    the bound arrays, because `est` keeps pointers into them.
-    """
-    cdef double[::1] lo = _held(
-        np.ascontiguousarray(map_options["lo"], dtype=np.float64), hold)
-    cdef double[::1] hi = _held(
-        np.ascontiguousarray(map_options["hi"], dtype=np.float64), hold)
-    if lo.shape[0] != d or hi.shape[0] != d:
-        raise ValueError(
-            f"MAP lo and hi must run to theta0's length; got {lo.shape[0]} and "
-            f"{hi.shape[0]} against {d}."
-        )
-    cdef int64_t[::1] nbd = _held(np.zeros(d, dtype=np.int64), hold)
-    _fill_nbd(lo, hi, d, nbd)
-
+cdef void _fill_map_options(sdsge_estimation_options *est, int filter_mode,
+                            object opt) except *:
     est.filter_mode = filter_mode
-    est.method = _method_code(map_options.get("method", "L-BFGS-B"))
+    est.method = _method_code(opt.method)
     est.has_priors = 1
-    est.lo = &lo[0]
-    est.hi = &hi[0]
-    est.nbd = &nbd[0] if np.sum(nbd) > 0 else NULL
-    est.optim.m = map_options.get("m", 10)
-    est.optim.maxiter = map_options.get("maxiter", 15000)
-    est.optim.maxfun = map_options.get("maxfun", 15000)
-    est.optim.maxls = map_options.get("maxls", 20)
-    est.optim.factr = map_options.get("factr", 1e7)
-    est.optim.pgtol = map_options.get("pgtol", 1e-5)
-    est.optim.fd_step = map_options.get("fd_step", 0.0)
-    est.optim.xatol = map_options.get("xatol", 1e-4)
-    est.optim.fatol = map_options.get("fatol", 1e-4)
+    est.lo = NULL
+    est.hi = NULL
+    est.nbd = NULL
     est.compute_cov = 0
     est.cov_fd_step_scale = 1.0
     est.cov_fd_absolute_floor = 0.1
+
+    est.optim.maxiter = opt.maxiter
+    est.optim.maxfun = opt.maxfun
+    if opt.method == "L-BFGS-B":
+        est.optim.m = opt.maxcor
+        est.optim.maxls = opt.maxls
+        est.optim.factr = opt.ftol / np.finfo(np.float64).eps
+        est.optim.pgtol = opt.gtol
+        est.optim.fd_step = opt.fd_step or 0.0
+    else:
+        est.optim.xatol = opt.xatol
+        est.optim.fatol = opt.fatol
 
 # --- objective evaluation ----------------------------------------------------
 #
@@ -413,20 +397,11 @@ cdef object _do_eval(void *ctxp, int filter_mode, object theta,
 
 def run_estimation(
     object ctx_dto,
-    str method,
     double[::1] theta0,
     double[::1] lo,
     double[::1] hi,
     bint has_priors,
-    int m,
-    int maxiter,
-    int maxfun,
-    int maxls,
-    double factr,
-    double pgtol,
-    double fd_step,
-    double xatol,
-    double fatol,
+    object opt,
     bint compute_cov,
     double cov_fd_step_scale,
     double cov_fd_absolute_floor,
@@ -461,23 +436,26 @@ def run_estimation(
 
     cdef sdsge_estimation_options est
     est.filter_mode = filter_mode
-    est.method = _method_code(method)
+    est.method = _method_code(opt.method)
     est.has_priors = has_priors
     est.lo = &lo[0]
     est.hi = &hi[0]
     est.nbd = &nbd[0] if np.sum(nbd) > 0 else NULL
-    est.optim.m = m
-    est.optim.maxiter = maxiter
-    est.optim.maxfun = maxfun
-    est.optim.maxls = maxls
-    est.optim.factr = factr
-    est.optim.pgtol = pgtol
-    est.optim.fd_step = fd_step
-    est.optim.xatol = xatol
-    est.optim.fatol = fatol
     est.compute_cov = compute_cov
     est.cov_fd_step_scale = cov_fd_step_scale
     est.cov_fd_absolute_floor = cov_fd_absolute_floor
+
+    est.optim.maxiter = opt.maxiter
+    est.optim.maxfun = opt.maxfun
+    if opt.method == "L-BFGS-B":
+        est.optim.m = opt.maxcor
+        est.optim.maxls = opt.maxls
+        est.optim.factr = opt.ftol / np.finfo(np.float64).eps
+        est.optim.pgtol = opt.gtol
+        est.optim.fd_step = opt.fd_step or 0.0
+    else:
+        est.optim.xatol = opt.xatol
+        est.optim.fatol = opt.fatol
 
     _alloc_block(&c, filter_mode, &est, ctx_dto, hold)
 
@@ -531,7 +509,7 @@ def run_mcmc(
     double cov_fd_step_scale,
     double cov_fd_absolute_floor,
     bint compute_map,
-    dict map_options,
+    object map_optimizer,
     object n_jobs,
 ):
     """Native adaptive random-walk Metropolis over the linear / extended /
@@ -571,22 +549,9 @@ def run_mcmc(
         raise ValueError("init_scale must be positive.")
 
     cdef int64_t n_workers = min(n_chains, resolve_n_workers(n_jobs))
-
-    map_options = {} if map_options is None else dict(map_options)
-    unknown_map_options = set(map_options) - {
-        "method", "lo", "hi", "m", "maxiter", "maxfun", "maxls", "factr",
-        "pgtol", "fd_step", "xatol", "fatol",
-    }
-    if unknown_map_options:
-        raise ValueError(
-            f"unsupported MAP option(s): {sorted(unknown_map_options)!r}"
-        )
-
     cdef int64_t d = theta0.shape[0]
     if d <= 0:
         raise ValueError("No estimated parameters were provided.")
-    map_options.setdefault("lo", np.full(d, -np.inf, dtype=np.float64))
-    map_options.setdefault("hi", np.full(d, np.inf, dtype=np.float64))
 
     cdef str mode = ctx_dto.filter_ctx.mode
     cdef list hold = []
@@ -633,7 +598,7 @@ def run_mcmc(
 
         # The MAP leg the chain may start from, driven through the same options
         # struct a point estimate uses.
-        _fill_map_options(&map_opt, hold, d, filter_mode, map_options)
+        _fill_map_options(&map_opt, filter_mode, map_optimizer)
 
         # Copied static template, copied per chain.
         for i in range(n_chains):

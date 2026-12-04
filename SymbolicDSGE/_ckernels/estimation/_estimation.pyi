@@ -12,25 +12,17 @@ from typing import Any
 import numpy as np
 from numpy import float64
 from numpy.typing import NDArray
+from ...estimation.optimizers import Optimizer
 
 _F64 = NDArray[float64]
 
 def run_estimation(
     ctx_dto: Any,
-    method: str,
     theta0: _F64,
     lo: _F64,
     hi: _F64,
     has_priors: bool,
-    m: int,
-    maxiter: int,
-    maxfun: int,
-    maxls: int,
-    factr: float,
-    pgtol: float,
-    fd_step: float,
-    xatol: float,
-    fatol: float,
+    opt: Optimizer,
     compute_cov: bool,
     cov_fd_step_scale: float,
     cov_fd_absolute_floor: float,
@@ -53,7 +45,7 @@ def run_mcmc(
     cov_fd_step_scale: float,
     cov_fd_absolute_floor: float,
     compute_map: bool,
-    map_options: dict[str, Any] | None,
+    map_optimizer: Optimizer,
     n_jobs: int | None,
 ) -> dict[str, Any]: ...
 def loglik(ctx_dto: Any, theta: _F64) -> float64: ...

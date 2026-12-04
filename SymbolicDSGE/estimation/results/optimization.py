@@ -10,6 +10,7 @@ from numpy import float64
 from numpy.typing import NDArray
 
 from ...core.config import ModelConfig
+from ..optimizers import Optimizer
 from ..spec import (
     OptimizationResultSpec,
     MLEResultSpec,
@@ -83,13 +84,15 @@ class OptimizationResult:
             Shared components of point estimate results.
 
         """
+        conf = dict(self.optimizer_config)
+        conf["optimizer"] = conf["optimizer"].to_spec()
         return OptimizationResultSpec(
             theta={k: float(v) for k, v in self.theta.items()},
             success=bool(self.success),
             message=str(self.message),
             nfev=int(self.nfev),
             nit=int(self.nit) if self.nit is not None else None,
-            optimizer_config=dict(self.optimizer_config),
+            optimizer_config=conf,
             vcov=self.vcov.tolist() if self.vcov is not None else None,
             cov_status=int(self.cov_status),
         )
@@ -125,13 +128,15 @@ class MLEResult(OptimizationResult):
     @classmethod
     def from_spec(cls, data: MLEResultSpec) -> MLEResult:
         """Construct a MLEResult from a JSON-serializable dict representation."""
+        conf = dict(data["optimizer_config"])
+        conf["optimizer"] = Optimizer.from_spec(conf["optimizer"])
         return cls(
             theta={k: float(v) for k, v in data["theta"].items()},
             success=bool(data["success"]),
             message=str(data["message"]),
             nfev=int(data["nfev"]),
             nit=int(data["nit"]) if data["nit"] is not None else None,
-            optimizer_config=dict(data.get("optimizer_config", {})),
+            optimizer_config=conf,
             vcov=(
                 np.asarray(data["vcov"], dtype=float64)
                 if data.get("vcov") is not None
@@ -160,13 +165,15 @@ class MAPResult(OptimizationResult):
     @classmethod
     def from_spec(cls, data: MAPResultSpec) -> MAPResult:
         """Construct a MAPResult from a JSON-serializable dict representation."""
+        conf = dict(data["optimizer_config"])
+        conf["optimizer"] = Optimizer.from_spec(conf["optimizer"])
         return cls(
             theta={k: float(v) for k, v in data["theta"].items()},
             success=bool(data["success"]),
             message=str(data["message"]),
             nfev=int(data["nfev"]),
             nit=int(data["nit"]) if data["nit"] is not None else None,
-            optimizer_config=dict(data.get("optimizer_config", {})),
+            optimizer_config=conf,
             vcov=(
                 np.asarray(data["vcov"], dtype=float64)
                 if data.get("vcov") is not None

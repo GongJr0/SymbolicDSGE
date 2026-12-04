@@ -7,11 +7,14 @@ three are re-exported here as priors are most relevant to estimation.
 """
 
 from .estimator import Estimator
+from .optimizers import NelderMead, LBFGSB
 from ..bayesian import DistributionFamily, TransformMethod, make_prior
 
 __all__ = [
     "DistributionFamily",
     "Estimator",
+    "LBFGSB",
+    "NelderMead",
     "TransformMethod",
     "make_prior",
 ]
