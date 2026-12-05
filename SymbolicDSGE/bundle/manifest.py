@@ -24,7 +24,7 @@ from ..core.shock.generators import ShockParameters, ShockPathParameters
 #
 # Estimator methods now use an `Optimizer` object to specify the
 # optimizer config instead of flat arguments per method. Results
-# Loose several fields that old bundles carry. MCMC also loses/renames
+# lose several fields that old bundles carry. MCMC also loses/renames
 # signature fields to fold into the known breakage. The MC filter result
 # meta renames `filter_mode` -> `mode` to complete the TODO waiting the
 # next break.
