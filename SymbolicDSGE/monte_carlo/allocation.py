@@ -14,6 +14,9 @@ from typing import Any, Mapping, NamedTuple, Sequence, TypeAlias
 import numpy as np
 from numpy import float64, int64
 
+from ..bayesian.priors import Prior
+from ..estimation import backend as b, resolvers as r
+from ..filters.mode_map import get_filter
 from .._ckernels.monte_carlo import _arena as a, _offsets as o
 from .._ckernels.monte_carlo._runner import (
     DEFAULT_INTERCEPT,
@@ -27,7 +30,6 @@ from ..core.solved_model import SolvedModel
 from ..core.compiled_model import CompiledModel
 from ..core.shock.spec import _normalized_spec
 from .defaults import (
-    DEFAULT_FILTER_MODE,
     DEFAULT_REGRESSION_KIND,
     DEFAULT_SIMULATION_OBSERVABLES,
     DEFAULT_WALD_KIND_NAME,
@@ -37,6 +39,13 @@ from ..core.shock.plan import native_code
 from ..core.shock.generators import Shock, ShockPath
 
 Shape: TypeAlias = tuple[int, ...]
+
+EstimationSetup: TypeAlias = tuple[
+    Mapping[str, Prior] | None,
+    b.FilterDTO,
+    dict[str, int],
+    dict[str, b.MatrixPriorBlock],
+]
 
 
 class ArenaSize(NamedTuple):
@@ -230,9 +239,9 @@ def _with_int_flags(fields: Mapping[str, _FieldSpec]) -> dict[str, _FieldSpec]:
     resolver stating only the fields that belong to it.
     """
     return {
-        **fields,
         "has_failed_sources": _field((), int64),
         "status": _field((), int64),
+        **fields,
     }
 
 
@@ -380,6 +389,37 @@ def _resolve_filter_input_asize(
     )
 
 
+def _estimation_setup(step: MCStep, model: SolvedModel, T: int) -> EstimationSetup:
+    """Resolve the step's estimation inputs, its observations bound later.
+
+    The checks and resolution are the :class:`Estimator`'s, with ``T`` taken
+    from the step's source rather than from data.
+    """
+    config = model.config
+    compiled = model.compiled
+    R = step.kwargs["R"]
+
+    r.check_r_is_present(config, R)
+    names, priors = r.get_names_and_priors(step.kwargs["estimated_params"], compiled)
+    obs, _ = b.resolve_observables(compiled, step.kwargs["observables"])
+
+    filt = get_filter(_filter_mode(step)).from_spec(step.kwargs["filter"])
+    prepared = b.prepare_filter_run(
+        compiled=compiled,
+        obs=obs,
+        filter=filt,
+        T=T,
+        y_reordered=None,
+        P0=step.kwargs["P0"],
+    )
+
+    r.check_parameters(compiled, names)
+    r.check_estimated_versus_constant_R(names, config, R)
+    param_index, matrix_blocks = r.resolve_theta_layout(names, priors, config, obs)
+    r.assert_scalar_corr_spd_safe(param_index, matrix_blocks, config, obs)
+    return priors, prepared, param_index, matrix_blocks
+
+
 def _resolve_regression_input_asize(
     step: MCStep,
     source_indices: Sequence[int],
@@ -408,7 +448,7 @@ def _resolve_regression_input_asize(
 
 def _filter_mode(step: MCStep) -> str:
     """A filter's mode, which selects the kernel rather than configuring one."""
-    return str(step.kwargs.get("filter_mode", DEFAULT_FILTER_MODE))
+    return str(step.kwargs["filter_mode"])
 
 
 def _breusch_godfrey_lags(step: MCStep) -> int:

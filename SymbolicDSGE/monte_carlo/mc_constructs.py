@@ -49,6 +49,7 @@ class OpType(StrEnum):
     SMOOTHER = "smoother"
     TEST = "test"
     REGRESSION = "regression"
+    ESTIMATION = "estimation"
 
 
 @dataclass(frozen=True, slots=True)
