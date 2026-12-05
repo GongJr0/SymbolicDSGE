@@ -45,7 +45,7 @@ fred = [
 [dependency-groups]
 dev = [
     "black[jupyter]>=26.10.1",
-    "cython>=3.3.1",
+    "cython>=3.3.2",
     "mypy>=2.4.1",
     "pre-commit>=4.6.2",
     "types-pyyaml>=6.0.12.20261122",
