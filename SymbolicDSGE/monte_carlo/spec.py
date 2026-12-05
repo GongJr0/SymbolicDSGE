@@ -103,7 +103,7 @@ class MCDataGenResultMeta(TypedDict):
 class MCFilterResultMeta(TypedDict):
     n_rep: int
     n_retained: int
-    filter_mode: str
+    mode: str
     shapes: Mapping[str, Sequence[int]]
 
 

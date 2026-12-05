@@ -143,7 +143,7 @@ def _serialize_filter_result(
     meta = MCFilterResultMeta(
         n_rep=int(result.n_rep),
         n_retained=int(result.n_retained),
-        filter_mode=result.mode,
+        mode=result.mode,
         shapes={name: list(arr.shape) for name, arr in fields.items()},
     )
     return (meta, fields)

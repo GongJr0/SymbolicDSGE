@@ -617,7 +617,7 @@ def _load_mc_filter(
             f"{name}.retained_reps",
             int(meta["n_retained"]),
         ),
-        mode=FilterMode(meta["filter_mode"]),
+        mode=FilterMode(meta["mode"]),
         **fields,
     )
 

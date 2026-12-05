@@ -219,23 +219,23 @@ unzip -l experiment-1.sdsge
 Archive:  experiment-1.sdsge
   Length      Date    Time    Name
 ---------  ---------- -----   ----
-     3826  11-17-2026 16:56   manifest.json
-     1292  11-17-2026 16:56   model/reference.yaml
-     1292  11-17-2026 16:56   model/dgp.yaml
-      675  11-17-2026 16:56   estimation/spec.json
-     1891  11-17-2026 16:56   estimation/observed.parquet
-    19602  11-17-2026 16:56   estimation/posterior.parquet
-      952  11-17-2026 16:56   estimation/result.json
-     7131  11-17-2026 16:56   shock/table/8fd591a2c0b2c9a1.parquet
-     1322  11-17-2026 16:56   montecarlo/pipeline.json
-      562  11-17-2026 16:56   montecarlo/result/meta.json
-      538  11-17-2026 16:56   montecarlo/result/datagen/datagen_steps.json
-      175  11-17-2026 16:56   montecarlo/result/tests/test_steps.json
-     2276  11-17-2026 16:56   montecarlo/result/tests/test_traces.parquet
-      305  11-17-2026 16:56   simulation.json
-     1282  11-17-2026 16:56   data/auxiliary_series.parquet
+     3826  05-12-2026 07:58   manifest.json
+     1292  05-12-2026 07:58   model/reference.yaml
+     1292  05-12-2026 07:58   model/dgp.yaml
+      675  05-12-2026 07:58   estimation/spec.json
+     1891  05-12-2026 07:58   estimation/observed.parquet
+    19612  05-12-2026 07:58   estimation/posterior.parquet
+     1192  05-12-2026 07:58   estimation/result.json
+     7131  05-12-2026 07:58   shock/table/aadb84934fad3b59.parquet
+     1286  05-12-2026 07:58   montecarlo/pipeline.json
+      534  05-12-2026 07:58   montecarlo/result/meta.json
+      538  05-12-2026 07:58   montecarlo/result/datagen/datagen_steps.json
+      175  05-12-2026 07:58   montecarlo/result/tests/test_steps.json
+     2276  05-12-2026 07:58   montecarlo/result/tests/test_traces.parquet
+      305  05-12-2026 07:58   simulation.json
+     1282  05-12-2026 07:58   data/auxiliary_series.parquet
 ---------                     -------
-    43121                     15 files
+    43307                     15 files
 ```
 
 For a structured view, decompile it:

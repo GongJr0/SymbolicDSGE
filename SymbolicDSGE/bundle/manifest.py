@@ -19,23 +19,30 @@ from numpy import ndarray
 from ..core.shock.generators import ShockParameters, ShockPathParameters
 
 # --- LAST BREAK ---
-# V19: Breakage from a new SMOOTHER step in MCPipeline. (#659)
-# With addition of a new step kind, older readers would fail on
-# any v19 bundle containing smoother steps.
+# V20: Breakage from result container and calling convention
+# changes on `Estimator`. (#671)
 #
-# This breaks the backward compatibility of V19 bundles; older
-# bundles continue to read correctly on a current reader.
+# Estimator methods now use an `Optimizer` object to specify the
+# optimizer config instead of flat arguments per method. Results
+# Loose several fields that old bundles carry. MCMC also loses/renames
+# signature fields to fold into the known breakage. The MC filter result
+# meta renames `filter_mode` -> `mode` to complete the TODO waiting the
+# next break.
+#
+# Break is both forwards and backwards, old readers carry result and config
+# fields that V20 doesn't understand, a V20 writes field names that did not
+# exist before.
 # ------
 
 #: Bundle format version. Bump on every manifest or member change.
-SDSGE_FORMAT_VERSION = 19
+SDSGE_FORMAT_VERSION = 20
 
 #: Oldest bundle format this reader can reconstruct.
-SDSGE_MIN_READABLE_VERSION = 18
+SDSGE_MIN_READABLE_VERSION = 20
 
 #: Most recent format change requiring a newer reader. Written into the
 #: manifest so older readers reject bundles they cannot interpret.
-SDSGE_LAST_BREAKING_VERSION = 19
+SDSGE_LAST_BREAKING_VERSION = 20
 
 MemberKind = Literal[
     "model_config",
