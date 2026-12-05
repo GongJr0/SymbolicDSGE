@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 from numpy import float64
 
+from SymbolicDSGE.estimation.optimizers import LBFGSB
 from SymbolicDSGE.estimation.results import (
     MCMCResult,
     MLEResult,
@@ -137,7 +138,7 @@ def test_map_result_spec_roundtrips():
         message="converged",
         nfev=42,
         nit=7,
-        optimizer_config={"method": "L-BFGS-B"},
+        optimizer_config={"optimizer": LBFGSB()},
         logpost=float64(-3.5),
         logprior=float64(-0.5),
     )
@@ -158,7 +159,7 @@ def test_mle_result_spec_roundtrips():
         nfev=5,
         nit=None,
         optimizer_config={
-            "method": "L-BFGS-B",
+            "optimizer": LBFGSB(),
             "bounds": {"a": [0.0, 1.0]},
             "options": {"maxiter": 10},
         },
@@ -167,7 +168,7 @@ def test_mle_result_spec_roundtrips():
 
     d = res.to_spec()
     assert d["loglik"] == -2.0 and d["nit"] is None
-    assert d["optimizer_config"]["method"] == "L-BFGS-B"
+    assert d["optimizer_config"]["optimizer"]["method"] == "L-BFGS-B"
     assert MLEResult.from_spec(d).to_spec() == d
 
 

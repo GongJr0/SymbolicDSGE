@@ -25,6 +25,7 @@ import numpy as np
 import pytest
 
 from SymbolicDSGE.estimation import Estimator, make_prior
+from SymbolicDSGE.estimation.optimizers import NelderMead
 from SymbolicDSGE.estimation.results import MLEResult, MAPResult
 from SymbolicDSGE.filters.gaussian import LinearKalman
 from SymbolicDSGE.filters.mode_map import get_filter
@@ -82,7 +83,7 @@ def test_mle_lbfgsb_oracle(solved_post82, y_post82, mode, golden_ll):
 
 def test_mle_nelder_mead_oracle(solved_post82, y_post82):
     est = _mle_estimator(solved_post82, y_post82, "linear")
-    res = est.mle(theta0=_TH0, bounds=_BNDS, method="Nelder-Mead")
+    res = est.mle(theta0=_TH0, bounds=_BNDS, optimizer=NelderMead())
     assert res.loglik == pytest.approx(-203.5359358684, abs=1e-3)
     _assert_mle_packing(est, res)
 

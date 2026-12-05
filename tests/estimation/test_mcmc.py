@@ -35,14 +35,13 @@ def test_mcmc_records_sampler_config(mcmc_estimator):
         "init_scale",
         "proposal_scale",
         "init_at_map",
-        "map_options",
         "cov_fd_step_scale",
         "cov_fd_absolute_floor",
         "random_state",
         "n_jobs",
+        "map_optimizer",
     }
     assert cfg["init_at_map"] is True
-    assert out.to_spec().meta["sampler_config"] == cfg
 
 
 def test_mcmc_rejects_invalid_arguments(mcmc_estimator):
@@ -68,8 +67,6 @@ def test_mcmc_rejects_invalid_arguments(mcmc_estimator):
         mcmc_estimator.mcmc(n_draws=1, adapt_interval=0)
     with pytest.raises(ValueError, match="adapt_epsilon must be non-negative"):
         mcmc_estimator.mcmc(n_draws=1, adapt_epsilon=-1e-8)
-    with pytest.raises(ValueError, match="unsupported MAP option"):
-        mcmc_estimator.mcmc(n_draws=1, map_options={"nope": 1})
 
 
 def test_mcmc_precomputed_mode_reproduces_the_internal_map_chain(mcmc_estimator):

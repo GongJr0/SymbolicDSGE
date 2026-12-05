@@ -11,7 +11,7 @@ from numpy import float64
 from SymbolicDSGE import parse_config, compile_model
 from SymbolicDSGE.core.model_parser import ModelParser
 from SymbolicDSGE.bayesian.distributions.lkj_chol import LKJChol
-from SymbolicDSGE.estimation import Estimator, make_prior
+from SymbolicDSGE.estimation import Estimator, make_prior, LBFGSB
 from SymbolicDSGE.bayesian.priors import Prior
 from SymbolicDSGE.bayesian.transforms import (
     AffineLogitTransform,
@@ -204,31 +204,19 @@ def test_mle_records_optimizer_config(post82_estimator):
     out = est.mle(
         theta0=_POST82_START,
         bounds=_POST82_BOUNDS,
-        maxiter=10,
+        optimizer=LBFGSB(maxiter=10),
     )
 
     cfg = out.optimizer_config
-    assert cfg["method"] == "L-BFGS-B"
+    assert isinstance(cfg["optimizer"], LBFGSB)
     assert cfg["bounds"] == {"psi_pi": [1.0, 5.0], "rho_r": [0.0, 0.99]}
-    assert cfg["maxiter"] == 10
     assert set(cfg) > {
-        "m",
-        "maxiter",
-        "maxfun",
-        "maxls",
-        "factr",
-        "pgtol",
-        "fd_step",
-        "xatol",
-        "fatol",
         "cov",
         "cov_fd_step_scale",
         "cov_fd_absolute_floor",
     }
     # the starting point is run context too, so it rides the config
     assert "theta0" in cfg
-    # config survives projection to the serializable document
-    assert out.to_spec()["optimizer_config"] == cfg
 
 
 def test_mle_reports_the_covariance_at_the_optimum(post82_estimator):

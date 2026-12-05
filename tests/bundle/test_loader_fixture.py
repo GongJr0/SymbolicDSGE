@@ -18,6 +18,7 @@ from SymbolicDSGE.bundle.loader import (
 )
 from SymbolicDSGE.core.shock import DistributionTable
 from SymbolicDSGE.core.solved_model import SolvedModel
+from SymbolicDSGE.estimation.optimizers import LBFGSB
 from SymbolicDSGE.estimation.results import MCMCResult, MAPResult, OptimizationResult
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "bundle_fixture.sdsge"
@@ -71,7 +72,7 @@ _OPT_META = {
     "message": "converged",
     "nfev": 7,
     "nit": 3,
-    "optimizer_config": {"method": "L-BFGS-B"},
+    "optimizer_config": {"optimizer": {"method": "L-BFGS-B", "params": {}}},
     "logpost": -1.5,
     "logprior": -0.5,
 }
@@ -88,7 +89,10 @@ _MCMC_META = {
     "n_draws": 3,
     "burn_in": 1,
     "thin": 1,
-    "sampler_config": {"adapt": True},
+    "sampler_config": {
+        "adapt": True,
+        "map_optimizer": {"method": "L-BFGS-B", "params": {}},
+    },
 }
 
 
