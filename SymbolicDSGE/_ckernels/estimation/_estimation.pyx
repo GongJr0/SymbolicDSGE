@@ -167,7 +167,10 @@ cdef void _fill_kf(sdsge_linear_ctx *c, object kf_dto, object sol_dto,
     c.kf_ctx.m = <int64_t>kf_dto.n_obs
     c.kf_ctx.k = <int64_t>sol_dto.n_exog
     c.kf_ctx.T = <int64_t>kf_dto.T
-    c.kf_ctx.y = _f64p2(kf_dto.y_reordered, hold)
+    if kf_dto.y_reordered is not None:
+        c.kf_ctx.y = _f64p2(kf_dto.y_reordered, hold)
+    else:
+        c.kf_ctx.y = NULL
     c.kf_ctx.P0 = _fill_P0(&c.base, kf_dto, hold)
     c.kf_ctx.symmetrize = <int>bool(kf_dto.symmetrize)
     c.kf_ctx.joseph_cov = <int>bool(kf_dto.joseph_cov)
@@ -179,7 +182,10 @@ cdef void _fill_ekf(sdsge_extended_ctx *c, object kf_dto, object sol_dto,
                     list hold) except *:
     c.ekf_ctx.meas = <meas_fn><void*><size_t>kf_dto.meas_addr
     c.ekf_ctx.jac = <meas_fn><void*><size_t>kf_dto.jac_addr
-    c.ekf_ctx.y = _f64p2(kf_dto.y_reordered, hold)
+    if kf_dto.y_reordered is not None:
+        c.ekf_ctx.y = _f64p2(kf_dto.y_reordered, hold)
+    else:
+        c.ekf_ctx.y = NULL
     c.ekf_ctx.P0 = _fill_P0(&c.base, kf_dto, hold)
     c.ekf_ctx.T = <int64_t>kf_dto.T
     c.ekf_ctx.n = <int64_t>sol_dto.n_var
@@ -197,7 +203,10 @@ cdef void _fill_ukf(sdsge_unscented_ctx *c, object kf_dto,
     c.solve_ctx.bc_residual = <bc_residual_fn><void*><size_t>sol_dto.bc_residual_addr
 
     c.ukf_ctx.meas = <meas_fn><void*><size_t>kf_dto.meas_addr
-    c.ukf_ctx.obs = _f64p2(kf_dto.y_reordered, hold)
+    if kf_dto.y_reordered is not None:
+        c.ukf_ctx.obs = _f64p2(kf_dto.y_reordered, hold)
+    else:
+        c.ukf_ctx.obs = NULL
     c.ukf_ctx.P0 = _fill_P0(&c.base, kf_dto, hold)
     c.ukf_ctx.T = <int64_t>kf_dto.T
     c.ukf_ctx.n_state = <int64_t>sol_dto.n_state
@@ -346,6 +355,48 @@ cdef int _method_code(str method) except -1:
     raise ValueError(f"unsupported native method {method!r}")
 
 
+cdef void _fill_optim_options(sdsge_optim_options *o, object opt) except *:
+    o.maxiter = opt.maxiter
+    o.maxfun = opt.maxfun
+    if opt.method == "L-BFGS-B":
+        o.m = opt.maxcor
+        o.maxls = opt.maxls
+        o.factr = opt.ftol / np.finfo(np.float64).eps
+        o.pgtol = opt.gtol
+        o.fd_step = opt.fd_step or 0.0
+    else:
+        o.xatol = opt.xatol
+        o.fatol = opt.fatol
+
+
+cdef void _fill_estimation_options(
+    sdsge_estimation_options *est,
+    int filter_mode,
+    object opt,
+    bint has_priors,
+    double[::1] lo,
+    double[::1] hi,
+    bint compute_cov,
+    double cov_fd_step_scale,
+    double cov_fd_absolute_floor,
+    list hold,
+) except *:
+    cdef int64_t d = lo.shape[0]
+    cdef int64_t[::1] nbd = _held(np.zeros(d, dtype=np.int64), hold)
+    _fill_nbd(lo, hi, d, nbd)
+
+    est.filter_mode = filter_mode
+    est.method = _method_code(opt.method)
+    est.has_priors = has_priors
+    est.lo = &lo[0]
+    est.hi = &hi[0]
+    est.nbd = &nbd[0] if np.sum(nbd) > 0 else NULL
+    est.compute_cov = compute_cov
+    est.cov_fd_step_scale = cov_fd_step_scale
+    est.cov_fd_absolute_floor = cov_fd_absolute_floor
+    _fill_optim_options(&est.optim, opt)
+
+
 cdef void _fill_map_options(sdsge_estimation_options *est, int filter_mode,
                             object opt) except *:
     est.filter_mode = filter_mode
@@ -357,18 +408,7 @@ cdef void _fill_map_options(sdsge_estimation_options *est, int filter_mode,
     est.compute_cov = 0
     est.cov_fd_step_scale = 1.0
     est.cov_fd_absolute_floor = 0.1
-
-    est.optim.maxiter = opt.maxiter
-    est.optim.maxfun = opt.maxfun
-    if opt.method == "L-BFGS-B":
-        est.optim.m = opt.maxcor
-        est.optim.maxls = opt.maxls
-        est.optim.factr = opt.ftol / np.finfo(np.float64).eps
-        est.optim.pgtol = opt.gtol
-        est.optim.fd_step = opt.fd_step or 0.0
-    else:
-        est.optim.xatol = opt.xatol
-        est.optim.fatol = opt.fatol
+    _fill_optim_options(&est.optim, opt)
 
 # --- objective evaluation ----------------------------------------------------
 #
@@ -431,31 +471,12 @@ def run_estimation(
             f"lo and hi must run to theta0's length; got {lo.shape[0]} and "
             f"{hi.shape[0]} against {d}."
         )
-    cdef int64_t[::1] nbd = np.zeros(d, dtype=np.int64)
-    _fill_nbd(lo, hi, d, nbd)
 
     cdef sdsge_estimation_options est
-    est.filter_mode = filter_mode
-    est.method = _method_code(opt.method)
-    est.has_priors = has_priors
-    est.lo = &lo[0]
-    est.hi = &hi[0]
-    est.nbd = &nbd[0] if np.sum(nbd) > 0 else NULL
-    est.compute_cov = compute_cov
-    est.cov_fd_step_scale = cov_fd_step_scale
-    est.cov_fd_absolute_floor = cov_fd_absolute_floor
-
-    est.optim.maxiter = opt.maxiter
-    est.optim.maxfun = opt.maxfun
-    if opt.method == "L-BFGS-B":
-        est.optim.m = opt.maxcor
-        est.optim.maxls = opt.maxls
-        est.optim.factr = opt.ftol / np.finfo(np.float64).eps
-        est.optim.pgtol = opt.gtol
-        est.optim.fd_step = opt.fd_step or 0.0
-    else:
-        est.optim.xatol = opt.xatol
-        est.optim.fatol = opt.fatol
+    _fill_estimation_options(
+        &est, filter_mode, opt, has_priors, lo, hi, compute_cov,
+        cov_fd_step_scale, cov_fd_absolute_floor, hold,
+    )
 
     _alloc_block(&c, filter_mode, &est, ctx_dto, hold)
 

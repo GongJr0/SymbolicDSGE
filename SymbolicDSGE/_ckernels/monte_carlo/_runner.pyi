@@ -5,6 +5,8 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ..core._shocks import NativeShockPlan
+from ...estimation.backend import EstimDTO
+from ...estimation.optimizers import Optimizer
 from ...monte_carlo.native_lowering import FloatInputBinding
 
 from ._arenas import ArenaAllocation
@@ -250,6 +252,17 @@ def breusch_godfrey_step(name: str, n: int, k: int, lags: int = 1) -> NativeStep
 def cusum_step(name: str, n: int, p: int) -> NativeStep: ...
 def cusumsq_step(name: str, n: int, p: int) -> NativeStep: ...
 def chow_step(name: str, n: int, p: int, t_break: int = 10) -> NativeStep: ...
+def estimation_step(
+    name: str,
+    ctx_dto: EstimDTO,
+    theta0: NDF,
+    lo: NDF,
+    hi: NDF,
+    has_priors: bool,
+    opt: Optimizer,
+    cov_fd_step_scale: float,
+    cov_fd_absolute_floor: float,
+) -> NativeStep: ...
 def run(
     allocation: ArenaAllocation,
     steps: Sequence[NativeStep],

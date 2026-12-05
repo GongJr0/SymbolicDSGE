@@ -371,3 +371,18 @@ cdef extern from "ctx_bind.h":
     void sdsge_obj_ctx_bind(sdsge_obj_ctx *ctx, int mode,
                             const sdsge_estimation_options *opt,
                             double *fblock, int64_t *iblock) nogil
+
+cdef void *_get_obj_ctx(object ctx_dto, str mode, list hold,
+                        sdsge_obj_ctx *storage, int *filter_mode) except NULL
+cdef void _fill_estimation_options(
+    sdsge_estimation_options *est,
+    int filter_mode,
+    object opt,
+    bint has_priors,
+    double[::1] lo,
+    double[::1] hi,
+    bint compute_cov,
+    double cov_fd_step_scale,
+    double cov_fd_absolute_floor,
+    list hold,
+) except *
