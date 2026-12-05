@@ -18,7 +18,7 @@ from .core import (
     solve_model,
 )
 from .filters import LinearKalman, ExtendedKalman, UnscentedKalman
-from .estimation import Estimator, NelderMead, LBFGSB
+from .estimation import Estimator, NelderMead, LBFGSB, make_prior
 from .bundle import BundleBuilder, load_bundle
 from . import utils
 
@@ -42,6 +42,7 @@ __all__ = [
     "Estimator",
     "NelderMead",
     "LBFGSB",
+    "make_prior",
     # .sdsge bundle API
     "BundleBuilder",
     "load_bundle",

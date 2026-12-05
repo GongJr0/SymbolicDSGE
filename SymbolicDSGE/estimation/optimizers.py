@@ -9,9 +9,9 @@ from typing import Any, ClassVar
 
 def _check_count(opt: "Optimizer", name: str) -> None:
     value = getattr(opt, name)
-    if not isinstance(value, int) or value < 1:
+    if not isinstance(value, int) or value < 0:
         raise ValueError(
-            f"{type(opt).__name__}.{name} must be a positive integer; got {value!r}."
+            f"{type(opt).__name__}.{name} must be a non-negative integer; got {value!r}."
         )
 
 
@@ -68,9 +68,11 @@ class NelderMead(Optimizer):
     maxfun : int
         Maximum number of function evaluations for the optimization algorithm. The optimization will stop if this limit is reached.
     xatol : float
-        Nelder-Mead convergence criterion. The optimization will stop when the change in the parameter vector is less than ``xatol``.
+        Convergence criterion on the simplex spread, the largest coordinate distance between any vertex and the best vertex.
+        Stopping requires both ``xatol`` and ``fatol`` to hold.
     fatol : float
-        Nelder-Mead convergence criterion. The optimization will stop when the change in the objective function is less than ``fatol``.
+        Convergence criterion on the objective spread, the largest difference between the objective at any vertex and at the best vertex.
+        Stopping requires both ``xatol`` and ``fatol`` to hold.
     """
 
     method: ClassVar[str] = "Nelder-Mead"
@@ -95,14 +97,16 @@ class LBFGSB(Optimizer):
     maxfun : int
         Maximum number of function evaluations for the optimization algorithm. The optimization will stop if this limit is reached.
     maxcor : int
-        L-BFGS-B memory parameter. The number of previous gradients and updates to store for approximating the inverse Hessian matrix.
+        Memory parameter. The number of previous gradients and updates to store for approximating the inverse Hessian matrix.
         Larger values may improve convergence but increase memory usage.
     maxls : int
-        Maximum number of line search steps for the optimization algorithm. The optimization will stop if this limit is reached.
+        Maximum number of line search steps per iteration. A failed line search clears the L-BFGS-B memory and restarts the iteration;
+        a failure with an empty memory ends the optimization.
     ftol : float
-        L-BFGS-B convergence criterion. The optimization will stop when the change in the objective function is less than ``ftol``.
+        Convergence criterion. The optimization will stop when the relative reduction in the objective,
+        ``(f_k - f_{k+1}) / max(|f_k|, |f_{k+1}|, 1)``, is at most ``ftol``.
     gtol : float
-        L-BFGS-B convergence criterion. The optimization will stop when the projected gradient is less than ``gtol``.
+        Convergence criterion. The optimization will stop when the projected gradient is less than ``gtol``.
     fd_step : float | None
         Step size for finite difference approximation of gradients. If ``None``, the algorithm will choose an appropriate step size automatically.
     """

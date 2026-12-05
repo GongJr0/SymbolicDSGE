@@ -18,7 +18,7 @@ import os
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any
 
 import numpy as np
 from scipy.io import loadmat
@@ -38,8 +38,9 @@ from _cases import (
     time_calls,
     write_dynare_data,
 )
-from SymbolicDSGE import LinearKalman
-from SymbolicDSGE.estimation import Estimator, make_prior
+from SymbolicDSGE import LinearKalman, Estimator, LBFGSB, NelderMead, make_prior
+from SymbolicDSGE.estimation.optimizers import Optimizer
+from SymbolicDSGE.bayesian import Prior
 
 
 @dataclass(frozen=True)
@@ -48,33 +49,24 @@ class Routine:
     theta0: tuple[float, ...]
     bounds: tuple[tuple[float, float], ...]
     probes: tuple[tuple[float, ...], ...]
-    priors: tuple["Prior", ...] = ()
-
-
-@dataclass(frozen=True)
-class Prior:
-    name: str
-    distribution: str
-    parameters: tuple[tuple[str, float], ...]
-    transform: str
-    dynare_density: str
+    priors: tuple[Prior, ...] = ()
 
 
 @dataclass(frozen=True)
 class OptimizerProfile:
     dynare_mode_compute: int
-    native_method: Literal["L-BFGS-B", "Nelder-Mead"]
-    native_options: tuple[tuple[str, int | float], ...]
+    native_optimizer: type[Optimizer]
+    native_kwargs: dict[str, Any]
     dynare_optim_options: tuple[tuple[str, int | float], ...]
     maxfun_factor: int | None = None
 
-    def native_kwargs(self, n_params: int) -> dict[str, int | float]:
-        options = dict(self.native_options)
+    def native(self, n_params: int) -> Optimizer:
+        options = dict(self.native_kwargs)
         if self.maxfun_factor is not None:
             options["maxfun"] = self.maxfun_factor * n_params
-        return options
+        return self.native_optimizer(**options)
 
-    def dynare_optim(self) -> str:
+    def dynare(self) -> str:
         options = list(self.dynare_optim_options)
         if self.maxfun_factor is not None:
             options.append(("MaxFunEvalFactor", self.maxfun_factor))
@@ -94,14 +86,13 @@ OPTIMIZER_PROFILES = {
     # function-progress threshold, and forward finite-difference step.
     4: OptimizerProfile(
         dynare_mode_compute=4,
-        native_method="L-BFGS-B",
-        native_options=(
-            ("maxiter", 1000),
-            ("maxfun", 0),
-            ("factr", 1e-7 / np.finfo(np.float64).eps),
-            ("pgtol", 0.0),
-            ("fd_step", 1e-6),
-            ("cov", False),
+        native_optimizer=LBFGSB,
+        native_kwargs=dict(
+            maxiter=1000,
+            maxfun=0,
+            ftol=1e-7,
+            gtol=0.0,
+            fd_step=1e-6,
         ),
         dynare_optim_options=(
             ("MaxIter", 1000),
@@ -113,13 +104,12 @@ OPTIMIZER_PROFILES = {
     # fminsearch uses the host MATLAB or Octave Nelder-Mead implementation.
     7: OptimizerProfile(
         dynare_mode_compute=7,
-        native_method="Nelder-Mead",
-        native_options=(
-            ("maxiter", 6000),
-            ("maxfun", 1_000_000),
-            ("xatol", 1e-6),
-            ("fatol", 1e-8),
-            ("cov", False),
+        native_optimizer=NelderMead,
+        native_kwargs=dict(
+            maxiter=6000,
+            maxfun=1_000_000,
+            xatol=1e-6,
+            fatol=1e-8,
         ),
         dynare_optim_options=(
             ("MaxIter", 6000),
@@ -132,13 +122,8 @@ OPTIMIZER_PROFILES = {
     # is 500 times the parameter count.
     8: OptimizerProfile(
         dynare_mode_compute=8,
-        native_method="Nelder-Mead",
-        native_options=(
-            ("maxiter", 10_000),
-            ("xatol", 1e-4),
-            ("fatol", 1e-4),
-            ("cov", False),
-        ),
+        native_optimizer=NelderMead,
+        native_kwargs=dict(maxiter=10_000, xatol=1e-4, fatol=1e-4),
         dynare_optim_options=(
             ("MaxIter", 10_000),
             ("TolFun", 1e-4),
@@ -164,19 +149,15 @@ ROUTINES: dict[str, dict[str, Routine]] = {
             ((1.0, 5.0), (0.0, 0.99)),
             ((2.0, 0.8), (2.5, 0.75)),
             priors=(
-                Prior(
-                    name="psi_pi",
+                make_prior(
                     distribution="normal",
-                    parameters=(("mean", 2.0), ("std", 0.5)),
+                    parameters={"mean": 2.0, "std": 0.5},
                     transform="identity",
-                    dynare_density="normal_pdf",
                 ),
-                Prior(
-                    name="rho_r",
+                make_prior(
                     distribution="normal",
-                    parameters=(("mean", 0.8), ("std", 0.1)),
+                    parameters={"mean": 0.8, "std": 0.1},
                     transform="identity",
-                    dynare_density="normal_pdf",
                 ),
             ),
         ),
@@ -194,19 +175,15 @@ ROUTINES: dict[str, dict[str, Routine]] = {
             ((1.0, 3.0), (0.0, 0.99)),
             ((1.488, 0.8762), (1.7, 0.8)),
             priors=(
-                Prior(
-                    name="crpi",
+                make_prior(
                     distribution="normal",
-                    parameters=(("mean", 1.5), ("std", 0.25)),
+                    parameters={"mean": 1.5, "std": 0.25},
                     transform="identity",
-                    dynare_density="normal_pdf",
                 ),
-                Prior(
-                    name="crr",
+                make_prior(
                     distribution="normal",
-                    parameters=(("mean", 0.8762), ("std", 0.1)),
+                    parameters={"mean": 0.8762, "std": 0.1},
                     transform="identity",
-                    dynare_density="normal_pdf",
                 ),
             ),
         ),
@@ -224,19 +201,15 @@ ROUTINES: dict[str, dict[str, Routine]] = {
             ((1.01, 3.0), (0.0, 0.99)),
             ((1.5, 0.9), (1.75, 0.8)),
             priors=(
-                Prior(
-                    name="phi_pi",
+                make_prior(
                     distribution="normal",
-                    parameters=(("mean", 1.5), ("std", 0.25)),
+                    parameters={"mean": 1.5, "std": 0.25},
                     transform="identity",
-                    dynare_density="normal_pdf",
                 ),
-                Prior(
-                    name="rho_a",
+                make_prior(
                     distribution="normal",
-                    parameters=(("mean", 0.9), ("std", 0.1)),
+                    parameters={"mean": 0.9, "std": 0.1},
                     transform="identity",
-                    dynare_density="normal_pdf",
                 ),
             ),
         ),
@@ -254,19 +227,15 @@ ROUTINES: dict[str, dict[str, Routine]] = {
             ((1.0, 10.0), (0.0, 0.99)),
             ((3.0, 0.9), (2.5, 0.8)),
             priors=(
-                Prior(
-                    name="phi",
+                make_prior(
                     distribution="normal",
-                    parameters=(("mean", 3.0), ("std", 0.5)),
+                    parameters={"mean": 3.0, "std": 0.5},
                     transform="identity",
-                    dynare_density="normal_pdf",
                 ),
-                Prior(
-                    name="rhoa",
+                make_prior(
                     distribution="normal",
-                    parameters=(("mean", 0.9), ("std", 0.1)),
+                    parameters={"mean": 0.9, "std": 0.1},
                     transform="identity",
-                    dynare_density="normal_pdf",
                 ),
             ),
         ),
@@ -284,25 +253,21 @@ ROUTINES: dict[str, dict[str, Routine]] = {
             ((0.0, 0.99), (0.0, 0.999)),
             ((0.9048, 0.9907), (0.8, 0.95)),
             priors=(
-                Prior(
-                    name="rho_a",
+                make_prior(
                     distribution="normal",
-                    parameters=(("mean", 0.9), ("std", 0.05)),
+                    parameters={"mean": 0.9, "std": 0.05},
                     transform="identity",
-                    dynare_density="normal_pdf",
                 ),
-                Prior(
-                    name="rho_e",
+                make_prior(
                     distribution="normal",
-                    parameters=(("mean", 0.9907), ("std", 0.05)),
+                    parameters={"mean": 0.9907, "std": 0.05},
                     transform="identity",
-                    dynare_density="normal_pdf",
                 ),
             ),
         ),
     },
 }
-check_case_table("ROUTINES", ROUTINES, total=True)
+check_case_table("ROUTINES", ROUTINES, total=True)  # type: ignore
 
 
 def _matlab_matrix(values: np.ndarray) -> str:
@@ -310,19 +275,15 @@ def _matlab_matrix(values: np.ndarray) -> str:
 
 
 def _make_estimator(prepared: Prepared, spec: Routine) -> Estimator:
-    priors = {
-        prior.name: make_prior(
-            distribution=prior.distribution,
-            parameters=dict(prior.parameters),
-            transform=prior.transform,
-        )
-        for prior in spec.priors
-    }
     compiled = prepared.solved.compiled
+    if spec.priors:
+        params = dict(zip(spec.names, spec.priors, strict=True))
+    else:
+        params = list(spec.names)
     return Estimator(
         config=prepared.config,
         compiled=compiled,
-        estimated_params=priors or list(spec.names),
+        estimated_params=params,
         y=prepared.y,
         observables=list(prepared.observable_names),
         filter=LinearKalman(joseph_cov=False, symmetrize=False),
@@ -341,20 +302,20 @@ def _native(
     estimator = _make_estimator(prepared, spec)
     theta0 = dict(zip(spec.names, spec.theta0))
     bounds = dict(zip(spec.names, spec.bounds))
-    optimizer_kwargs = optimizer.native_kwargs(len(spec.names))
+    opt = optimizer.native(len(spec.names))
     if routine == "mle":
         fn = lambda: estimator.mle(
             theta0=theta0,
             bounds=bounds,
-            method=optimizer.native_method,
-            **optimizer_kwargs,
+            optimizer=opt,
+            cov=False,
         )
     else:
         fn = lambda: estimator.map(
             theta0=theta0,
             bounds=bounds,
-            method=optimizer.native_method,
-            **optimizer_kwargs,
+            optimizer=opt,
+            cov=False,
         )
     with (
         open(os.devnull, "w", encoding="utf-8") as sink,
@@ -383,7 +344,7 @@ def _native(
         "logprior": logprior,
         "terminal_target": loglik + logprior,
         "nfev": int(result.nfev),
-        "nit": int(result.nit),
+        "nit": int(result.nit) if result.nit is not None else -1,
         "success": bool(result.success),
         "probes": probes,
         "probe_target": target,
@@ -391,13 +352,26 @@ def _native(
 
 
 def _dynare_estimated_params(spec: Routine) -> str:
-    priors = {prior.name: prior for prior in spec.priors}
+    # Dynare shape and the parameters filling its fields; None leaves a field empty.
+    dynare_priors: dict[str, tuple[str, tuple[str | None, ...]]] = {
+        "normal": ("normal_pdf", ("mean", "std")),
+        "gamma": ("gamma_pdf", ("mean", "std")),
+        "inv_gamma": ("inv_gamma2_pdf", ("mean", "std")),
+        "uniform": ("uniform_pdf", (None, None, "low", "high")),
+    }
+    priors = dict(zip(spec.names, spec.priors, strict=True)) if spec.priors else {}
     lines = []
-    for name, initial, bounds in zip(spec.names, spec.theta0, spec.bounds, strict=True):
-        line = f"{name}, {initial:.17g}, {bounds[0]:.17g}, {bounds[1]:.17g}"
+    for name, initial, (lo, hi) in zip(
+        spec.names, spec.theta0, spec.bounds, strict=True
+    ):
+        line = f"{name}, {initial:.17g}, {lo:.17g}, {hi:.17g}"
         if prior := priors.get(name):
-            line += ", " + prior.dynare_density
-            line += ", " + ", ".join(f"{value:.17g}" for _, value in prior.parameters)
+            prior_spec = prior.to_spec()
+            dist = prior_spec["distribution"]
+            shape, fields = dynare_priors[dist]
+            params = prior_spec["parameters"]
+            values = ("" if f is None else f"{params[f]:.17g}" for f in fields)
+            line += ", " + ", ".join([shape, *values])
         lines.append(line + ";")
     return "\n".join(lines)
 
@@ -415,7 +389,7 @@ def _write_model(
         "\nestimated_params;\n" + _dynare_estimated_params(spec) + "\nend;\n"
         f"estimation(datafile = {data_file}, nobs = {periods}, "
         f"mode_compute = {optimizer.dynare_mode_compute}, "
-        f"optim = ({optimizer.dynare_optim()}), mh_replic = 0, cova_compute = 0);\n"
+        f"optim = ({optimizer.dynare()}), mh_replic = 0, cova_compute = 0);\n"
     )
     path.write_text(source, encoding="utf-8")
 
@@ -549,7 +523,7 @@ def main() -> int:
                 "Setup, preprocessing, input generation, and warmup are outside the timer."
             )
             print(
-                f"Optimizer profile: SymbolicDSGE {optimizer.native_method}, "
+                f"Optimizer profile: SymbolicDSGE {optimizer.native_optimizer.method}, "
                 f"Dynare mode_compute={optimizer.dynare_mode_compute}."
             )
             for routine in args.routines:
@@ -606,10 +580,10 @@ def main() -> int:
                         "reps": args.reps,
                         "optimizer": {
                             "dynare_mode_compute": optimizer.dynare_mode_compute,
-                            "native_method": optimizer.native_method,
-                            "native_options": dict(optimizer.native_options),
-                            "native_maxfun_factor": optimizer.maxfun_factor,
-                            "dynare_optim": optimizer.dynare_optim(),
+                            "native_optimizer": optimizer.native_optimizer.method,
+                            "native_kwargs": dict(optimizer.native_kwargs),
+                            "maxfun_factor": optimizer.maxfun_factor,
+                            "dynare_optim": optimizer.dynare(),
                         },
                     },
                     indent=2,
