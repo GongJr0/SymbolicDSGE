@@ -60,7 +60,7 @@ bundle.add_model(
 ## Specify the estimation tab
 
 We define a small MCMC run estimating `psi_pi` and `psi_x` against synthetic observed data. The estimation is carried out as it would be in a live run.
-You can refer to the [Estimation Guide](estimation_guide.md) and [API Reference](../documentation/Estimator.md) for details on the `Estimator` API usage.
+You can refer to the [Estimation Guide](estimation_guide.md) and [API Reference](../documentation/estimation/Estimator.md) for details on the `Estimator` API usage.
 
 ```python
 from SymbolicDSGE import Estimator
