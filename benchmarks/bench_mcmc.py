@@ -1,36 +1,14 @@
 """Benchmark random-walk MCMC against Dynare.
 
 The timed entries are the public ``Estimator.mcmc`` method and Dynare's
-``dynare_estimation`` sampling phase. Dynare's posterior-mode setup, native
-parse/compile/solve, the shared mode and proposal covariance, data generation,
-and optional warmup chains are outside the timer. Both samplers run fixed
-proposal random-walk MH with a proposal standard deviation of
-``2.38 / sqrt(d) * --proposal-scale`` on the same covariance. Only their RNGs
-differ, so this reports marginal posterior summaries rather than path parity.
-
-The MAP is found once per case, before either timer starts, and both runtimes
-begin every chain from it. The native side takes it as ``theta0`` under
-``compute_map=False``; Dynare reads it from the mode file, whose ``xparam1`` the
-setup pass's own estimate is overwritten with.
-
-That same MAP call returns the covariance at the mode, and both runtimes sample
-with it, so neither timed call builds a Hessian and ``draws / s`` covers
-sampling alone. The native side takes it as ``proposal_cov``; Dynare reads its
-inverse off the mode file as ``hh``, which ``dynare_estimation_1`` inverts back
-into the jumping covariance. The setup pass runs under ``cova_compute = 0``, so
-Dynare never builds one either.
+``dynare_estimation``. The timed region includes the posterior mode search,
+Hessian at the mode, and the sampler. Both samplers run fixed proposal
+random-walk MH with a proposal standard deviation of
+``2.38 / sqrt(d) * --proposal-scale``.
 
 Every case estimates its model's full structural parameter set: each calibrated
 parameter that is not a shock standard deviation, a shock correlation, or a
-measurement-error entry of R. The priors come from the calibration itself, one
-normal per parameter centered on the calibrated value with a standard deviation
-of ``--prior-scale`` times its magnitude.
-
-The .mod files reach the same set from the other side. A coefficient the .mod
-computes as a model-local is a derived calibration entry in the yaml, so both
-runtimes rebuild it from the same base parameters and a draw moves the same
-coefficients on either side. The temporary copy of the .mod only appends the
-estimation block, and nothing is written back to the fixture.
+measurement-error entry of R.
 
 Raw outputs are discarded unless ``--output-dir`` is supplied. Relative output
 paths are resolved from this benchmark's directory.
@@ -48,7 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from scipy.io import loadmat, savemat
+from scipy.io import loadmat
 
 from _cases import (
     CASES,
@@ -65,19 +43,23 @@ from _cases import (
 )
 from SymbolicDSGE import LinearKalman
 from SymbolicDSGE._ckernels.estimation import ess_rhat, mcse_quantile
-from SymbolicDSGE.estimation import Estimator, make_prior
+from SymbolicDSGE.estimation import LBFGSB, Estimator, make_prior
 
 PRIOR_DISTRIBUTION = "normal"
 PRIOR_TRANSFORM = "identity"
 DYNARE_PRIOR_DENSITY = "normal_pdf"
 QUANTILES = (0.05, 0.50, 0.95)
 
-# The shared proposal covariance comes from a finite-difference Hessian at the
-# mode, and this scales its step. The shipped default is too wide for sw2007,
-# whose crhoa sits 0.0023 below the unit root: the upward probe lands at
-# 1.00003, and the Blanchard-Kahn failure there leaves the covariance NaN
-# throughout. Narrowing it keeps the probe inside the stable region.
+# Both proposal covariances come from a finite-difference Hessian at the mode,
+# and this scales its step on each side (Dynare's gstep(2)). The shipped default
+# is too wide for sw2007, whose crhoa sits 0.0023 below the unit root: the
+# upward probe lands at 1.00003, and the Blanchard-Kahn failure there leaves the
+# covariance NaN throughout. Narrowing it keeps the probe inside the stable
+# region.
 HESSIAN_STEP_SCALE = 0.5
+
+# L-BFGS-B set to Dynare's csminwel defaults (mode_compute = 4).
+MAP_OPTIMIZER = LBFGSB(maxiter=1000, maxfun=0, ftol=1e-7, gtol=0.0, fd_step=1e-6)
 
 
 @dataclass(frozen=True)
@@ -141,61 +123,24 @@ def _make_estimator(targets: Targets, prepared: Prepared) -> Estimator:
     )
 
 
-def _posterior_mode(targets: Targets, prepared: Prepared, hessian_step_scale: float):
-    """The MAP both runtimes start from and the covariance both propose with,
-    found once and outside every timer.
-
-    Letting each side find its own would compare two chains that began in
-    different places, and letting the native side find it per rep would time
-    the same optimization once per rep against a Dynare that reads its own from
-    a file.
-    """
-    estimator = _make_estimator(targets, prepared)
-    with (
-        open(os.devnull, "w", encoding="utf-8") as sink,
-        contextlib.redirect_stdout(sink),
-    ):
-        result = estimator.map(
-            theta0=dict(zip(targets.names, targets.values, strict=True)),
-            cov_fd_step_scale=hessian_step_scale,
-        )
-    if not result.success:
-        raise RuntimeError(f"MAP did not converge before sampling: {result.message}")
-    if result.vcov is None or not np.all(np.isfinite(result.vcov)):
-        raise RuntimeError(
-            "The MAP found no usable proposal covariance at the mode "
-            f"(cov_status={result.cov_status})."
-        )
-    return result
-
-
-def _proposal_covariance(targets: Targets, mode) -> np.ndarray:
-    """``mode.vcov`` reordered to follow ``targets.names``.
-
-    It describes ``mode.x``, so its rows and columns follow the estimator's own
-    parameter order, while both runtimes take the proposal by name.
-    """
-    order = [list(mode.theta).index(name) for name in targets.names]
-    return np.asarray(mode.vcov, dtype=np.float64)[np.ix_(order, order)]
-
-
 def _run_native(
-    targets: Targets, prepared: Prepared, mode, args: argparse.Namespace
+    targets: Targets, prepared: Prepared, args: argparse.Namespace
 ) -> dict[str, np.ndarray | float]:
     estimator = _make_estimator(targets, prepared)
-    proposal_cov = _proposal_covariance(targets, mode)
+    start = dict(zip(targets.names, targets.values, strict=True))
     seeds = itertools.count(args.seed)
 
     def run():
         return estimator.mcmc(
             n_draws=args.draws,
             burn_in=args.burn_in,
-            theta0=mode.theta,
-            compute_map=False,
+            theta0=start,
             random_state=next(seeds),
             proposal_scale=args.proposal_scale,
             adapt=False,
-            proposal_cov=proposal_cov,
+            init_at_map=True,
+            map_optimizer=MAP_OPTIMIZER,
+            cov_fd_step_scale=args.hessian_step_scale,
         )
 
     with (
@@ -209,27 +154,6 @@ def _run_native(
         "samples": result.samples[0][:, order],
         "accept_rate": float(result.accept_rate[0]),
     }
-
-
-def _write_shared_mode(path: Path, targets: Targets, mode) -> None:
-    """The shared MAP and proposal covariance, written for the MATLAB side to
-    match up by name.
-
-    Dynare's own parameter order is whatever its mode file records, so the names
-    travel with the values rather than the two sides agreeing on an ordering.
-    """
-    savemat(
-        str(path),
-        {
-            "xparam1": np.asarray(
-                [float(mode.theta[name]) for name in targets.names], dtype=np.float64
-            ).reshape(-1, 1),
-            "proposal_cov": _proposal_covariance(targets, mode),
-            "parameter_names": np.array(
-                [np.str_(name) for name in targets.names], dtype=object
-            ).reshape(-1, 1),
-        },
-    )
 
 
 def _dynare_estimated_params(targets: Targets) -> str:
@@ -256,7 +180,7 @@ def _write_model(
         + _dynare_estimated_params(targets)
         + "\nend;\n"
         + f"estimation(datafile = {data_file}, nobs = {periods}, "
-        + "mode_compute = 4, cova_compute = 0, mh_replic = 0, "
+        + "mode_compute = 0, cova_compute = 0, mh_replic = 0, "
         + f"mh_jscale = {jscale:.17g});\n"
     )
     path.write_text(source, encoding="utf-8")
@@ -267,7 +191,6 @@ def _run_dynare(
     case_name: str,
     targets: Targets,
     prepared: Prepared,
-    mode,
     output_dir: Path,
     args: argparse.Namespace,
 ) -> Path:
@@ -291,13 +214,11 @@ def _run_dynare(
             prepared.y,
             workdir / f"{data_file}.m",
         )
-        shared_mode_path = workdir / "shared_mode.mat"
-        _write_shared_mode(shared_mode_path, targets, mode)
         run_dynare(
             runtime,
             f"bench_mcmc_dynare('{quoted_matlab(workdir)}', '{model_name}', "
             f"{args.draws}, {args.burn_in}, {args.warmup}, {args.reps}, "
-            f"{args.seed}, '{quoted_matlab(shared_mode_path)}', "
+            f"{args.seed}, {args.hessian_step_scale:.17g}, "
             f"'{quoted_matlab(result_path)}');",
             args,
             f"{case_name} MCMC",
@@ -362,11 +283,6 @@ def _print_report(
         f"{label} MCMC: {len(estimated_params)} estimated parameters, "
         f"retained draws={draws} burn-in={burn_in} reps={len(native['times'])}"
     )
-    print(
-        "Both runtimes start from one MAP and propose from the covariance found "
-        "at it, both outside every timer, so neither timed call builds a "
-        "Hessian. Only their RNGs differ."
-    )
     native_summary = _summary(native["samples"])
     summaries = {
         runtime: _summary(result["samples"]) for runtime, result in dynare.items()
@@ -383,7 +299,7 @@ def _print_report(
     ]
     for name, result, summary in rows:
         median = float(np.median(result["times"]))
-        min_ess = float(np.min(summary["ess"]))
+        min_ess = float(np.nanmin(summary["ess"]))
         print(
             f"{name:<18} {median:12.3f} {draws / median:12.1f} "
             f"{result['accept_rate']:12.3f} {min_ess:12.1f} {min_ess / median:14.1f}"
@@ -450,14 +366,13 @@ def main() -> int:
             output_dir.mkdir(exist_ok=True)
             prepared = prepare(CASES[case_name], args.periods)
             targets = _estimation_targets(prepared, args.prior_scale)
-            mode = _posterior_mode(targets, prepared, args.hessian_step_scale)
-            native = _run_native(targets, prepared, mode, args)
+            native = _run_native(targets, prepared, args)
             np.savez(output_dir / "native.npz", **native)
             dynare: dict[str, dict] = {}
             for runtime in (item for item in args.runtimes if item != "native"):
                 raw = loadmat(
                     _run_dynare(
-                        runtime, case_name, targets, prepared, mode, output_dir, args
+                        runtime, case_name, targets, prepared, output_dir, args
                     ),
                     squeeze_me=False,
                 )
