@@ -175,19 +175,14 @@ i64 sdsge_estimation_cov_factor(sdsge_objective_fn logpost, void *obj_ctx,
                                 f64 *SDSGE_RESTRICT factor,
                                 f64 *SDSGE_RESTRICT work);
 
-/* What an estimation call returns: the optimizer's own result, plus the
- * asymptotic covariance of the point it found. `vcov` (n_theta*n_theta,
- * row-major) is caller-owned and may be NULL, which reads the same as
- * opt->compute_cov == 0. It is the covariance of theta, the vector the
- * optimizer moves, which is also the space the sampler's proposal wants;
- * carrying it into the caller's own parameter space is the caller's job.
- * `cov_status` is deliberately not the optimizer's: a Hessian that is not
- * positive definite at the optimum leaves NaN behind and says so there, while
- * the estimate itself stands. */
+/* `vcov` (n_theta*n_theta, row-major) is caller-owned and may be NULL, which is
+ * equivalent to opt->compute_cov == 0. It's the covariance in parameter space.
+ * `params` holds the parameter-space optimum, passing NULL skips the fill.
+ * `cov_status` is the code returned from a failed hessian build. */
 typedef struct {
   sdsge_optim_result base;
+  f64 *params;
   f64 *vcov;
-  f64 *se;
   i64 cov_status;
 } sdsge_estimation_result;
 

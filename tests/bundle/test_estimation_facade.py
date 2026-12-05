@@ -10,6 +10,7 @@ from SymbolicDSGE.bayesian.priors import make_prior
 from SymbolicDSGE.bundle.builder import BundleBuilder
 from SymbolicDSGE.bundle.parquet import collapse_columns, from_parquet_columns
 from SymbolicDSGE.estimation import Estimator
+from SymbolicDSGE.estimation.optimizers import LBFGSB
 from SymbolicDSGE.estimation.results import MAPResult
 
 from tests._result_helpers import make_mcmc_result
@@ -47,17 +48,14 @@ def estimator(solved_test) -> Estimator:
 
 def _optimization_result() -> MAPResult:
     return MAPResult(
-        x=np.array([0.71], dtype=np.float64),
         theta={PARAM: float64(0.71)},
         success=True,
         message="ok",
-        fun=float64(1.0),
         nfev=12,
         nit=4,
         optimizer_config={
-            "method": "L-BFGS-B",
+            "optimizer": LBFGSB(maxiter=20),
             "bounds": {PARAM: [-1.0, 1.0]},
-            "options": {"maxiter": 20},
         },
         logpost=float64(-1.5),
         logprior=float64(-0.5),
@@ -84,9 +82,8 @@ def test_facade_flattens_optimization_run(estimator, parsed_test) -> None:
     result_doc = json.loads(files["estimation/result.json"])
     assert result_doc["type"] == "map"
     config = result_doc["data"]["optimizer_config"]
-    assert config["method"] == "L-BFGS-B"
+    assert config["optimizer"]["method"] == "L-BFGS-B"
     assert config["bounds"] == {PARAM: [-1.0, 1.0]}
-    assert config["options"]["maxiter"] == 20
 
     assert "estimation/observed.parquet" in files
 
@@ -98,7 +95,12 @@ def test_facade_flattens_mcmc_run_with_posterior(estimator, parsed_test) -> None
         samples=rng.standard_normal((1, 10, 1)),
         logpost_trace=rng.standard_normal((1, 10)),
         logjac_trace=rng.standard_normal((1, 10)),
-        sampler_config={"adapt": True, "proposal_scale": 0.2, "random_state": 7},
+        sampler_config={
+            "adapt": True,
+            "proposal_scale": 0.2,
+            "random_state": 7,
+            "map_optimizer": LBFGSB(),
+        },
     )
 
     builder = (

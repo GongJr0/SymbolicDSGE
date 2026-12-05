@@ -147,13 +147,13 @@ MCMC sampling concluded in 5.78 seconds with 19034.66 iterations per second.
 
 ## Inspecting the Results
 
-The estimation will return a `MCMCResult`, `MLERestult`, or `MAPResult` depending on the specified method. Alongside other metadata, these objects report:
+The estimation will return a `MCMCResult`, `MLEResult`, or `MAPResult` depending on the specified method. Alongside other metadata, these objects report:
 
 - Order of parameters in the sample array(s)
 - Each sample drawn (if multiple are drawn)
 - Log posterior of each retained sample
 
-The `MCMCResult` case will be expanded here, but you can refer to the [`Estimator`](../documentation/Estimator.md) reference page to find out exactly what is available in each result type.
+The `MCMCResult` case will be expanded here, but you can refer to the [`Estimation Results`](../documentation/estimation/Results.md) reference page to find out exactly what is available in each result type.
 
 ```python
 point = res.posterior_point("mean", digits=3)  # (1)!
@@ -251,7 +251,7 @@ More detailed information regarding estimation can be found via the references. 
 ???+ note "References"
     This guide focuses on solver-facing estimation flow. For API-level references, use:
 
-    - [`Estimator`](../documentation/Estimator.md)
+    - [`Estimator`](../documentation/estimation/Estimator.md)
     - [`Prior`](../documentation/prior_spec/Prior.md)
 
 [Download Guide Notebook](../assets/param_estimation.ipynb){ .md-button download="" }

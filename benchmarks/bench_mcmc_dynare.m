@@ -1,11 +1,11 @@
-function bench_mcmc_dynare(workdir, model_name, draws, burn_in, warmup, reps, seed, shared_mode_path, output_path)
+function bench_mcmc_dynare(workdir, model_name, draws, burn_in, warmup, reps, seed, hessian_step_scale, output_path)
   previous_dir = pwd;
   restore_dir = onCleanup(@() cd(previous_dir));
   cd(workdir);
   dynare(model_name, 'noclearall', 'nograph');
 
   global M_ options_ oo_ estim_params_ bayestopt_ dataset_ dataset_info
-  apply_shared_mode(M_, shared_mode_path);
+  options_.gstep(2) = hessian_step_scale;
   M0 = M_; options0 = options_; oo0 = oo_; estim_params0 = estim_params_;
   bayestopt0 = bayestopt_; dataset0 = dataset_; dataset_info0 = dataset_info;
   for i = 1:warmup
@@ -23,45 +23,13 @@ function bench_mcmc_dynare(workdir, model_name, draws, burn_in, warmup, reps, se
   save('-v7', output_path, 'times', 'samples', 'accept_rate');
 end
 
-function apply_shared_mode(M_, shared_mode_path)
-  % Start every chain from the MAP the caller found, not from the one this
-  % setup pass found, and propose from the covariance found there. Both are
-  % passed in, so no Hessian is built on this side: dynare_estimation_1 stores
-  % a Hessian and inverts it into the jumping covariance, so the mode file
-  % takes the inverse of the covariance the native side samples with. The
-  % setup pass ran under cova_compute = 0 and left no hh of its own.
-  mode_path = fullfile(M_.dname, 'Output', [M_.fname '_mode.mat']);
-  target = load(mode_path);
-  shared = load(shared_mode_path);
-  names = cellstr(target.parameter_names);
-  shared_names = cellstr(shared.parameter_names);
-  if numel(names) ~= numel(shared_names)
-    error('The shared mode holds %d parameters, the mode file %d.', ...
-          numel(shared_names), numel(names));
-  end
-  order = zeros(numel(names), 1);
-  for i = 1:numel(names)
-    j = find(strcmp(shared_names, strtrim(names{i})), 1);
-    if isempty(j)
-      error('The shared mode has no entry for estimated parameter ''%s''.', names{i});
-    end
-    order(i) = j;
-  end
-  xparam1 = shared.xparam1(order);
-  hh = inv(shared.proposal_cov(order, order));
-  parameter_names = target.parameter_names;
-  fval = target.fval;
-  save('-v7', mode_path, 'xparam1', 'hh', 'parameter_names', 'fval');
-end
-
 function [samples, accept_rate] = run_chain(M0, options0, oo0, estim_params0, bayestopt0, dataset0, dataset_info0, draws, burn_in, seed)
   global M_ options_ oo_ estim_params_ bayestopt_ dataset_ dataset_info
   M_ = M0; options_ = options0; oo_ = oo0; estim_params_ = estim_params0;
   bayestopt_ = bayestopt0; dataset_ = dataset0; dataset_info = dataset_info0;
   total_steps = draws + burn_in;
-  options_.mode_compute = 0;
-  options_.mode_file = fullfile(M_.dname, 'Output', [M_.fname '_mode.mat']);
-  % The mode file carries the proposal, so this reads hh rather than building one.
+
+  options_.mode_compute = 4;
   options_.cova_compute = 1;
   options_.mh_replic = total_steps;
   options_.mh_nblck = 1;

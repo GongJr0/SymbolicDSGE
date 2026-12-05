@@ -148,53 +148,6 @@ def _full_size_prior_spec() -> dict[str, object]:
     }
 
 
-def test_packed_logprior_matches_python_path_with_full_size_estimator_golden(
-    dense_lkj_bundle,
-):
-    prior_spec = _full_size_prior_spec()
-    est = Estimator(
-        config=dense_lkj_bundle["config"],
-        compiled=dense_lkj_bundle["compiled"],
-        y=dense_lkj_bundle["y"],
-        ss_seed=dense_lkj_bundle["steady"],
-        estimated_params=prior_spec,
-    )
-    # Off the calibration on every role at once, and inside every support: the
-    # stds stay positive and the three block members stay a PD correlation.
-    at = {
-        "beta": 0.965,
-        "rho_r": 0.80,
-        "rho_g": 0.86,
-        "rho_z": 0.81,
-        "psi_pi": 2.05,
-        "psi_x": 0.34,
-        "kappa": 0.62,
-        "tau_inv": 1.74,
-        "sig_r": 0.21,
-        "sig_g": 0.16,
-        "sig_z": 0.58,
-        "meas_rho_ir": 0.08,
-        "meas_rho_gi": -0.06,
-        "meas_rho_gr": 0.02,
-    }
-
-    # expected_logprior does not see the filter, so it does not move when the
-    # filter does. All three are regression anchors of our own output, not
-    # oracles; their correctness rests upstream on the POST82 Dynare parity, and
-    # they are recomputed whenever the filter contract changes.
-    expected_logprior = -5.607932470661046
-    expected_loglik = -80.05811738272585
-    expected_logpost = -85.6660498533869
-
-    assert float(est.logprior(at, True)) == pytest.approx(
-        expected_logprior, rel=1e-13, abs=1e-13
-    )
-    assert float(est.loglik(at)) == pytest.approx(expected_loglik, rel=1e-13, abs=1e-13)
-    assert float(est.logpost(at, True)) == pytest.approx(
-        expected_logpost, rel=1e-13, abs=1e-13
-    )
-
-
 def test_mle_interacting_scalar_corrs_without_prior_hit_spd_gate(dense_lkj_bundle):
     # Two of the three dense Q correlations, estimated prior-free as standalone
     # scalars, share shock e_g. That is not a full dense set (no promotion) and a

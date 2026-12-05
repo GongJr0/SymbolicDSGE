@@ -15,9 +15,10 @@
 /* Direct includes for the primitives used here (native-include hygiene). */
 #include "../_common/sdsge_linalg.h" /* sdsge_chol_upper, sdsge_matmul_abt */
 #include "prior_program.h"           /* sdsge_transform_inverse_and_logjac,
+                              sdsge_transform_jac_sgn,
                               sdsge_corr_entries_from_unconstrained */
-#include "../_common/sdsge_common.h" /* arena_size, sdsge_max_arena, max_i64,
-                                        max_f64 */
+#include "../_common/sdsge_common.h" /* arena_size, sdsge_max_arena, add_arena,
+                                        max_i64, max_f64 */
 
 /* sdsge_classify outcomes. */
 #define SDSGE_SOLVE_OK 0
@@ -547,10 +548,91 @@ i64 sdsge_estimation_cov_factor(sdsge_objective_fn logpost, void *obj_ctx,
   return SDSGE_ESTIMATION_OK;
 }
 
-/* vcov = L L^T for the factor at `theta`. The buffer is filled with NaN first,
- * so every failure below is a report rather than a half-written answer. */
-static arena_size sdsge_fill_cov_arena_size(i64 d) {
-  return make_sizer(3 * d * d + 4 * d, 0);
+static arena_size sdsge_factor_to_paramspace_arena_size(i64 L, i64 K) {
+  return make_sizer(L * L + 3 * L + K * K, 0);
+}
+static void sdsge_factor_to_paramspace(const sdsge_obj_common *SDSGE_RESTRICT b,
+                                       i64 d, const f64 *SDSGE_RESTRICT theta,
+                                       f64 *SDSGE_RESTRICT factor,
+                                       f64 *SDSGE_RESTRICT work) {
+  const sdsge_prior_tables *pr = &b->prior;
+  f64 x, logjac;
+  i64 len;
+  for (i64 i = 0; i < pr->n_theta; ++i) {
+    len = sdsge_block_run_len(pr, i);
+    if (len) {
+      i += len - 1; // skip the block fill
+      continue;
+    }
+    const i64 code = pr->transform_codes[i];
+    sdsge_transform_inverse_and_logjac(
+        code, pr->transform_params + i * SDSGE_N_TRANSFORM_PARAMS, theta[i], &x,
+        &logjac);
+    const f64 jac = sdsge_transform_jac_sgn(code) * exp(logjac);
+    f64 *row = factor + i * d;
+    for (i64 k = 0; k <= i; ++k) {
+      row[k] *= jac;
+    }
+  }
+
+  i64 lmax, kmax;
+  sdsge_lk_max_dims(&b->q.spec, &b->r.spec, &lmax, &kmax);
+
+  f64 *jac = work;                /* L*L: d(corr entries)/dz */
+  f64 *probe = jac + lmax * lmax; /* L: the perturbed z */
+  f64 *plus = probe + lmax;       /* L */
+  f64 *minus = plus + lmax;       /* L */
+  f64 *chol = minus + lmax;       /* K*K: the entries kernel's factor */
+
+  /* First-derivative central step, independent of the Hessian's step. */
+  const f64 step = cbrt(DBL_EPSILON);
+  const sdsge_cov_spec *specs[2] = {&b->q.spec, &b->r.spec};
+  for (int sp = 0; sp < 2; ++sp) {
+    const sdsge_cov_spec *spec = specs[sp];
+    if (!sdsge_spec_has_block(spec)) {
+      continue;
+    }
+    const i64 off = spec->block_theta_off;
+    const i64 blen = spec->block_theta_len;
+    const f64 *z = theta + off;
+    f64 unused_logjac;
+
+    for (i64 j = 0; j < blen; ++j) {
+      const f64 h = step * max_f64(fabs(z[j]), 1.0);
+      for (i64 c = 0; c < blen; ++c) {
+        probe[c] = z[c];
+      }
+      probe[j] = z[j] + h;
+      sdsge_corr_entries_from_unconstrained(probe, spec->K, chol, plus,
+                                            &unused_logjac);
+      probe[j] = z[j] - h;
+      sdsge_corr_entries_from_unconstrained(probe, spec->K, chol, minus,
+                                            &unused_logjac);
+      const f64 scale = 0.5 / h;
+      for (i64 i = 0; i < blen; ++i) {
+        jac[i * blen + j] = (plus[i] - minus[i]) * scale;
+      }
+    }
+
+    f64 *band = factor + off * d;
+    for (i64 k = 0; k < off + blen; ++k) {
+      for (i64 i = blen - 1; i >= 0; --i) {
+        f64 acc = 0.0;
+        for (i64 m = 0; m <= i; ++m) {
+          acc += jac[i * blen + m] * band[m * d + k];
+        }
+        band[i * d + k] = acc;
+      }
+    }
+  }
+}
+
+/* vcov = (J L)(J L)^T, the covariance in parameter space. */
+static arena_size sdsge_fill_cov_arena_size(i64 d, i64 L, i64 K) {
+  return sdsge_max_arena(
+      make_sizer(3 * d * d + 4 * d, 0),
+      add_arena(make_sizer(d * d, 0),
+                sdsge_factor_to_paramspace_arena_size(L, K)));
 }
 static void sdsge_fill_cov(void *ctx, i64 d, const f64 *SDSGE_RESTRICT theta,
                            const sdsge_estimation_options *opt,
@@ -576,124 +658,33 @@ static void sdsge_fill_cov(void *ctx, i64 d, const f64 *SDSGE_RESTRICT theta,
     return;
   }
 
+  sdsge_factor_to_paramspace((const sdsge_obj_common *)ctx, d, theta, factor,
+                             scratch);
   sdsge_matmul_abt(factor, factor, out->vcov, d, d, d);
   out->cov_status = SDSGE_ESTIMATION_OK;
 }
 
-/* Standard errors in the caller's parameter space, from the theta-space
- * covariance. */
-static arena_size sdsge_fill_se_arena_size(i64 L, i64 K) {
-  return make_sizer(2 * L * L + 3 * L + K * K, 0);
-}
-static void sdsge_fill_se(const sdsge_obj_common *SDSGE_RESTRICT b, i64 d,
-                          const f64 *SDSGE_RESTRICT theta,
-                          const f64 *SDSGE_RESTRICT vcov,
-                          f64 *SDSGE_RESTRICT work,
-                          f64 *SDSGE_RESTRICT out_se) {
-  for (i64 i = 0; i < d; ++i) {
-    out_se[i] = NAN;
-  }
-
-  const sdsge_prior_tables *pr = &b->prior;
-  f64 x, logjac;
-  i64 len;
-  for (i64 i = 0; i < pr->n_theta; ++i) {
-    len = sdsge_block_run_len(pr, i);
-    if (len) {
-      i += len - 1; // skip the block fill
-      continue;
-    }
-    sdsge_transform_inverse_and_logjac(pr->transform_codes[i],
-                                       pr->transform_params +
-                                           i * SDSGE_N_TRANSFORM_PARAMS,
-                                       theta[i], &x, &logjac);
-    const f64 v = vcov[i * d + i];
-    if (v >= 0.0) {
-      out_se[i] = exp(logjac) * sqrt(v);
-    }
-  }
-
-  i64 lmax, kmax;
-  sdsge_lk_max_dims(&b->q.spec, &b->r.spec, &lmax, &kmax);
-  if (lmax == 0) {
-    return;
-  }
-
-  f64 *jac = work;               /* L*L: d(corr entries)/dz */
-  f64 *jv = jac + lmax * lmax;   /* L*L: jac * V_block */
-  f64 *probe = jv + lmax * lmax; /* L: the perturbed z */
-  f64 *plus = probe + lmax;      /* L */
-  f64 *minus = plus + lmax;      /* L */
-  f64 *chol = minus + lmax;      /* K*K: the entries
-                                    kernel's factor */
-
-  /*  opt->cov_fd_step_scale is tuned for a second derivative of the filter.
-   * Transformed for a first-derivative */
-  const f64 step = cbrt(DBL_EPSILON);
-  const sdsge_cov_spec *specs[2] = {&b->q.spec, &b->r.spec};
-  for (int sp = 0; sp < 2; ++sp) {
-    const sdsge_cov_spec *spec = specs[sp];
-    if (!sdsge_spec_has_block(spec)) {
-      continue;
-    }
-    const i64 off = spec->block_theta_off;
-    const i64 len = spec->block_theta_len;
-    const f64 *z = theta + off;
-    f64 unused_logjac;
-
-    for (i64 j = 0; j < len; ++j) {
-      const f64 h = step * max_f64(fabs(z[j]), 1.0);
-      for (i64 c = 0; c < len; ++c) {
-        probe[c] = z[c];
-      }
-      probe[j] = z[j] + h;
-      sdsge_corr_entries_from_unconstrained(probe, spec->K, chol, plus,
-                                            &unused_logjac);
-      probe[j] = z[j] - h;
-      sdsge_corr_entries_from_unconstrained(probe, spec->K, chol, minus,
-                                            &unused_logjac);
-      const f64 scale = 0.5 / h;
-      for (i64 i = 0; i < len; ++i) {
-        jac[i * len + j] = (plus[i] - minus[i]) * scale;
-      }
-    }
-
-    for (i64 i = 0; i < len; ++i) {
-      for (i64 j = 0; j < len; ++j) {
-        f64 acc = 0.0;
-        for (i64 k = 0; k < len; ++k) {
-          acc += jac[i * len + k] * vcov[(off + k) * d + off + j];
-        }
-        jv[i * len + j] = acc;
-      }
-    }
-    for (i64 i = 0; i < len; ++i) {
-      f64 var = 0.0;
-      for (i64 j = 0; j < len; ++j) {
-        var += jv[i * len + j] * jac[i * len + j];
-      }
-      if (var >= 0.0) {
-        out_se[off + i] = sqrt(var);
-      }
-    }
+static inline void sdsge_gather_params(const sdsge_obj_common *base,
+                                       const i64 n_theta,
+                                       f64 *SDSGE_RESTRICT params) {
+  for (i64 i = 0; i < n_theta; ++i) {
+    params[i] = base->params[base->pmap.param_slot[i]];
   }
 }
 
 arena_size sdsge_run_estimation_work_size(sdsge_estimation_method method, i64 m,
                                           int compute_cov, i64 n_theta, i64 L,
                                           i64 K) {
-  arena_size cov = make_sizer(0, 0), se = make_sizer(0, 0),
-             optim = make_sizer(0, 0);
+  arena_size cov = make_sizer(0, 0), optim = make_sizer(0, 0);
   if (compute_cov) {
-    cov = sdsge_fill_cov_arena_size(n_theta);
-    se = sdsge_fill_se_arena_size(L, K);
+    cov = sdsge_fill_cov_arena_size(n_theta, L, K);
   }
   if (method == ESTIMATION_LBFGSB) {
     optim = sdsge_lbfgsb_arena_size(n_theta, m);
   } else if (method == ESTIMATION_NELDER_MEAD) {
     optim = sdsge_neldermead_arena_size(n_theta);
   }
-  return sdsge_max_arena(sdsge_max_arena(cov, se), optim);
+  return sdsge_max_arena(cov, optim);
 }
 void sdsge_run_estimation(void *ctx, i64 n_theta, f64 *SDSGE_RESTRICT theta,
                           const sdsge_estimation_options *opt,
@@ -722,12 +713,12 @@ void sdsge_run_estimation(void *ctx, i64 n_theta, f64 *SDSGE_RESTRICT theta,
   out->cov_status = SDSGE_ESTIMATION_OK;
   if (opt->compute_cov && out->vcov != NULL) {
     sdsge_fill_cov(ctx, n_theta, theta, opt, b->work, out);
-    if (out->se != NULL) {
-      sdsge_fill_se(b, n_theta, theta, out->vcov, b->work, out->se);
-    }
   }
 
   /* Last, not before the covariance: its probes scatter perturbed params, and
    * callers read the ctx expecting it to sit at the returned theta. */
   sdsge_fill_at_theta(b, theta);
+  if (out->params != NULL) {
+    sdsge_gather_params(b, n_theta, out->params);
+  }
 }

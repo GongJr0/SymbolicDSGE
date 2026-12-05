@@ -17,6 +17,7 @@ from typing import Any
 import numpy as np
 
 from SymbolicDSGE.estimation.results import MCMCResult
+from SymbolicDSGE.estimation.optimizers import LBFGSB
 
 #: Enough draws for the trace methods to have something to sort, and a burn-in
 #: and thin that leave the three acceptance rates at distinct values.
@@ -47,6 +48,7 @@ def make_mcmc_result(**overrides: Any) -> MCMCResult:
         "n_draws": n_rows,
         "burn_in": 2,
         "thin": 1,
+        "sampler_config": {"map_optimizer": LBFGSB()},
     }
     fields.update(overrides)
     return MCMCResult(**fields)

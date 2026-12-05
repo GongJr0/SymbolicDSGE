@@ -346,45 +346,29 @@ cdef int _method_code(str method) except -1:
     raise ValueError(f"unsupported native method {method!r}")
 
 
-cdef void _fill_map_options(sdsge_estimation_options *est, list hold,
-                            int64_t d, int filter_mode,
-                            dict map_options) except *:
-    """The MAP leg's options, read off the mapping the public API accepts.
-
-    The fallbacks are the native side's own: an omitted key takes one rather
-    than erroring, which is what lets `map_options` be partial. `hold` roots
-    the bound arrays, because `est` keeps pointers into them.
-    """
-    cdef double[::1] lo = _held(
-        np.ascontiguousarray(map_options["lo"], dtype=np.float64), hold)
-    cdef double[::1] hi = _held(
-        np.ascontiguousarray(map_options["hi"], dtype=np.float64), hold)
-    if lo.shape[0] != d or hi.shape[0] != d:
-        raise ValueError(
-            f"MAP lo and hi must run to theta0's length; got {lo.shape[0]} and "
-            f"{hi.shape[0]} against {d}."
-        )
-    cdef int64_t[::1] nbd = _held(np.zeros(d, dtype=np.int64), hold)
-    _fill_nbd(lo, hi, d, nbd)
-
+cdef void _fill_map_options(sdsge_estimation_options *est, int filter_mode,
+                            object opt) except *:
     est.filter_mode = filter_mode
-    est.method = _method_code(map_options.get("method", "L-BFGS-B"))
+    est.method = _method_code(opt.method)
     est.has_priors = 1
-    est.lo = &lo[0]
-    est.hi = &hi[0]
-    est.nbd = &nbd[0] if np.sum(nbd) > 0 else NULL
-    est.optim.m = map_options.get("m", 10)
-    est.optim.maxiter = map_options.get("maxiter", 15000)
-    est.optim.maxfun = map_options.get("maxfun", 15000)
-    est.optim.maxls = map_options.get("maxls", 20)
-    est.optim.factr = map_options.get("factr", 1e7)
-    est.optim.pgtol = map_options.get("pgtol", 1e-5)
-    est.optim.fd_step = map_options.get("fd_step", 0.0)
-    est.optim.xatol = map_options.get("xatol", 1e-4)
-    est.optim.fatol = map_options.get("fatol", 1e-4)
+    est.lo = NULL
+    est.hi = NULL
+    est.nbd = NULL
     est.compute_cov = 0
     est.cov_fd_step_scale = 1.0
     est.cov_fd_absolute_floor = 0.1
+
+    est.optim.maxiter = opt.maxiter
+    est.optim.maxfun = opt.maxfun
+    if opt.method == "L-BFGS-B":
+        est.optim.m = opt.maxcor
+        est.optim.maxls = opt.maxls
+        est.optim.factr = opt.ftol / np.finfo(np.float64).eps
+        est.optim.pgtol = opt.gtol
+        est.optim.fd_step = opt.fd_step or 0.0
+    else:
+        est.optim.xatol = opt.xatol
+        est.optim.fatol = opt.fatol
 
 # --- objective evaluation ----------------------------------------------------
 #
@@ -413,21 +397,11 @@ cdef object _do_eval(void *ctxp, int filter_mode, object theta,
 
 def run_estimation(
     object ctx_dto,
-    str method,
     double[::1] theta0,
     double[::1] lo,
     double[::1] hi,
     bint has_priors,
-    bint include_logjac,
-    int m,
-    int maxiter,
-    int maxfun,
-    int maxls,
-    double factr,
-    double pgtol,
-    double fd_step,
-    double xatol,
-    double fatol,
+    object opt,
     bint compute_cov,
     double cov_fd_step_scale,
     double cov_fd_absolute_floor,
@@ -435,14 +409,10 @@ def run_estimation(
     """Native MLE/MAP over the linear / extended / unscented objective. Marshal
     the mode's context DTO into its C ctx, then minimize ``-loglik``
     (``has_priors=0``) or ``-logpost`` (``has_priors=1``) with the native
-    L-BFGS-B / Nelder-Mead driver. Returns the driver result plus ``params`` (the
-    named parameter vector scattered at x_best) and ``logprior`` (MAP), all
-    resolved natively with no filter re-eval.
+    L-BFGS-B / Nelder-Mead driver.
 
     ``compute_cov`` also returns ``vcov``, the asymptotic covariance at the
-    optimum, from a finite-difference Hessian costing
-    ``n_theta * (n_theta + 1) + 1`` further objective evaluations. It is the
-    covariance of theta, the vector minimized here. A Hessian that is not
+    optimum. It is the covariance in parameter space. A Hessian that is not
     positive definite there leaves NaN throughout and reports it on
     ``cov_status``; the estimate itself is unaffected."""
     cdef str mode = ctx_dto.filter_ctx.mode
@@ -451,8 +421,7 @@ def run_estimation(
     cdef int filter_mode
     cdef void *ctxp = _get_obj_ctx(ctx_dto, mode, hold, &c, &filter_mode)
     cdef sdsge_obj_common *b = <sdsge_obj_common*>ctxp
-    cdef int64_t n_par = ctx_dto.solve_ctx.n_par
-    b.prior.include_logjac = <int>include_logjac
+    b.prior.include_logjac = 0
 
     x = np.array(theta0, dtype=np.float64, copy=True)
     cdef double[::1] xv = x
@@ -467,34 +436,37 @@ def run_estimation(
 
     cdef sdsge_estimation_options est
     est.filter_mode = filter_mode
-    est.method = _method_code(method)
+    est.method = _method_code(opt.method)
     est.has_priors = has_priors
     est.lo = &lo[0]
     est.hi = &hi[0]
     est.nbd = &nbd[0] if np.sum(nbd) > 0 else NULL
-    est.optim.m = m
-    est.optim.maxiter = maxiter
-    est.optim.maxfun = maxfun
-    est.optim.maxls = maxls
-    est.optim.factr = factr
-    est.optim.pgtol = pgtol
-    est.optim.fd_step = fd_step
-    est.optim.xatol = xatol
-    est.optim.fatol = fatol
     est.compute_cov = compute_cov
     est.cov_fd_step_scale = cov_fd_step_scale
     est.cov_fd_absolute_floor = cov_fd_absolute_floor
 
+    est.optim.maxiter = opt.maxiter
+    est.optim.maxfun = opt.maxfun
+    if opt.method == "L-BFGS-B":
+        est.optim.m = opt.maxcor
+        est.optim.maxls = opt.maxls
+        est.optim.factr = opt.ftol / np.finfo(np.float64).eps
+        est.optim.pgtol = opt.gtol
+        est.optim.fd_step = opt.fd_step or 0.0
+    else:
+        est.optim.xatol = opt.xatol
+        est.optim.fatol = opt.fatol
+
     _alloc_block(&c, filter_mode, &est, ctx_dto, hold)
 
+    params = np.empty(d, dtype=np.float64)
     vcov = np.empty((d, d), dtype=np.float64)
-    se = np.empty(d, dtype=np.float64)
     cdef double[:, ::1] vcovv = vcov
-    cdef double[::1] sev = se
+    cdef double[::1] pv = params
 
     cdef sdsge_estimation_result res
+    res.params = &pv[0]
     res.vcov = &vcovv[0, 0]
-    res.se = &sev[0]
 
     cdef double lpr = 0.0
     with nogil:
@@ -503,8 +475,7 @@ def run_estimation(
             lpr = sdsge_logprior_at(b, &xv[0])
 
     return {
-        "x": x,
-        "params": np.array(<double[:n_par]>b.params, dtype=np.float64, copy=True),
+        "params": params,
         "fun": res.base.fun,
         "nfev": int(res.base.nfev),
         "nit": int(res.base.nit),
@@ -516,7 +487,6 @@ def run_estimation(
         "bk_violations": int(b.bk_violations),
         "logprior": float(lpr),
         "vcov": vcov if compute_cov else None,
-        "se": se if compute_cov else None,
         "cov_status": int(res.cov_status),
     }
 
@@ -536,11 +506,10 @@ def run_mcmc(
     double adapt_epsilon,
     double init_scale,
     double proposal_scale,
-    proposal_cov,
     double cov_fd_step_scale,
     double cov_fd_absolute_floor,
     bint compute_map,
-    dict map_options,
+    object map_optimizer,
     object n_jobs,
 ):
     """Native adaptive random-walk Metropolis over the linear / extended /
@@ -548,8 +517,8 @@ def run_mcmc(
     the acceptance / BK counters.
 
     ``theta0`` is where the chain begins. With ``compute_map`` the MAP is found
-    from it first and the chain begins at the mode instead; without, ``theta0``
-    is taken to be that mode already and the proposal Hessian is built there.
+    from it first and the chain begins at the mode instead. Otherwise theta0 is
+    the start point and the proposal Hessian is built there.
 
     ``n_chains`` above 1 runs that many chains, each starting from a perturbation
     of chain 0's point."""
@@ -580,51 +549,9 @@ def run_mcmc(
         raise ValueError("init_scale must be positive.")
 
     cdef int64_t n_workers = min(n_chains, resolve_n_workers(n_jobs))
-
-    map_options = {} if map_options is None else dict(map_options)
-    unknown_map_options = set(map_options) - {
-        "method", "lo", "hi", "m", "maxiter", "maxfun", "maxls", "factr",
-        "pgtol", "fd_step", "xatol", "fatol",
-    }
-    if unknown_map_options:
-        raise ValueError(
-            f"unsupported MAP option(s): {sorted(unknown_map_options)!r}"
-        )
-
     cdef int64_t d = theta0.shape[0]
     if d <= 0:
         raise ValueError("No estimated parameters were provided.")
-    map_options.setdefault("lo", np.full(d, -np.inf, dtype=np.float64))
-    map_options.setdefault("hi", np.full(d, np.inf, dtype=np.float64))
-
-    cdef bint needs_hessian = True
-    if proposal_cov is not None:
-        needs_hessian = False
-        if compute_map:
-            raise ValueError(
-                    "``compute_map=True`` will overwrite the proposal covariance. "
-                    "To manually provide a proposal covariance, "
-                    "set ``compute_map=False``."
-                    )
-        proposal_cov = np.ascontiguousarray(proposal_cov, dtype=np.float64)
-        if proposal_cov.shape != (d, d):
-            raise ValueError(
-                "proposal_cov must be square with elements row and column counts "
-                "equal to the number of estimated parameters. "
-                f"Expected shape ({d}, {d}), got {proposal_cov.shape}."
-            )
-        if not np.all(np.isfinite(proposal_cov)):
-            raise ValueError("proposal_cov must be finite.")
-
-        sym_tol = float(np.sqrt(np.finfo(np.float64).eps))
-        asym = np.abs(proposal_cov - proposal_cov.T).max()
-        if asym > sym_tol * np.abs(proposal_cov).max():
-            raise ValueError(
-                "proposal_cov is not symmetric under the relative tolerance "
-                f"{sym_tol:.3e}."
-            )
-    else:
-        proposal_cov = np.zeros((d, d), dtype=np.float64)
 
     cdef str mode = ctx_dto.filter_ctx.mode
     cdef list hold = []
@@ -636,8 +563,6 @@ def run_mcmc(
     cdef sdsge_obj_ctx *ctxs = NULL
     cdef sdsge_mcmc_buffers *bufs = NULL
     cdef sdsge_mcmc_result *outs = NULL
-
-    cdef double[:, ::1] pcov = proposal_cov
 
     # Chain-major even at n_chains == 1, so one fill loop serves both drivers.
     # The single-chain return slices chain 0 back out.
@@ -673,7 +598,7 @@ def run_mcmc(
 
         # The MAP leg the chain may start from, driven through the same options
         # struct a point estimate uses.
-        _fill_map_options(&map_opt, hold, d, filter_mode, map_options)
+        _fill_map_options(&map_opt, filter_mode, map_optimizer)
 
         # Copied static template, copied per chain.
         for i in range(n_chains):
@@ -697,7 +622,6 @@ def run_mcmc(
         mopt.adapt_interval = adapt_interval
         mopt.adapt_epsilon = adapt_epsilon
         mopt.proposal_scale = proposal_scale
-        mopt.needs_hessian = <int>needs_hessian
         mopt.hessian_fd_step_scale = cov_fd_step_scale
         mopt.hessian_fd_absolute_floor = cov_fd_absolute_floor
         mopt.init_scale = init_scale
@@ -711,14 +635,14 @@ def run_mcmc(
         with threadpool_limits(limits=1, user_api="blas"):
             with nogil:
                 rc = sdsge_mcmc_run(logpost, ctxs, &theta0[0], d, n_chains,
-                                    &pcov[0, 0], &mopt, &map_opt, bufs, outs,
-                                    &wall_t, &init_t, &work[0])
+                                    &mopt, &map_opt, bufs, outs, &wall_t,
+                                    &init_t, &work[0])
 
         if rc != 0:
             codes = []
             messages = []
             for k in range(n_chains):
-                codes.append(outs[i].status)
+                codes.append(outs[k].status)
                 messages.append(
                     (<bytes>outs[k].message).decode()
                     if outs[k].message != NULL
@@ -783,11 +707,9 @@ def loglik(object ctx_dto, theta not None):
     return _do_eval(ctxp, filter_mode, theta, False, False)
 
 
-def logpost(object ctx_dto, theta not None, bint jacobian=False):
-    """Log-posterior at ``theta``. ``jacobian`` picks the density: with it, the
-    density over theta the sampler walks; without, the prior over the parameters
-    read at ``theta``. Equals the log-likelihood when the run carries no
-    prior."""
+def logpost(object ctx_dto, theta not None):
+    """Log-posterior at ``theta``. Equals the log-likelihood
+    when the run carries no prior."""
     _check_theta(ctx_dto, theta)
     cdef str mode = ctx_dto.filter_ctx.mode
     cdef list hold = []
@@ -796,18 +718,11 @@ def logpost(object ctx_dto, theta not None, bint jacobian=False):
     cdef void *ctxp = _get_obj_ctx(ctx_dto, mode, hold, &c, &filter_mode)
     _alloc_block(&c, filter_mode, NULL, ctx_dto, hold)
     return _do_eval(ctxp, filter_mode, theta,
-                    bool(ctx_dto.prior.has_prior), jacobian)
+                    bool(ctx_dto.prior.has_prior), 0)
 
 
-def logprior(object ctx_dto, theta not None, bint jacobian=False):
-    """The packed log-prior at ``theta``, read off the context's prior tables.
-
-    ``jacobian=True`` picks the density over the theta a sampler walks. ``False``
-    picks the prior over the parameters theta maps to. A run carrying no prior
-    has ``has_prior`` clear and the kernel returns 0.0.
-
-    No solve, no filter and no mode: this wires the base alone, which is all
-    ``sdsge_logprior_at`` reads."""
+def logprior(object ctx_dto, theta not None):
+    """The packed log-prior at ``theta``."""
     _check_theta(ctx_dto, theta)
     cdef int64_t n_par = ctx_dto.solve_ctx.n_par
     cdef list hold = []
@@ -817,7 +732,7 @@ def logprior(object ctx_dto, theta not None, bint jacobian=False):
     b.params = &paramsv[0]
     _fill_param_map(&b.pmap, ctx_dto.pmap, hold)
     _fill_prior(&b.prior, ctx_dto.prior, hold)
-    b.prior.include_logjac = <int>bool(jacobian)
+    b.prior.include_logjac = 0
     sdsge_init_params(b.params, b.pmap.base_params, n_par)
 
     cdef double[::1] th = np.ascontiguousarray(theta, dtype=np.float64)

@@ -177,7 +177,6 @@ nav:
       - ModelConfig: documentation/ModelConfig.md
       - Model Solution and Compilation: documentation/solution_and_compilation.md
       - Linearization: documentation/Linearization.md
-      - Estimator: documentation/Estimator.md
       - CompiledModel: documentation/CompiledModel.md
       - SolvedModel: documentation/SolvedModel.md
       - Shock: documentation/Shock.md
@@ -193,6 +192,11 @@ nav:
           - UnscentedKalman: documentation/filters/UnscentedKalman.md
           - FilterResult: documentation/filters/FilterResult.md
           - SmootherResult: documentation/filters/SmootherResult.md
+      - Estimation:
+          - Overview: documentation/estimation/index.md
+          - Estimator: documentation/estimation/Estimator.md
+          - Results: documentation/estimation/Results.md
+          - Optimizers: documentation/estimation/Optimizers.md
       - Regression:
           - Overview: documentation/regression/index.md
           - Regression Results: documentation/regression/results.md

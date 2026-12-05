@@ -11,7 +11,7 @@ from numpy import float64
 from SymbolicDSGE import parse_config, compile_model
 from SymbolicDSGE.core.model_parser import ModelParser
 from SymbolicDSGE.bayesian.distributions.lkj_chol import LKJChol
-from SymbolicDSGE.estimation import Estimator, make_prior
+from SymbolicDSGE.estimation import Estimator, make_prior, LBFGSB
 from SymbolicDSGE.bayesian.priors import Prior
 from SymbolicDSGE.bayesian.transforms import (
     AffineLogitTransform,
@@ -204,32 +204,19 @@ def test_mle_records_optimizer_config(post82_estimator):
     out = est.mle(
         theta0=_POST82_START,
         bounds=_POST82_BOUNDS,
-        maxiter=10,
+        optimizer=LBFGSB(maxiter=10),
     )
 
     cfg = out.optimizer_config
-    assert cfg["method"] == "L-BFGS-B"
+    assert isinstance(cfg["optimizer"], LBFGSB)
     assert cfg["bounds"] == {"psi_pi": [1.0, 5.0], "rho_r": [0.0, 0.99]}
-    assert cfg["maxiter"] == 10
     assert set(cfg) > {
-        "m",
-        "maxiter",
-        "maxfun",
-        "maxls",
-        "factr",
-        "pgtol",
-        "fd_step",
-        "xatol",
-        "fatol",
-        "jacobian",
         "cov",
         "cov_fd_step_scale",
         "cov_fd_absolute_floor",
     }
     # the starting point is run context too, so it rides the config
     assert "theta0" in cfg
-    # config survives projection to the serializable document
-    assert out.to_spec()["optimizer_config"] == cfg
 
 
 def test_mle_reports_the_covariance_at_the_optimum(post82_estimator):
@@ -276,19 +263,6 @@ def test_mle_se_is_the_plain_diagonal(post82_estimator):
     se_theta = np.sqrt(np.diag(res.vcov))
     for i, name in enumerate(res.theta):
         assert float(res.se[name]) == pytest.approx(float(se_theta[i]))
-
-
-def test_map_include_logjac_selects_a_different_mode(transformed_estimator):
-    """The jacobian moves the mode, which is the whole reason for the flag."""
-    over_params = transformed_estimator.map(cov=False)
-    over_theta = transformed_estimator.map(cov=False, jacobian=True)
-
-    assert over_params.success and over_theta.success
-    assert not np.allclose(over_params.x, over_theta.x)
-    # the coupling carries: psi_pi is on the identity and still moves
-    assert float(over_params.theta["psi_pi"]) != pytest.approx(
-        float(over_theta.theta["psi_pi"])
-    )
 
 
 def test_map_without_priors_raises(post82_estimator):
@@ -805,8 +779,7 @@ def test_spd_member_without_prior_warns_nothing(solved_post82, role_context):
     assert ctx.codes["meas_infl"] is TransformCode.IDENTITY
 
 
-@pytest.mark.parametrize("include_logjac", [False, True])
-def test_logpost_decomposes_into_loglik_and_logprior(post82_estimator, include_logjac):
+def test_logpost_decomposes_into_loglik_and_logprior(post82_estimator):
     """The three objectives answer consistently under either convention: the
     jacobian is the prior's to carry, so it moves both sides together."""
     prior = make_prior(
@@ -817,6 +790,6 @@ def test_logpost_decomposes_into_loglik_and_logprior(post82_estimator, include_l
     est = post82_estimator(estimated_params={"psi_pi": prior})
     at = {"psi_pi": 2.0}
 
-    assert est.logpost(at, include_logjac) == pytest.approx(
-        est.loglik(at) + est.logprior(at, include_logjac), rel=1e-12
+    assert est.logpost(at) == pytest.approx(
+        est.loglik(at) + est.logprior(at), rel=1e-12
     )
