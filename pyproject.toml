@@ -19,10 +19,10 @@ dependencies = [
     "matplotlib>=3.11.2",
     "numba!=0.66.0,>=0.68.1",  # 0.66.0 cp311 wheel does not ship stubs for Windows.
     "numpy>=2.3.5",
-    "pandas>=3.1.1",
+    "pandas>=3.1.2",
     "parquet-engine>=0.2.0",
     "psutil>=7.2.2",
-    "pyyaml>=6.0.3",
+    "pyyaml>=6.0.4",
     "scipy>=1.16.3",
     "sympy>=1.14.0",
     "threadpoolctl>=3.8.0",
@@ -45,7 +45,7 @@ fred = [
 [dependency-groups]
 dev = [
     "black[jupyter]>=26.10.1",
-    "cython>=3.3.1",
+    "cython>=3.3.2",
     "mypy>=2.4.1",
     "pre-commit>=4.6.2",
     "types-pyyaml>=6.0.12.20261122",
