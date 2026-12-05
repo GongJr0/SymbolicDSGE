@@ -78,7 +78,7 @@ Identical to [`MLEResult.apply_to`](#mleresult).
 | logjac_trace | `np.ndarray` | Log-jacobian of the prior transforms at each retained draw; add it to `logpost_trace` for the unconstrained density the sampler walked. Shaped `(n_chains, n_draws)`. |
 | accepted_burn_in | `np.ndarray` | Proposals accepted during burn-in per chain. |
 | accepted_in_sample | `np.ndarray` | Proposals accepted after burn-in per chain. |
-| wall_seconds | `float` | Wall-clock of the sampler. Excludes initialization. |
+| wall_seconds | `float` | Wall-clock of the sampler. |
 | init_seconds | `float` | Time spent on initialization, including the MAP and inverse Hessian computations if applicable. |
 | burn_in_seconds | `np.ndarray` | Seconds spent on burn-in per chain. |
 | in_sample_seconds | `np.ndarray` | Seconds spent on the retained phase per chain. |
