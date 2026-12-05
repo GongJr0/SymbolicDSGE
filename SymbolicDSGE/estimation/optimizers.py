@@ -7,11 +7,12 @@ from dataclasses import dataclass, fields
 from typing import Any, ClassVar
 
 
-def _check_count(opt: "Optimizer", name: str) -> None:
+def _check_count(opt: "Optimizer", name: str, *, allow_zero: bool) -> None:
     value = getattr(opt, name)
-    if not isinstance(value, int) or value < 0:
+    if not isinstance(value, int) or value < 0 or (value == 0 and not allow_zero):
+        sign = "non-negative" if allow_zero else "positive"
         raise ValueError(
-            f"{type(opt).__name__}.{name} must be a non-negative integer; got {value!r}."
+            f"{type(opt).__name__}.{name} must be a {sign} integer; got {value!r}."
         )
 
 
@@ -39,8 +40,8 @@ class Optimizer:
         self._validate()
 
     def _validate(self) -> None:
-        _check_count(self, "maxiter")
-        _check_count(self, "maxfun")
+        _check_count(self, "maxiter", allow_zero=True)
+        _check_count(self, "maxfun", allow_zero=True)
 
     def to_spec(self) -> dict[str, Any]:
         """Convert the optimizer to a specification dictionary."""
@@ -120,8 +121,8 @@ class LBFGSB(Optimizer):
 
     def _validate(self) -> None:
         super()._validate()
-        _check_count(self, "maxcor")
-        _check_count(self, "maxls")
+        _check_count(self, "maxcor", allow_zero=False)
+        _check_count(self, "maxls", allow_zero=False)
         _check_real(self, "ftol", allow_zero=True)
         _check_real(self, "gtol", allow_zero=True)
         if self.fd_step is not None:
