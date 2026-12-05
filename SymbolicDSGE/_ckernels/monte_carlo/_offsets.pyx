@@ -22,6 +22,17 @@ cdef extern from "sdsge_common.h":
     arena_size make_sizer(int64_t n_float, int64_t n_int)
 
 
+cdef extern from "../estimation/estimation.h":
+    ctypedef enum sdsge_filter_mode:
+        FILTER_LINEAR
+        FILTER_EXTENDED
+        FILTER_UNSCENTED
+
+    ctypedef enum sdsge_estimation_method:
+        ESTIMATION_LBFGSB
+        ESTIMATION_NELDER_MEAD
+
+
 cdef extern from "layout.h":
     # Core Steps
     arena_offset sdsge_passthrough_arena_offset(int64_t n,
@@ -136,6 +147,16 @@ cdef extern from "layout.h":
     arena_offset sdsge_mc_transform_output_arena_offset(int64_t rows,
                                                         int64_t p)
 
+    # Estimation Step
+    arena_offset sdsge_mc_estim_step_input_arena_offset(
+            sdsge_filter_mode mode, int64_t n_var, int64_t n_state,
+            int64_t n_ctrl, int64_t n_exog, int64_t n_par, int64_t n_obs,
+            int64_t nd, int64_t n_theta, int64_t T, int64_t L, int64_t K,
+            int q_constant, int r_constant, int derive_P0,
+            sdsge_estimation_method method, int64_t m
+            )
+    arena_offset sdsge_mc_estim_step_output_arena_offset(int64_t n_theta)
+
 
 cdef extern from "diag.h":
     arena_size sdsge_bg_arena_size(int64_t n, int64_t k, int64_t lags)
@@ -210,6 +231,19 @@ cdef dict _TRANSFORM_KINDS = {
     "rolling_mean": SDSGE_MC_TRANSFORM_ROLLING_MEAN,
     "rolling_var": SDSGE_MC_TRANSFORM_ROLLING_VAR,
     "rolling_std": SDSGE_MC_TRANSFORM_ROLLING_STD,
+}
+
+
+cdef dict _FILTER_MODES = {
+    "linear": FILTER_LINEAR,
+    "extended": FILTER_EXTENDED,
+    "unscented": FILTER_UNSCENTED,
+}
+
+
+cdef dict _ESTIMATION_METHODS = {
+    "L-BFGS-B": ESTIMATION_LBFGSB,
+    "Nelder-Mead": ESTIMATION_NELDER_MEAD,
 }
 
 
@@ -473,3 +507,44 @@ def diagnostic_offsets(str kind, int64_t n, int64_t p=0, int64_t lags=0):
 def diagnostic_output_offsets():
     """Return the output boundaries every diagnostic writes."""
     return _offset(sdsge_mc_diag_output_arena_offset())
+
+
+def estimation_offsets(
+    str mode,
+    int64_t n_var,
+    int64_t n_state,
+    int64_t n_ctrl,
+    int64_t n_exog,
+    int64_t n_par,
+    int64_t n_obs,
+    int64_t nd,
+    int64_t n_theta,
+    int64_t T,
+    int64_t L,
+    int64_t K,
+    bint q_constant,
+    bint r_constant,
+    bint derive_P0,
+    str method,
+    int64_t m,
+):
+    """Return the packed-input boundaries for an estimation.
+
+    The objective block, the optimizer's work included, is the last buffer.
+    Only the kernel reads inside it.
+    """
+    cdef object mode_code = _FILTER_MODES.get(mode)
+    if mode_code is None:
+        raise ValueError(f"Unsupported native filter mode: {mode!r}.")
+    cdef object method_code = _ESTIMATION_METHODS.get(method)
+    if method_code is None:
+        raise ValueError(f"Unsupported native estimation method: {method!r}.")
+    return _offset(sdsge_mc_estim_step_input_arena_offset(
+        <sdsge_filter_mode><int>mode_code, n_var, n_state, n_ctrl, n_exog,
+        n_par, n_obs, nd, n_theta, T, L, K, q_constant, r_constant, derive_P0,
+        <sdsge_estimation_method><int>method_code, m))
+
+
+def estimation_output_offsets(int64_t n_theta):
+    """Return the output boundaries for an estimation."""
+    return _offset(sdsge_mc_estim_step_output_arena_offset(n_theta))

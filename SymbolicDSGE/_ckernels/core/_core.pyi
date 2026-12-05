@@ -250,6 +250,11 @@ def bicomplex_hessian(
     it to state space in one step.
     """
 
+def pencil_dim(incidence: _I8, n_var: int) -> int:
+    """Return the pencil dimension from the incidence vector and the number of
+    variables.
+    """
+
 # --- bicomplex (bc256) primitives -------------------------------------------
 # A bc256 crosses the boundary as the 4-tuple (real, i, j, ij).
 _BC = tuple[float, float, float, float]
