@@ -5,6 +5,7 @@
 #include "../kalman/kalman.h"
 #include "../kalman/linear.h"
 #include "../kalman/unscented.h"
+#include "../optim/lbfgsb.h"
 #include "../optim/nelder_mead.h"
 #include "../optim/optim.h"
 #include <float.h>

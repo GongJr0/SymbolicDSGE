@@ -40,6 +40,7 @@ cdef extern from "optim.h":
         int success
         const char *message
 
+cdef extern from "lbfgsb.h":
     arena_size sdsge_lbfgsb_arena_size(int64_t n, int64_t m) nogil
     int64_t sdsge_lbfgsb(sdsge_objective_fn obj, void *obj_ctx, int64_t n,
                          double *x, const double *lo, const double *hi,
