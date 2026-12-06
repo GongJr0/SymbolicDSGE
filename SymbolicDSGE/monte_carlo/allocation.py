@@ -968,7 +968,6 @@ def _resolve_estimation_fields(
         "logprior": _field(()),
         "logpost": _field(()),
         "optimizer_status": _field((), int64),
-        "success": _field((), int64),
         "nfev": _field((), int64),
         "nit": _field((), int64),
         "cov_status": _field((), int64),

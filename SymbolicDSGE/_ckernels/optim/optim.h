@@ -28,18 +28,18 @@ typedef struct {
   f64 fatol;   /* Nelder-Mead objective tolerance */
 } sdsge_optim_options;
 
-/* Shared optimizer outputs. `status` remains driver-specific. */
+/* Shared optimizer outputs. */
 typedef struct {
   i64 status;
   i64 nfev; /* objective evaluations */
   i64 nit;  /* iterations */
   f64 fun;  /* objective at the returned x */
-  int success;
-  const char *message; /* static string, keyed off driver status */
 } sdsge_optim_result;
 
-/* Optimizer status, shared with nelder_mead.h: one failure vocabulary for
- * every driver in this directory. */
-#define SDSGE_OPTIM_EINVAL (-1702)
+/* Optimizer status */
+#define SDSGE_OPTIM_OK 0
+#define SDSGE_OPTIM_EMAXITER -1701
+#define SDSGE_OPTIM_EMAXFUN -1702
+#define SDSGE_OPTIM_ELINESEARCH -1703
 
 #endif /* SDSGE_OPTIM_H */

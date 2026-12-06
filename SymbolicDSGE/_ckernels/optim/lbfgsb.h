@@ -8,10 +8,6 @@
 #include "../_common/sdsge_common.h"
 #include "optim.h"
 
-#define LBFGSB_CONVERGENCE 4
-#define LBFGSB_STOP 5
-#define LBFGSB_ABNORMAL 8
-
 /* L-BFGS-B on a box-bounded objective. `x` is start -> optimum (length n).
  * Bounds: lo[i]/hi[i] gated by nbd[i] in {0 none, 1 lower, 2 both, 3 upper};
  * nbd == NULL means fully unbounded. Returns the exit status (also in

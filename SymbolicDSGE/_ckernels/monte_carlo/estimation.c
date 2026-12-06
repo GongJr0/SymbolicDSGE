@@ -54,11 +54,10 @@ int sdsge_mc_estim_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
   sdsge_run_estimation(&c, n_theta, theta, opt, &res);
 
   int_out[ooff.ioffset[1]] = res.base.status;
-  int_out[ooff.ioffset[2]] = (i64)res.base.success;
-  int_out[ooff.ioffset[3]] = res.base.nfev;
-  int_out[ooff.ioffset[4]] = res.base.nit;
-  int_out[ooff.ioffset[5]] = res.cov_status;
-  int_out[ooff.ioffset[6]] = b->bk_violations;
+  int_out[ooff.ioffset[2]] = res.base.nfev;
+  int_out[ooff.ioffset[3]] = res.base.nit;
+  int_out[ooff.ioffset[4]] = res.cov_status;
+  int_out[ooff.ioffset[5]] = b->bk_violations;
 
   f64 *dens = float_out + ooff.foffset[1]; // loglik, logprior, logpost
   const f64 obj = -res.base.fun;

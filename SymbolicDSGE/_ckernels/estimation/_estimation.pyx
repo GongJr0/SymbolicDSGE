@@ -500,11 +500,7 @@ def run_estimation(
         "fun": res.base.fun,
         "nfev": int(res.base.nfev),
         "nit": int(res.base.nit),
-        "success": bool(res.base.success),
         "status": int(res.base.status),
-        "message": (
-            (<bytes>res.base.message).decode() if res.base.message != NULL else ""
-        ),
         "bk_violations": int(b.bk_violations),
         "logprior": float(lpr),
         "vcov": vcov if compute_cov else None,

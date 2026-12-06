@@ -643,7 +643,7 @@ static void sdsge_fill_cov(void *ctx, i64 d, const f64 *SDSGE_RESTRICT theta,
   for (size_t i = 0; i < nm; ++i) {
     out->vcov[i] = NAN;
   }
-  if (!out->base.success) {
+  if (out->base.status != SDSGE_OPTIM_OK) {
     out->cov_status = SDSGE_ESTIMATION_EHESSIAN;
     return;
   }
@@ -702,13 +702,6 @@ void sdsge_run_estimation(void *ctx, i64 n_theta, f64 *SDSGE_RESTRICT theta,
     sdsge_neldermead(obj, ctx, n_theta, theta, opt->lo, opt->hi, opt->nbd,
                      &opt->optim, b->work, &out->base);
     break;
-  default:
-    out->base.status = SDSGE_OPTIM_EINVAL;
-    out->base.success = 0;
-    out->base.message = "ERROR: unknown estimation method";
-    out->base.nfev = 0;
-    out->base.nit = 0;
-    out->base.fun = NAN;
   }
 
   out->cov_status = SDSGE_ESTIMATION_OK;

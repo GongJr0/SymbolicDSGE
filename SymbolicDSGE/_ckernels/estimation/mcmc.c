@@ -151,10 +151,9 @@ static void sdsge_mcmc_map_point(void *obj_ctx, i64 n_theta,
   map_out.params = NULL;
   map_out.vcov = NULL;
   sdsge_run_estimation(obj_ctx, n_theta, theta, map_opt, &map_out);
-  if (!map_out.base.success) {
+  if (map_out.base.status != SDSGE_OPTIM_OK) {
     out->status = SDSGE_MCMC_EMAP;
-    out->message =
-        map_out.base.message != NULL ? map_out.base.message : "MAP failed";
+    out->message = "MAP failed";
   }
 }
 

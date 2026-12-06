@@ -35,8 +35,6 @@ cdef extern from "optim.h":
         int64_t nfev
         int64_t nit
         double fun
-        int success
-        const char *message
 
 cdef extern from "sdsge_common.h":
     ctypedef struct arena_size:

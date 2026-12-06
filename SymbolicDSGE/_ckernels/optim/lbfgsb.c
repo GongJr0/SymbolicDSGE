@@ -137,7 +137,8 @@ i64 sdsge_lbfgsb(sdsge_objective_fn obj, void *obj_ctx, i64 n,
   i64 *indx2 = iwhere + n;
   i64 *nbd = indx2 + n;
 
-  i64 i, cnstnd, boxed, wrk, status;
+  i64 i, cnstnd, boxed, wrk;
+  i64 status = SDSGE_OPTIM_OK;
   i64 updatd = 0; // bool  : Whether L-BFGS matrix is updated
   i64 col = 0;    // size  : Actual number of variable metric corrections
   i64 head = 0;   // index : Location of the first s- or y-vector in S or Y
@@ -169,7 +170,6 @@ i64 sdsge_lbfgsb(sdsge_objective_fn obj, void *obj_ctx, i64 n,
   projgr(n, l, u, nbd, x, g, &sbgnrm);
 
   if (sbgnrm <= pgtol) {
-    status = LBFGSB_CONVERGENCE;
     goto done;
   }
 
@@ -271,7 +271,7 @@ i64 sdsge_lbfgsb(sdsge_objective_fn obj, void *obj_ctx, i64 n,
       f = fold;
 
       if (col == 0) {
-        status = LBFGSB_ABNORMAL;
+        status = SDSGE_OPTIM_ELINESEARCH;
         goto done;
       }
       // Refresh the lbfgs memory and restart the iteration.
@@ -288,20 +288,20 @@ i64 sdsge_lbfgsb(sdsge_objective_fn obj, void *obj_ctx, i64 n,
     // Compute the infinity norm of the projected (-)gradient.
     projgr(n, l, u, nbd, x, g, &sbgnrm);
 
-    if ((opt->maxiter > 0 && iter >= opt->maxiter) ||
-        (opt->maxfun > 0 && nfev > opt->maxfun)) {
-      status = LBFGSB_STOP;
+    if (opt->maxiter > 0 && iter >= opt->maxiter) {
+      status = SDSGE_OPTIM_EMAXITER;
+      goto done;
+    } else if (opt->maxfun > 0 && nfev > opt->maxfun) {
+      status = SDSGE_OPTIM_EMAXFUN;
       goto done;
     }
 
     // Test for termination.
     if (sbgnrm <= pgtol) {
-      status = LBFGSB_CONVERGENCE;
       goto done;
     }
     ddum = fmax(fmax(fabs(fold), fabs(f)), 1.0);
     if ((fold - f) <= tol * ddum) {
-      status = LBFGSB_CONVERGENCE;
       goto done;
     }
 
@@ -371,11 +371,6 @@ done:
     out->nfev = nfev;
     out->nit = iter;
     out->fun = f;
-    out->success = (status == LBFGSB_CONVERGENCE);
-    out->message = status == LBFGSB_CONVERGENCE ? "CONVERGENCE"
-                   : status == LBFGSB_STOP
-                       ? "STOP: iteration or evaluation limit reached"
-                       : "ABNORMAL: line search failed";
   }
   return status;
 }
