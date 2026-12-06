@@ -11,6 +11,9 @@ from ..core.shock import Shock, ShockPath
 from ..core.shock.spec import _normalized_spec
 from ..filters.base import Filter
 from ..filters.gaussian import LinearKalman
+from ..estimation.optimizers import Optimizer, LBFGSB
+from ..estimation.spec import PriorSpec
+from ..bayesian.priors import Prior
 
 from .custom_op import NumbaCustomFunc
 from .mc_constructs import ColumnSelector, MCStep, OpType, _compile_source_args
@@ -200,6 +203,241 @@ def filter_step(
                 columns=obs_columns,
             ),
         ),
+    )
+
+
+def _estimation_step(
+    name: str,
+    n_retain: int = -1,
+    kind: Literal["mle", "map"] = "mle",
+    *,
+    target: str,
+    obs_source: str,
+    obs_field: str,
+    obs_columns: ColumnSelector = None,
+    observables: list[str] | None = None,
+    estimated_params: Sequence[str] | Mapping[str, Prior] | None = None,
+    filter: Filter = LinearKalman(),
+    ss_seed: Sequence[float] | NDF | Mapping[str, float] | None = None,
+    R: NDF | None = None,
+    P0: NDF | None = None,
+    theta0: Mapping[str, float] | None = None,
+    bounds: Mapping[str, tuple[float | None, float | None]] | None = None,
+    optimizer: Optimizer = LBFGSB(),
+    cov_fd_step_scale: float = 1.0,
+    cov_fd_absolute_floor: float = 0.1,
+) -> MCStep:
+    filt = filter.to_spec()
+    opt = optimizer.to_spec()
+    est: Mapping[str, PriorSpec] | Sequence[str] | None
+    if isinstance(estimated_params, Mapping):
+        est = {k: v.to_spec() for k, v in estimated_params.items()}
+    else:
+        est = estimated_params
+    return MCStep(
+        name=name,
+        op_type=OpType.ESTIMATION,
+        kwargs={
+            "target": target,
+            "estimated_params": est,
+            "observables": observables,
+            "filter_mode": filter.mode.value,
+            "filter": filt,
+            "R": R,
+            "P0": P0,
+            "ss_seed": ss_seed,
+            "theta0": theta0,
+            "bounds": bounds,
+            "optimizer": opt,
+            "cov_fd_step_scale": cov_fd_step_scale,
+            "cov_fd_absolute_floor": cov_fd_absolute_floor,
+        },
+        step_type=kind,
+        n_retain=n_retain,
+        source_args=(
+            _compile_source_args(
+                arg="observables",
+                source=obs_source,
+                field=obs_field,
+                columns=obs_columns,
+            ),
+        ),
+    )
+
+
+def mle_step(
+    name: str = "mle",
+    n_retain: int = -1,
+    *,
+    target: str,
+    obs_source: str,
+    obs_field: str,
+    obs_columns: ColumnSelector = None,
+    observables: list[str] | None = None,
+    estimated_params: Sequence[str] | None = None,
+    filter: Filter = LinearKalman(),
+    ss_seed: Sequence[float] | NDF | Mapping[str, float] | None = None,
+    R: NDF | None = None,
+    P0: NDF | None = None,
+    theta0: Mapping[str, float] | None = None,
+    bounds: Mapping[str, tuple[float | None, float | None]] | None = None,
+    optimizer: Optimizer = LBFGSB(),
+    cov_fd_step_scale: float = 1.0,
+    cov_fd_absolute_floor: float = 0.1,
+) -> MCStep:
+    """ESTIMATION step to run a maximum likelihood estimation on the target model and parameters.
+
+    Parameters
+    ----------
+    name : str
+        Step name, used to reference the step in later steps and results.
+    n_retain : int
+        Number of samples to retain. -1 means all, 0 means none.
+    target : str
+        Model role supplying filter components; the selected model must be supplied to the run.
+    obs_source : str
+        Producer step supplying the observed data.
+    obs_field : str
+        Two-dimensional output field to read from the producer.
+    obs_columns : ColumnSelector
+        Columns to select from that field; ``None`` selects all columns.
+    observables : list[str] | None
+        Target-model observable names corresponding to the selected data columns, in order; ``None`` uses the model's full observation order.
+    estimated_params : Sequence[str] | None
+        Names of the parameters to be estimated. ``None`` uses all parameters.
+    filter : Filter
+        Filter to use for likelihood evaluation.
+        Can be any subclass of :class:`Filter` that's compatible with the target model.
+    ss_seed : Sequence[float] | NDF | Mapping[str, float] | None
+        Initial guess for the Newton steady state solver.
+    R : NDF | None
+        Measurement noise covariance matrix. If ``None`` the model's configuration must provide it.
+    P0 : NDF | None
+        Initial state covariance matrix for the filter. ``None`` uses the model's stationary covariance.
+    theta0 : Mapping[str, float] | None
+        Initial guess for the estimated parameters. ``None`` uses the model's calibration values.
+    bounds : Mapping[str, tuple[float | None, float | None]] | None
+        Bounds to restrict the parameter search space. Specified as ``(lower, upper)`` tuples per bounded parameter. ``None`` on either end means unbounded in that direction.
+    optimizer : Optimizer
+        Optimizer to use for the estimation. Can be any subclass of :class:`Optimizer`.
+    cov_fd_step_scale : float
+        Scale factor for the finite difference step used in computing the covariance of the estimated parameters.
+    cov_fd_absolute_floor : float
+        Absolute floor for the finite difference step used in computing the covariance of the estimated parameters.
+
+    Returns
+    -------
+    MCStep
+        Step object to include in a :class:`MCPipeline`.
+
+    """
+    return _estimation_step(
+        name=name,
+        n_retain=n_retain,
+        kind="mle",
+        target=target,
+        obs_source=obs_source,
+        obs_field=obs_field,
+        obs_columns=obs_columns,
+        observables=observables,
+        estimated_params=estimated_params,
+        filter=filter,
+        ss_seed=ss_seed,
+        R=R,
+        P0=P0,
+        theta0=theta0,
+        bounds=bounds,
+        optimizer=optimizer,
+        cov_fd_step_scale=cov_fd_step_scale,
+        cov_fd_absolute_floor=cov_fd_absolute_floor,
+    )
+
+
+def map_step(
+    name: str = "map",
+    n_retain: int = -1,
+    *,
+    target: str,
+    obs_source: str,
+    obs_field: str,
+    obs_columns: ColumnSelector = None,
+    observables: list[str] | None = None,
+    estimated_params: Mapping[str, Prior],
+    filter: Filter = LinearKalman(),
+    ss_seed: Sequence[float] | NDF | Mapping[str, float] | None = None,
+    R: NDF | None = None,
+    P0: NDF | None = None,
+    theta0: Mapping[str, float] | None = None,
+    bounds: Mapping[str, tuple[float | None, float | None]] | None = None,
+    optimizer: Optimizer = LBFGSB(),
+    cov_fd_step_scale: float = 1.0,
+    cov_fd_absolute_floor: float = 0.1,
+) -> MCStep:
+    """ESTIMATION step to run a maximum a posteriori estimation on the target model and parameters.
+
+    Parameters
+    ----------
+    name : str
+        Step name, used to reference the step in later steps and results.
+    n_retain : int
+        Number of samples to retain. -1 means all, 0 means none.
+    target : str
+        Model role supplying filter components; the selected model must be supplied to the run.
+    obs_source : str
+        Producer step supplying the observed data.
+    obs_field : str
+        Two-dimensional output field to read from the producer.
+    obs_columns : ColumnSelector
+        Columns to select from that field; ``None`` selects all columns.
+    observables : list[str] | None
+        Target-model observable names corresponding to the selected data columns, in order; ``None`` uses the model's full observation order.
+    estimated_params : Mapping[str, Prior]
+        Names of the parameters to be estimated and the associated priors.
+    filter : Filter
+        Filter to use for likelihood evaluation.
+        Can be any subclass of :class:`Filter` that's compatible with the target model.
+    ss_seed : Sequence[float] | NDF | Mapping[str, float] | None
+        Initial guess for the Newton steady state solver.
+    R : NDF | None
+        Measurement noise covariance matrix. If ``None`` the model's configuration must provide it.
+    P0 : NDF | None
+        Initial state covariance matrix for the filter. ``None`` uses the model's stationary covariance.
+    theta0 : Mapping[str, float] | None
+        Initial guess for the estimated parameters. ``None`` uses the model's calibration values.
+    bounds : Mapping[str, tuple[float | None, float | None]] | None
+        Bounds to restrict the parameter search space. Specified as ``(lower, upper)`` tuples per bounded parameter. ``None`` on either end means unbounded in that direction.
+    optimizer : Optimizer
+        Optimizer to use for the estimation. Can be any subclass of :class:`Optimizer`.
+    cov_fd_step_scale : float
+        Scale factor for the finite difference step used in computing the covariance of the estimated parameters.
+    cov_fd_absolute_floor : float
+        Absolute floor for the finite difference step used in computing the covariance of the estimated parameters.
+
+    Returns
+    -------
+    MCStep
+        Step object to include in a :class:`MCPipeline`.
+
+    """
+    return _estimation_step(
+        name=name,
+        n_retain=n_retain,
+        kind="map",
+        target=target,
+        obs_source=obs_source,
+        obs_field=obs_field,
+        obs_columns=obs_columns,
+        observables=observables,
+        estimated_params=estimated_params,
+        filter=filter,
+        ss_seed=ss_seed,
+        R=R,
+        P0=P0,
+        theta0=theta0,
+        bounds=bounds,
+        optimizer=optimizer,
+        cov_fd_step_scale=cov_fd_step_scale,
+        cov_fd_absolute_floor=cov_fd_absolute_floor,
     )
 
 

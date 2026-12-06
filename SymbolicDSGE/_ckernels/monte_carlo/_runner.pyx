@@ -1678,7 +1678,7 @@ def estimation_step(
 ):
     cdef NativeStep step = NativeStep()
     cdef sdsge_mc_estim_step_ctx *ctx = &step._ctx_store.estim
-    cdef list hold = []
+    cdef list hold = [ctx_dto]
     cdef int filter_mode
     cdef int64_t n_theta = ctx_dto.n_theta
 

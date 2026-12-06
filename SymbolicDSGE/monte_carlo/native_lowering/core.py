@@ -21,6 +21,7 @@ from .diagnostics import lower_test_step
 from .filters import lower_filter_step
 from .regressions import lower_regression_step, regression_result_spec
 from .simulation import lower_simulation_step
+from .estimation import lower_estimation_step
 from .utils import (
     FloatInputBinding,
     RegressionResultSpec,
@@ -133,6 +134,8 @@ def _lower_step(
             return _lower_transform_step(step, source_indices, steps, plan)
         case OpType.FILTER | OpType.SMOOTHER:
             return lower_filter_step(step, source_indices, steps, plan, models)
+        case OpType.ESTIMATION:
+            return lower_estimation_step(step, source_indices, steps, plan, models)
         case OpType.REGRESSION:
             return lower_regression_step(step, source_indices, steps, plan)
         case OpType.TEST:
