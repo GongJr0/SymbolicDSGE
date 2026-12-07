@@ -346,7 +346,6 @@ cdef extern from "mcmc.h":
         int64_t total_steps
         int64_t bk_violations
         int64_t status
-        const char *message
         double burn_in_t
         double in_sample_t
 

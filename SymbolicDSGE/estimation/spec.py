@@ -126,16 +126,14 @@ class OptimizationResultSpec(TypedDict):
     ----------
     theta : Sequence[float]
         Optimized parameter values as a mapping from parameter names to values.
-    success : bool
-        Whether the optimization converged successfully.
-    message : str
-        Error message or success message from the optimizer.
     nfev : int
         Number of function evaluations performed by the optimizer.
     nit : int | None
         Number of iternations if applicable for the method used.
     vcov : Sequence[Sequence[float]] | None
         Covariance of the estimated parameters at the optimum, in parameter space. Computed when opted-in.
+    status : int
+        Optimizer exit status code. Non-zero is a failure.
     cov_status : int
         Covariance solve status code. Non-zero is a failure.
     optimizer_config : dict[str, Any]
@@ -150,11 +148,10 @@ class OptimizationResultSpec(TypedDict):
     """
 
     theta: Mapping[str, float]
-    success: bool
-    message: str
     nfev: int
     nit: int | None
     vcov: Sequence[Sequence[float]] | None
+    status: int
     cov_status: int
     # Run reprodiction needs call arguments
     optimizer_config: dict[str, Any]

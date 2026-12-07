@@ -20,6 +20,8 @@ import numpy as np
 import scipy.linalg.cython_lapack as _cython_lapack
 from threadpoolctl import threadpool_limits
 
+from ._status import EstimStatus
+
 cdef object _zgges_capsule = _cython_lapack.__pyx_capi__["zgges"]
 cdef klein_zgges_fn _zgges = <klein_zgges_fn>PyCapsule_GetPointer(
     _zgges_capsule, PyCapsule_GetName(_zgges_capsule)
@@ -500,10 +502,10 @@ def run_estimation(
         "fun": res.base.fun,
         "nfev": int(res.base.nfev),
         "nit": int(res.base.nit),
-        "status": int(res.base.status),
         "bk_violations": int(b.bk_violations),
         "logprior": float(lpr),
         "vcov": vcov if compute_cov else None,
+        "status": int(res.base.status),
         "cov_status": int(res.cov_status),
     }
 
@@ -655,30 +657,23 @@ def run_mcmc(
                                     &mopt, &map_opt, bufs, outs, &wall_t,
                                     &init_t, &work[0])
 
-        if rc != 0:
-            codes = []
-            messages = []
-            for k in range(n_chains):
-                codes.append(outs[k].status)
-                messages.append(
-                    (<bytes>outs[k].message).decode()
-                    if outs[k].message != NULL
-                    else "unknown error."
-                )
-            raise RuntimeError(
-                f"Chain(s) {[j for j, c in enumerate(codes) if c != 0]} failed.\n  "
-                + "\n  ".join(
-                    f"Chain {j}: {m} ({c})"
-                    for j, (c, m) in enumerate(zip(codes, messages))
-                    if c != 0
-                )
-            )
+        if rc != EstimStatus.OK:
+            codes = [EstimStatus(outs[k].status) for k in range(n_chains)]
+            failed = [j for j, c in enumerate(codes)
+                      if c not in (EstimStatus.OK, EstimStatus.ENOTRUN)]
+            skipped = [j for j, c in enumerate(codes) if c == EstimStatus.ENOTRUN]
+            lines = [(f"Chain {j}: {codes[j].name} ({codes[j].value}): "
+                     f"{codes[j].message}")
+                     for j in failed]
+            if skipped:
+                lines.append(f"Chain(s) {skipped}: {EstimStatus.ENOTRUN.message}")
+            raise RuntimeError("MCMC run aborted: no draws were produced.\n  "
+                               + "\n  ".join(lines))
 
         accb = np.empty(n_chains, dtype=np.int64)
         accs = np.empty(n_chains, dtype=np.int64)
         nstep = np.empty(n_chains, dtype=np.int64)
         bk = np.empty(n_chains, dtype=np.int64)
-        status = np.empty(n_chains, dtype=np.int64)
         tburn = np.empty(n_chains, dtype=np.float64)
         tsamp = np.empty(n_chains, dtype=np.float64)
         for i in range(n_chains):
@@ -686,7 +681,6 @@ def run_mcmc(
             accs[i] = outs[i].accepted_in_sample
             nstep[i] = outs[i].total_steps
             bk[i] = outs[i].bk_violations
-            status[i] = outs[i].status
             tburn[i] = outs[i].burn_in_t
             tsamp[i] = outs[i].in_sample_t
 
@@ -703,7 +697,6 @@ def run_mcmc(
             "burn_in_t": tburn,
             "in_sample_t": tsamp,
             "init_theta": init_theta,
-            "status": status,
         }
     finally:
         PyMem_Free(ctxs)

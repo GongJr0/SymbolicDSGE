@@ -13,6 +13,7 @@ import pytest
 from scipy.optimize import minimize
 
 from SymbolicDSGE._ckernels.optim._optim import run_lbfgsb
+from SymbolicDSGE._ckernels.estimation import EstimStatus
 
 
 def _scipy_rosen(x0, bounds=None):
@@ -34,7 +35,7 @@ def test_rosenbrock_matches_scipy():
     r = run_lbfgsb("rosenbrock", x0)
     rs = _scipy_rosen(x0)
 
-    assert r["success"]
+    assert r["status"] == EstimStatus.OK
     assert r["nfev"] > 0 and r["nit"] > 0
     # Both reach the global minimum at the all-ones vector.
     np.testing.assert_allclose(r["x"], np.ones(5), atol=1e-3)
@@ -53,7 +54,7 @@ def test_bounded_quadratic_matches_scipy():
     r = run_lbfgsb("quad", x0, bounds=bounds, params=params)
     rs = _scipy_quad(x0, d, xs, bounds)
 
-    assert r["success"]
+    assert r["status"] == EstimStatus.OK
     # Active bounds clip coords 0,1 to their nearest bound; 2,3 hit xstar.
     np.testing.assert_allclose(r["x"], [1.0, -1.0, 0.5, -0.5], atol=1e-6)
     np.testing.assert_allclose(r["x"], rs.x, atol=1e-6)
@@ -91,7 +92,6 @@ def test_bimodal_deterministic_basin_selection():
 def test_result_reports_finite_fun_and_counts():
     r = run_lbfgsb("rosenbrock", np.zeros(4))
     assert np.isfinite(r["fun"])
-    assert isinstance(r["message"], str) and r["message"]
     assert r["nfev"] >= r["nit"] > 0
 
 

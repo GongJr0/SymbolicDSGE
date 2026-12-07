@@ -644,7 +644,7 @@ static void sdsge_fill_cov(void *ctx, i64 d, const f64 *SDSGE_RESTRICT theta,
     out->vcov[i] = NAN;
   }
   if (out->base.status != SDSGE_OPTIM_OK) {
-    out->cov_status = SDSGE_ESTIMATION_EHESSIAN;
+    out->cov_status = SDSGE_ESTIMATION_ECOVNOTRUN;
     return;
   }
 

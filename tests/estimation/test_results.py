@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 from numpy import float64
 
+from SymbolicDSGE._ckernels.estimation import EstimStatus
 from SymbolicDSGE.estimation.optimizers import LBFGSB
 from SymbolicDSGE.estimation.results import (
     MCMCResult,
@@ -134,10 +135,9 @@ def test_posterior_kde_plot_warns_and_skips_a_constant_parameter(monkeypatch):
 def test_map_result_spec_roundtrips():
     res = MAPResult(
         theta={"a": float64(0.1), "b": float64(0.2)},
-        success=True,
-        message="converged",
         nfev=42,
         nit=7,
+        status=EstimStatus.OK,
         optimizer_config={"optimizer": LBFGSB()},
         logpost=float64(-3.5),
         logprior=float64(-0.5),
@@ -154,10 +154,9 @@ def test_map_result_spec_roundtrips():
 def test_mle_result_spec_roundtrips():
     res = MLEResult(
         theta={"a": float64(1.0)},
-        success=True,
-        message="ok",
         nfev=5,
         nit=None,
+        status=EstimStatus.OK,
         optimizer_config={
             "optimizer": LBFGSB(),
             "bounds": {"a": [0.0, 1.0]},
@@ -427,10 +426,9 @@ def test_apply_to_writes_the_optimum_over_the_calibration(parsed_test):
     untouched = parsed_test.calibration.parameters["kappa"]
     res = MLEResult(
         theta={"phi_pi": float64(4.0), "rho_r": float64(0.5)},
-        success=True,
-        message="ok",
         nfev=1,
         nit=1,
+        status=EstimStatus.OK,
         optimizer_config={"method": "L-BFGS-B"},
         loglik=float64(-1.0),
     )

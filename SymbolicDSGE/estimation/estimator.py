@@ -22,6 +22,7 @@ from ..filters.gaussian import LinearKalman
 from ..filters.mode_map import get_filter
 
 from .._ckernels.estimation import (
+    EstimStatus,
     run_estimation,
     run_mcmc,
     loglik,
@@ -315,12 +316,11 @@ class Estimator:
         vcov = res.get("vcov")
         common: dict[str, Any] = dict(
             theta=theta,
-            vcov=vcov,
-            cov_status=int(res.get("cov_status", 0)),
-            success=bool(res["success"]),
-            message=str(res["message"]),
             nfev=int(res["nfev"]),
             nit=int(res["nit"]),
+            vcov=vcov,
+            status=EstimStatus(res["status"]),
+            cov_status=EstimStatus(res.get("cov_status", 0)),
             optimizer_config=dict(config or {}),
         )
         if kind == "mle":
