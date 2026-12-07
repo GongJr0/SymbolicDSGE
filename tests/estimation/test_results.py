@@ -171,6 +171,46 @@ def test_mle_result_spec_roundtrips():
     assert MLEResult.from_spec(d).to_spec() == d
 
 
+@pytest.mark.parametrize("status", [EstimStatus.OK, EstimStatus.ELINESEARCH])
+def test_success_and_message_follow_the_status(status):
+    res = MLEResult(
+        theta={"a": float64(1.0)},
+        nfev=1,
+        nit=1,
+        status=status,
+        optimizer_config={"optimizer": LBFGSB()},
+        loglik=float64(-1.0),
+    )
+
+    assert res.success is (status is EstimStatus.OK)
+    assert res.message == status.message
+
+
+@pytest.mark.parametrize(
+    ("cls", "densities"),
+    [
+        (MLEResult, {"loglik": float64(-2.0)}),
+        (MAPResult, {"logpost": float64(-3.5), "logprior": float64(-0.5)}),
+    ],
+)
+def test_statuses_come_back_as_estim_status_from_the_spec(cls, densities):
+    res = cls(
+        theta={"a": float64(1.0)},
+        nfev=5,
+        nit=2,
+        status=EstimStatus.EMAXITER,
+        cov_status=EstimStatus.ECOVNOTRUN,
+        optimizer_config={"optimizer": LBFGSB()},
+        vcov=np.full((1, 1), np.nan),
+        **densities,
+    )
+
+    rebuilt = cls.from_spec(res.to_spec())
+
+    assert rebuilt.status is EstimStatus.EMAXITER
+    assert rebuilt.cov_status is EstimStatus.ECOVNOTRUN
+
+
 def test_mcmc_result_to_spec():
     samples = np.array([[0.0, 1.0], [2.0, 3.0]], dtype=np.float64)
     logpost = np.array([-1.0, -2.0], dtype=np.float64)

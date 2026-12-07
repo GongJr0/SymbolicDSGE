@@ -89,6 +89,19 @@ def test_bimodal_deterministic_basin_selection():
     np.testing.assert_array_equal(up1["x"], up2["x"])
 
 
+@pytest.mark.parametrize(
+    ("cap", "status"),
+    [
+        ({"maxiter": 3}, EstimStatus.EMAXITER),
+        ({"maxfun": 10}, EstimStatus.EMAXFUN),
+        ({"maxls": 1}, EstimStatus.ELINESEARCH),
+    ],
+)
+def test_each_cap_reports_its_own_status(cap, status):
+    r = run_lbfgsb("rosenbrock", np.full(4, -1.2), **cap)
+    assert r["status"] == status
+
+
 def test_result_reports_finite_fun_and_counts():
     r = run_lbfgsb("rosenbrock", np.zeros(4))
     assert np.isfinite(r["fun"])

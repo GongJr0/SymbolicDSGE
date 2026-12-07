@@ -9,6 +9,7 @@ import pytest
 from numpy import float64
 
 from SymbolicDSGE import parse_config, compile_model
+from SymbolicDSGE._ckernels.estimation import EstimStatus
 from SymbolicDSGE.core.model_parser import ModelParser
 from SymbolicDSGE.bayesian.distributions.lkj_chol import LKJChol
 from SymbolicDSGE.estimation import Estimator, make_prior, LBFGSB
@@ -244,6 +245,16 @@ def test_mle_covariance_is_opt_out_and_does_not_move_the_estimate(post82_estimat
     assert without.se is None
     assert without.cov_status == 0
     assert without.theta == with_cov.theta
+
+
+def test_mle_skips_the_covariance_when_the_optimizer_fails(post82_estimator):
+    res = post82_estimator().mle(
+        theta0=_POST82_START, bounds=_POST82_BOUNDS, optimizer=LBFGSB(maxiter=1)
+    )
+
+    assert res.status is EstimStatus.EMAXITER
+    assert res.cov_status is EstimStatus.ECOVNOTRUN
+    assert np.all(np.isnan(res.vcov))
 
 
 def test_mle_se_is_the_plain_diagonal(post82_estimator):

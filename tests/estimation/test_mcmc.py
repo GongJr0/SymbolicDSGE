@@ -2,7 +2,8 @@
 import numpy as np
 import pytest
 
-from SymbolicDSGE.estimation import make_prior
+from SymbolicDSGE._ckernels.estimation import EstimStatus
+from SymbolicDSGE.estimation import LBFGSB, make_prior
 
 _POST82_START = {"psi_pi": 2.0, "rho_r": 0.8}
 
@@ -106,6 +107,18 @@ def test_mcmc_clamps_adapt_end_to_the_chain_length(mcmc_estimator):
     cfg = out.sampler_config
     assert cfg["adapt_end"] == 4
     assert cfg["adapt_start"] == 2
+
+
+def test_mcmc_reports_a_failed_map_and_the_chains_it_skipped(mcmc_estimator):
+    with pytest.raises(RuntimeError) as exc:
+        mcmc_estimator.mcmc(
+            theta0=_OFF_MODE, n_chains=3, map_optimizer=LBFGSB(maxiter=1), **_MCMC_KW
+        )
+
+    msg = str(exc.value)
+    assert EstimStatus.EMAXITER.message in msg
+    assert f"Chain(s) [1, 2]: {EstimStatus.ENOTRUN.message}" in msg
+    assert "Chain 1:" not in msg
 
 
 def test_mcmc_returns_expected_shapes_and_stats(mcmc_estimator):
