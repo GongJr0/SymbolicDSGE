@@ -17,11 +17,12 @@ from ..allocation import BufferPlan, _selected_source_shape, resolve_output_spec
 from ..custom_op import NumbaCustomFunc
 from ..mc_constructs import MCStep, OpType
 from ..memory import MCMemoryProfiler
+from ..spec import MCEstimationResultMeta
 from .diagnostics import lower_test_step
 from .filters import lower_filter_step
 from .regressions import lower_regression_step, regression_result_spec
 from .simulation import lower_simulation_step
-from .estimation import lower_estimation_step
+from .estimation import estimation_result_meta, lower_estimation_step
 from .utils import (
     FloatInputBinding,
     RegressionResultSpec,
@@ -43,6 +44,7 @@ class LoweredMCRun:
     allocation: ArenaAllocation
     steps: tuple[NativeStep, ...]
     input_bindings: tuple[tuple[FloatInputBinding, ...], ...]
+    estimation_result_metas: Mapping[str, MCEstimationResultMeta]
     test_result_specs: Mapping[str, TestResultSpec]
     regression_result_specs: Mapping[str, RegressionResultSpec]
     models: Mapping[str, SolvedModel] | None
@@ -72,6 +74,7 @@ def lower_native_run(
     allocation = allocate_arenas(plan, n_rep, n_jobs=n_jobs)
     steps: list[NativeStep] = []
     bindings: list[tuple[FloatInputBinding, ...]] = []
+    estimation_result_metas: dict[str, MCEstimationResultMeta] = {}
     test_result_specs: dict[str, TestResultSpec] = {}
     regression_result_specs: dict[str, RegressionResultSpec] = {}
     for step_idx, step in enumerate(pipeline.steps):
@@ -107,11 +110,19 @@ def lower_native_run(
                 pipeline.steps,
                 plan,
             )
+        elif step.op_type is OpType.ESTIMATION:
+            estimation_result_metas[step.name] = estimation_result_meta(
+                step,
+                native_step,
+                n_rep,
+                allocation.steps[step.name].retained_reps.size,
+            )
     return LoweredMCRun(
         plan,
         allocation,
         tuple(steps),
         tuple(bindings),
+        estimation_result_metas,
         test_result_specs,
         regression_result_specs,
         models,

@@ -698,11 +698,13 @@ cdef class NativeStep:
     cdef object _backing
     cdef object _test_distribution
     cdef object _test_df
+    cdef object _param_names
     cdef int64_t _n_batch
 
     def __cinit__(self):
         self._test_distribution = None
         self._test_df = None
+        self._param_names = None
         self._n_batch = 0
 
     cdef void _bind(
@@ -735,6 +737,10 @@ cdef class NativeStep:
     @property
     def test_df(self):
         return self._test_df
+
+    @property
+    def param_names(self):
+        return self._param_names
 
 
 def payload_step(str name, value):
@@ -1675,6 +1681,7 @@ def estimation_step(
     opt,
     double cov_fd_step_scale,
     double cov_fd_absolute_floor,
+    param_names,
 ):
     cdef NativeStep step = NativeStep()
     cdef sdsge_mc_estim_step_ctx *ctx = &step._ctx_store.estim
@@ -1684,6 +1691,8 @@ def estimation_step(
 
     if n_theta <= 0:
         raise ValueError("Native estimation requires at least one estimated parameter.")
+
+    step._param_names = tuple(param_names)
 
     theta0_arr = np.ascontiguousarray(theta0, dtype=np.float64)
     lo_arr = np.ascontiguousarray(lo, dtype=np.float64)

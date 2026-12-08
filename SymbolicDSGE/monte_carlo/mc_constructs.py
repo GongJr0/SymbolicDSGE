@@ -16,8 +16,10 @@ from typing import (
 import numpy as np
 from numpy import float64
 from numpy.typing import NDArray
+import pandas as pd
 
 from .._ckernels.monte_carlo._status import MCStatus
+from .._ckernels.estimation import EstimStatus
 
 from ..core.sim_result import SimResult, OccBinDiagnostics
 from ..filters.resolvers import FilterMode
@@ -27,6 +29,8 @@ from ..filters.filter import (
     UnscentedFilterResult,
     UnscentedSmootherResult,
 )
+from ..estimation.optimizers import Optimizer
+from ..estimation.results import MLEResult, MAPResult
 from .._diag_tests.result import MCTestResult
 from .._diag_tests.status import TestStatus
 from ..regression.enums import RegressionStatus
@@ -834,6 +838,138 @@ class MCSmootherResult:
         if self._x2_smooth is None:
             raise AttributeError("x2_smooth is only available for unscented smoothers.")
         return self._x2_smooth
+
+
+@dataclass(frozen=True, eq=False, repr=False)
+class MCEstimationResult:
+    """Stacked estimation output across the replications a run retained.
+
+    Stacks the estimation result an estimation step produces on each replication into one
+    container, adding a leading replication axis to every output. The pipeline
+    result maps each estimation step name to one of these.
+
+    Attributes
+    ----------
+    n_rep : int
+        Total number of replications.
+    n_retained : int
+        Number of replications whose output the step's arena kept.
+    retained_reps : NDI
+        Replication indices behind each row of the stacked histories.
+    kind : str
+        Estimation kind, ``"mle"`` or ``"map"``.
+    param_names : Sequence[str]
+        Names of the estimated parameters.
+    theta : NDF
+        Estimated parameters, shape ``(n_retained, n_params)``.
+    vcov : NDF
+        Covariance matrix of the estimated parameters, shape ``(n_retained, n_params, n_params)``.
+    loglik : NDF
+        Log-likelihood of the estimated parameters, shape ``(n_retained,)``.
+    logprior : NDF
+        Log-prior of the estimated parameters, shape ``(n_retained,)``.
+    logpost : NDF
+        Log-posterior of the estimated parameters, shape ``(n_retained,)``.
+    nfev : NDI
+        Number of function evaluations for each replication, shape ``(n_retained,)``.
+    nit : NDI
+        Number of iterations for each replication, shape ``(n_retained,)``.
+    bk_violations : NDI
+        Number of Blanchard-Kahn violations for each replication, shape ``(n_retained,)``.
+    status
+    cov_status
+    status_counts
+    cov_status_counts
+    se
+    """
+
+    n_rep: int
+    n_retained: int
+    retained_reps: NDI
+    kind: str
+    param_names: Sequence[str]
+
+    theta: NDF
+    vcov: NDF
+    loglik: NDF
+    logprior: NDF
+    logpost: NDF
+
+    nfev: NDI
+    nit: NDI
+
+    bk_violations: NDI
+    _raw_status: NDI
+    _raw_cov_status: NDI
+    _optimizer_config: Mapping[str, Any]
+
+    @cached_property
+    def status(self) -> tuple[EstimStatus, ...]:
+        """Optimizer exit status for each retained replication."""
+        return tuple(EstimStatus(int(code)) for code in self._raw_status)
+
+    @cached_property
+    def cov_status(self) -> tuple[EstimStatus, ...]:
+        """Covariance status for each retained replication."""
+        return tuple(EstimStatus(int(code)) for code in self._raw_cov_status)
+
+    @cached_property
+    def se(self) -> NDF:
+        """Per-replication standard errors from the diagonal of ``vcov``, shape ``(n_retained, n_params)``."""
+        return np.sqrt(np.diagonal(self.vcov, axis1=1, axis2=2))
+
+    def summary(self) -> pd.DataFrame:
+        """One row per estimated parameter, aggregated over the retained replications.
+
+        Columns:
+            - ``mean``: Mean of the estimated parameter across retained replications.
+            - ``std``: Standard deviation of the estimated parameter across retained replications.
+            - ``mcse``: Monte Carlo standard error of the mean estimate.
+            - ``se``: Mean of the standard errors across retained replications.
+        """
+        if self.n_retained < 2:
+            std = np.full(len(self.param_names), np.nan)
+        else:
+            std = self.theta.std(axis=0, ddof=1)
+        return pd.DataFrame(
+            {
+                "mean": self.theta.mean(axis=0),
+                "std": std,
+                "mcse": std / np.sqrt(self.n_retained),
+                "se": np.nanmean(self.se, axis=0),
+            },
+            index=pd.Index(list(self.param_names), name="parameter"),
+        )
+
+    def replication(self, idx: int) -> MLEResult | MAPResult:
+        """Return one retained replication's estimation output as a single-run result.
+
+        ``idx`` counts the retained replications, ``retained_reps[idx]`` is that replication's
+        index in the run. The two coincide only when the run retained everything.
+        """
+        if idx < 0 or idx >= self.n_retained:
+            raise IndexError(
+                f"Replication index {idx} out of bounds for {self.n_retained} "
+                f"retained replications."
+            )
+        config = dict(self._optimizer_config)
+        config["optimizer"] = Optimizer.from_spec(config["optimizer"])
+        args: dict[str, Any] = dict(
+            theta={k: float(v) for k, v in zip(self.param_names, self.theta[idx])},
+            nfev=int(self.nfev[idx]),
+            nit=int(self.nit[idx]),
+            vcov=self.vcov[idx],
+            status=self.status[idx],
+            cov_status=self.cov_status[idx],
+            optimizer_config=config,
+        )
+        if self.kind == "mle":
+            return MLEResult(loglik=float(self.loglik[idx]), **args)
+        return MAPResult(
+            logprior=float(self.logprior[idx]),
+            logpost=float(self.logpost[idx]),
+            **args,
+        )
 
 
 @dataclass(frozen=True)

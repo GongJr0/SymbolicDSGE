@@ -38,6 +38,8 @@ class NativeStep:
     def test_df(
         self,
     ) -> DistributionParameter | tuple[DistributionParameter, ...] | None: ...
+    @property
+    def param_names(self) -> tuple[str, ...] | None: ...
 
 DEFAULT_DDOF: int
 DEFAULT_OFFSET: float
@@ -262,6 +264,7 @@ def estimation_step(
     opt: Optimizer,
     cov_fd_step_scale: float,
     cov_fd_absolute_floor: float,
+    param_names: Sequence[str],
 ) -> NativeStep: ...
 def run(
     allocation: ArenaAllocation,

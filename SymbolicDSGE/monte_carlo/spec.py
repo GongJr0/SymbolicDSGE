@@ -107,6 +107,73 @@ class MCFilterResultMeta(TypedDict):
     shapes: Mapping[str, Sequence[int]]
 
 
+class MCEstimationResultMeta(TypedDict):
+    """Configuration and accounting metadata for a serialized estimation result.
+
+    Attributes
+    ----------
+    kind : str
+        Estimation the step ran: ``"mle"`` or ``"map"``.
+    param_names : Sequence[str]
+        Estimated parameter names in theta order.
+    optimizer_config : dict[str, Any]
+        Call configuration shared by every replication, in the serialized form
+        of a single-run result's.
+    n_retained : int
+        Number of replications whose output the step's arena kept.
+    n_rep : int
+        Total number of replications.
+    """
+
+    kind: str
+    param_names: Sequence[str]
+    optimizer_config: dict[str, Any]
+    n_retained: int
+    n_rep: int
+
+
+@dataclass(slots=True)
+class MCEstimationResultSpec:
+    """Serializable form of a Monte Carlo estimation result.
+
+    Attributes
+    ----------
+    meta : MCEstimationResultMeta
+        Configuration and accounting metadata.
+    theta_trace : NDF
+        Point estimates stacked by retained replication, ``(n_retained, n_theta)``.
+    vcov_trace : NDF
+        Parameter covariances at each estimate, ``(n_retained, n_theta, n_theta)``.
+    loglik_trace : NDF
+        Per-replication log-likelihood at the estimate.
+    logprior_trace : NDF
+        Per-replication log-prior at the estimate.
+    logpost_trace : NDF
+        Per-replication log-posterior at the estimate.
+    nfev_trace : NDI
+        Per-replication objective evaluations.
+    nit_trace : NDI
+        Per-replication optimizer iterations.
+    bk_violations_trace : NDI
+        Per-replication Blanchard-Kahn violations met during the search.
+    retained_reps : NDI
+        Indices of the retained replications relative to the complete run.
+    """
+
+    meta: MCEstimationResultMeta
+    theta_trace: NDF
+    vcov_trace: NDF
+    loglik_trace: NDF
+    logprior_trace: NDF
+    logpost_trace: NDF
+    nfev_trace: NDI
+    nit_trace: NDI
+    bk_violations_trace: NDI
+    retained_reps: NDI
+    _raw_status: NDI
+    _raw_cov_status: NDI
+
+
 class MCTestResultMeta(TypedDict):
     """Reference-distribution and accounting metadata for a serialized test result.
 

@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Mapping
+from typing import Mapping, cast
 
 from ..._ckernels.monte_carlo import _offsets as o
 from ..._ckernels.monte_carlo._runner import NativeStep, estimation_step
 from ...core.solved_model import SolvedModel
-from ...estimation import backend as b
+from ...estimation import backend as b, resolvers as r
 from ...estimation.optimizers import Optimizer
+from ..spec import MCEstimationResultMeta
 from ..allocation import (
     BufferPlan,
     _estimation_layout_args,
@@ -60,12 +61,12 @@ def lower_estimation_step(
         offsets.foffset[0],
         n_obs,
     )
-
+    param_names = list(param_index)
     dto, theta0, lo, hi = b.estim_context(
         config=model.config,
         compiled=model.compiled,
         prepared=prepared,
-        param_names=list(param_index),
+        param_names=param_names,
         param_index=param_index,
         matrix_blocks=matrix_blocks,
         priors=priors,
@@ -84,5 +85,30 @@ def lower_estimation_step(
         Optimizer.from_spec(step.kwargs["optimizer"]),
         step.kwargs["cov_fd_step_scale"],
         step.kwargs["cov_fd_absolute_floor"],
+        param_names,
     )
     return native, (y_binding,)
+
+
+def estimation_result_meta(
+    step: MCStep,
+    native: NativeStep,
+    n_rep: int,
+    n_retained: int,
+) -> MCEstimationResultMeta:
+    """Result metadata for an estimation step, all of it resolved before the run."""
+    theta0 = step.kwargs["theta0"]
+    return MCEstimationResultMeta(
+        kind=cast(str, step.step_type),
+        param_names=list(cast(tuple[str, ...], native.param_names)),
+        optimizer_config={
+            "theta0": dict(theta0) if theta0 is not None else None,
+            "bounds": r.serialize_bounds(step.kwargs["bounds"]),
+            "optimizer": step.kwargs["optimizer"],
+            "cov": True,
+            "cov_fd_step_scale": step.kwargs["cov_fd_step_scale"],
+            "cov_fd_absolute_floor": step.kwargs["cov_fd_absolute_floor"],
+        },
+        n_retained=n_retained,
+        n_rep=n_rep,
+    )
