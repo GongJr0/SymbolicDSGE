@@ -167,32 +167,21 @@ class MCPipeline:
             )
         failures = _resolve_failures(prep)
 
-        tests = []
-        regressions = []
-        transforms = []
-        filters = []
-        smoothers = []
-        datagens = []
-        for s in self.steps:
-            if s.op_type is OpType.DATAGEN:
-                datagens.append(s)
-            elif s.op_type is OpType.TEST:
-                tests.append(s.name)
-            elif s.op_type is OpType.REGRESSION:
-                regressions.append(s.name)
-            elif s.op_type is OpType.TRANSFORM:
-                transforms.append(s.name)
-            elif s.op_type is OpType.FILTER:
-                filters.append(s)
-            elif s.op_type is OpType.SMOOTHER:
-                smoothers.append(s)
+        by_kind: dict[OpType, list[MCStep]] = {kind: [] for kind in OpType}
+        for step in self.steps:
+            by_kind[step.op_type].append(step)
 
-        datagen_result = _compile_datagen(datagens, prep, n_rep)
-        test_summaries = _compile_tests(tests, prep, n_rep)
-        regression_summaries = _compile_regressions(regressions, prep, n_rep)
-        payload_columns = _resolve_payloads(transforms, prep)
-        filter_outputs = _compile_filters(filters, prep, n_rep)
-        smoother_outputs = _compile_smoothers(smoothers, prep, n_rep)
+        datagen_result = _compile_datagen(by_kind[OpType.DATAGEN], prep, n_rep)
+        test_summaries = _compile_tests(by_kind[OpType.TEST], prep, n_rep)
+        regression_summaries = _compile_regressions(
+            by_kind[OpType.REGRESSION], prep, n_rep
+        )
+        payload_columns = _resolve_payloads(by_kind[OpType.TRANSFORM], prep)
+        filter_outputs = _compile_filters(by_kind[OpType.FILTER], prep, n_rep)
+        smoother_outputs = _compile_smoothers(by_kind[OpType.SMOOTHER], prep, n_rep)
+        estimation_outputs = _compile_estimations(
+            by_kind[OpType.ESTIMATION], prep, n_rep
+        )
 
         step_names = tuple(step.name for step in prep.steps)
         if verbosity == 2:
@@ -249,6 +238,7 @@ class MCPipeline:
             datagen_outputs=datagen_result,
             filter_outputs=filter_outputs,
             smoother_outputs=smoother_outputs,
+            estimation_outputs=estimation_outputs,
             n_successful=int(
                 np.count_nonzero((prep.allocation.step_status_by_rep == 0).all(axis=1))
             ),
@@ -380,7 +370,7 @@ def _resolve_source_indices(
 
 
 def _compile_tests(
-    test_names: Sequence[str],
+    test_steps: Sequence[MCStep],
     lowered: LoweredMCRun,
     n_rep: int,
 ) -> dict[str, MCTestResult]:
@@ -388,7 +378,8 @@ def _compile_tests(
     arenas = lowered.allocation.steps
     metas = lowered.test_result_specs
 
-    for name in test_names:
+    for step in test_steps:
+        name = step.name
         layout = lowered.plan[name].out_fields
         arena = arenas[name]
         spec = metas[name]
@@ -414,12 +405,7 @@ def _compile_tests(
 def _datagen_names(
     step: MCStep, models: Mapping[str, SolvedModel] | None
 ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
-    """The variable, shock and observable names of one datagen's columns.
-
-    What the arena cannot say: which model a column belongs to. A simulation
-    takes its names from the model it targets, which is the DGP unless the step
-    named the reference, and raw data takes them from what its author declared.
-    """
+    """The variable, shock and observable names of one datagen's columns."""
     if step.step_type == "raw_model_data":
         return (
             tuple(step.kwargs.get("state_names") or ()),
@@ -447,11 +433,7 @@ def _datagen_names(
 def _compile_datagen(
     datagen_steps: Sequence[MCStep], lowered: LoweredMCRun, n_rep: int
 ) -> dict[str, MCDataGenResult]:
-    """Read each datagen step's retained fields out of its arena.
-
-    Only declared fields are stored. Missing fields return NaN blocks at the
-    width implied by their names.
-    """
+    """Read each datagen step's retained fields out of its arena."""
     results: dict[str, MCDataGenResult] = {}
     for step in datagen_steps:
         layout = lowered.plan[step.name].out_fields
@@ -547,12 +529,7 @@ def _build_filter_result(
 def _compile_filters(
     filter_steps: Sequence[MCStep], lowered: LoweredMCRun, n_rep: int
 ) -> dict[str, MCFilterResult]:
-    """Read each filter step's retained fields out of its arena.
-
-    Takes the steps rather than their names because the mode selected the
-    kernel at lowering time and is not recorded on anything the run leaves
-    behind, and it is also what says whether the pruned-state fields exist.
-    """
+    """Read each filter step's retained fields out of its arena."""
     summaries: dict[str, MCFilterResult] = {}
     arenas = lowered.allocation.steps
 
@@ -599,25 +576,20 @@ def _compile_smoothers(
 
 
 def _resolve_payloads(
-    transform_names: list[str], lowered: LoweredMCRun
+    transform_steps: Sequence[MCStep], lowered: LoweredMCRun
 ) -> dict[str, NDF]:
     payloads: dict[str, NDF] = {}
     arenas = lowered.allocation.steps
-    for name in transform_names:
-        layout = lowered.plan[name].out_fields["payload"]
+    for step in transform_steps:
+        name = step.name
+        layout = lowered.plan[name].out_fields
         arena = arenas[name]
-        if arena.retained_reps.size > 0:
-            flat = arena.float_retained[
-                :, layout.offset : layout.offset + layout.flat_count
-            ]
-            payloads[name] = flat.reshape(arena.retained_reps.size, *layout.shape)
-        else:
-            payloads[name] = np.empty((0, *layout.shape), dtype=np.float64)
+        payloads[name] = _read_float_field(arena, layout, "payload")
     return payloads
 
 
 def _compile_regressions(
-    regression_names: Sequence[str],
+    regression_steps: Sequence[MCStep],
     lowered: LoweredMCRun,
     n_rep: int,
 ) -> dict[str, MCRegressionResult]:
@@ -625,7 +597,8 @@ def _compile_regressions(
     arenas = lowered.allocation.steps
     metas = lowered.regression_result_specs
 
-    for name in regression_names:
+    for step in regression_steps:
+        name = step.name
         layout = lowered.plan[name].out_fields
         arena = arenas[name]
         spec = metas[name]
@@ -658,7 +631,7 @@ def _compile_regressions(
 
 
 def _compile_estimations(
-    estimation_names: Sequence[str],
+    estimation_steps: Sequence[MCStep],
     lowered: LoweredMCRun,
     n_rep: int,
 ) -> dict[str, MCEstimationResult]:
@@ -666,7 +639,8 @@ def _compile_estimations(
     arenas = lowered.allocation.steps
     metas = lowered.estimation_result_metas
 
-    for name in estimation_names:
+    for step in estimation_steps:
+        name = step.name
         layout = lowered.plan[name].out_fields
         arena = arenas[name]
         meta = metas[name]
