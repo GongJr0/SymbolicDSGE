@@ -964,10 +964,8 @@ def _resolve_estimation_fields(
     fields = {
         "params": _field((n_theta,)),
         "vcov": _field((n_theta, n_theta)),
-        "loglik": _field(()),
-        "logprior": _field(()),
         "logpost": _field(()),
-        "optimizer_status": _field((), int64),
+        "logprior": _field(()),
         "nfev": _field((), int64),
         "nit": _field((), int64),
         "cov_status": _field((), int64),

@@ -878,8 +878,6 @@ class MCEstimationResult:
         Number of Blanchard-Kahn violations for each replication, shape ``(n_retained,)``.
     status
     cov_status
-    status_counts
-    cov_status_counts
     se
     """
 
@@ -891,7 +889,6 @@ class MCEstimationResult:
 
     theta: NDF
     vcov: NDF
-    loglik: NDF
     logprior: NDF
     logpost: NDF
 
@@ -912,6 +909,11 @@ class MCEstimationResult:
     def cov_status(self) -> tuple[EstimStatus, ...]:
         """Covariance status for each retained replication."""
         return tuple(EstimStatus(int(code)) for code in self._raw_cov_status)
+
+    @cached_property
+    def loglik(self) -> NDF:
+        """Log-likelihood of the estimated parameters, shape ``(n_retained,)``."""
+        return self.logpost - self.logprior
 
     @cached_property
     def se(self) -> NDF:

@@ -9,6 +9,7 @@ from numpy.typing import NDArray
 
 from .mc_constructs import (
     MCDataGenResult,
+    MCEstimationResult,
     MCFilterResult,
     MCPipelineResult,
     MCSmootherResult,
@@ -17,6 +18,7 @@ from .._diag_tests.result import MCTestResult
 from ..regression.result import MCRegressionResult
 from .spec import (
     MCDataGenResultMeta,
+    MCEstimationResultMeta,
     MCFilterResultMeta,
     MCRegressionResultMeta,
     MCRunMeta,
@@ -185,6 +187,40 @@ def serialize_smoother_results(
     out = {}
     for name, result in smoothers.items():
         out[name] = _serialize_smoother_result(result)
+    return out
+
+
+def _serialize_estimation_result(
+    result: MCEstimationResult,
+) -> tuple[MCEstimationResultMeta, dict[str, NDArray[Any]]]:
+    fields: dict[str, NDArray[Any]] = {
+        "theta": result.theta,
+        "vcov": result.vcov,
+        "logprior": result.logprior,
+        "logpost": result.logpost,
+        "nfev": result.nfev,
+        "nit": result.nit,
+        "bk_violations": result.bk_violations,
+        "status": result._raw_status,
+        "cov_status": result._raw_cov_status,
+        "retained_reps": result.retained_reps,
+    }
+    meta = MCEstimationResultMeta(
+        kind=result.kind,
+        param_names=list(result.param_names),
+        n_retained=int(result.n_retained),
+        n_rep=int(result.n_rep),
+        optimizer_config=dict(result._optimizer_config),
+    )
+    return (meta, fields)
+
+
+def serialize_estimation_results(
+    estimations: Mapping[str, MCEstimationResult],
+) -> dict[str, tuple[MCEstimationResultMeta, dict[str, NDArray[Any]]]]:
+    out = {}
+    for name, result in estimations.items():
+        out[name] = _serialize_estimation_result(result)
     return out
 
 

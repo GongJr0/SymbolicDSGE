@@ -28,6 +28,7 @@ from .native_lowering import LoweredMCRun, lower_native_run
 from .spec import PipelineSpec
 from .mc_constructs import (
     MCDataGenResult,
+    MCEstimationResult,
     MCFilterResult,
     MCSmootherResult,
     MCFailure,
@@ -392,16 +393,8 @@ def _compile_tests(
         arena = arenas[name]
         spec = metas[name]
 
-        status = (
-            arena.int_retained[:, layout["status"].offset]
-            if arena.retained_reps.size > 0
-            else np.empty((0,), dtype=np.int64)
-        )
-        statistic = (
-            arena.float_retained[:, layout["statistic"].offset]
-            if arena.retained_reps.size > 0
-            else np.empty((0,), dtype=np.float64)
-        )
+        status = arena.int_retained[:, layout["status"].offset]
+        statistic = _read_float_field(arena, layout, "statistic")
 
         summaries[name] = MCTestResult(
             test_name=spec.name,
@@ -637,11 +630,7 @@ def _compile_regressions(
         arena = arenas[name]
         spec = metas[name]
 
-        status = (
-            arena.int_retained[:, layout["status"].offset]
-            if arena.retained_reps.size > 0
-            else np.empty((0,), dtype=np.int64)
-        )
+        status = arena.int_retained[:, layout["status"].offset]
         coef_trace = _read_float_field(arena, layout, "coef")
         ssr_trace = _read_float_field(arena, layout, "ssr")
         sst_trace = _read_float_field(arena, layout, "sst")
@@ -664,6 +653,41 @@ def _compile_regressions(
             n=spec.n,
             k=spec.k,
             _raw_status=status,
+        )
+    return summaries
+
+
+def _compile_estimations(
+    estimation_names: Sequence[str],
+    lowered: LoweredMCRun,
+    n_rep: int,
+) -> dict[str, MCEstimationResult]:
+    summaries: dict[str, MCEstimationResult] = {}
+    arenas = lowered.allocation.steps
+    metas = lowered.estimation_result_metas
+
+    for name in estimation_names:
+        layout = lowered.plan[name].out_fields
+        arena = arenas[name]
+        meta = metas[name]
+        ints = arena.int_retained
+
+        summaries[name] = MCEstimationResult(
+            n_rep=n_rep,
+            n_retained=arena.retained_reps.size,
+            retained_reps=arena.retained_reps,
+            kind=meta["kind"],
+            param_names=meta["param_names"],
+            theta=_read_float_field(arena, layout, "params"),
+            vcov=_read_float_field(arena, layout, "vcov"),
+            logpost=_read_float_field(arena, layout, "logpost"),
+            logprior=_read_float_field(arena, layout, "logprior"),
+            nfev=ints[:, layout["nfev"].offset],
+            nit=ints[:, layout["nit"].offset],
+            bk_violations=ints[:, layout["bk_violations"].offset],
+            _raw_status=ints[:, layout["status"].offset],
+            _raw_cov_status=ints[:, layout["cov_status"].offset],
+            _optimizer_config=meta["optimizer_config"],
         )
     return summaries
 
@@ -712,7 +736,5 @@ def _read_float_field(
     """
     entry = layout[field]
     n_retained = int(arena.retained_reps.size)
-    if n_retained == 0:
-        return np.empty((0, *entry.shape), dtype=np.float64)
     flat = arena.float_retained[:, entry.offset : entry.offset + entry.flat_count]
     return flat.reshape(n_retained, *entry.shape)

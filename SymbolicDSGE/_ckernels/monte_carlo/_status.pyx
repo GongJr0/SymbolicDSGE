@@ -38,6 +38,10 @@ cdef extern from "transforms.h":
 cdef extern from "../regression/regression.h":
     int c_REGRESSION_RANK_DEFICIENT "REGRESSION_RANK_DEFICIENT"
     int c_REGRESSION_NON_CONVERGENT "REGRESSION_NON_CONVERGENT"
+cdef extern from "../optim/optim.h":
+    int c_SDSGE_OPTIM_EMAXITER "SDSGE_OPTIM_EMAXITER"
+    int c_SDSGE_OPTIM_EMAXFUN "SDSGE_OPTIM_EMAXFUN"
+    int c_SDSGE_OPTIM_ELINESEARCH "SDSGE_OPTIM_ELINESEARCH"
 
 
 @unique
@@ -70,6 +74,10 @@ class MCStatus(IntEnum):
 
     REGRESSION_RANK_DEFICIENT = c_REGRESSION_RANK_DEFICIENT
     REGRESSION_NON_CONVERGENT = c_REGRESSION_NON_CONVERGENT
+
+    ESTIMATION_MAXITER = c_SDSGE_OPTIM_EMAXITER
+    ESTIMATION_MAXFUN = c_SDSGE_OPTIM_EMAXFUN
+    ESTIMATION_LINESEARCH = c_SDSGE_OPTIM_ELINESEARCH
 
     @property
     def message(self) -> str:
@@ -116,4 +124,11 @@ _MESSAGES = {
     ),
     MCStatus.REGRESSION_RANK_DEFICIENT: "The regression system is rank-deficient.",
     MCStatus.REGRESSION_NON_CONVERGENT: "The regression solver did not converge.",
+    MCStatus.ESTIMATION_MAXITER: (
+        "The optimizer reached its iteration limit before converging."
+    ),
+    MCStatus.ESTIMATION_MAXFUN: (
+        "The optimizer reached its objective evaluation limit before converging."
+    ),
+    MCStatus.ESTIMATION_LINESEARCH: "The optimizer's line search failed.",
 }
