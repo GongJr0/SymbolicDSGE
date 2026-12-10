@@ -48,7 +48,7 @@ _PRUNED = ("x1_pred", "x2_pred", "x1_filt", "x2_filt")
 _OPTIONAL = ("_x1_pred", "_x2_pred", "_x1_filt", "_x2_filt")
 
 
-def _pipeline(solved: SolvedModel, *filters: object) -> MCPipeline:
+def _pipeline(solved: SolvedModel, *filters) -> MCPipeline:
     rng = np.random.default_rng(20260909)
     y = rng.normal(scale=0.01, size=(N_REP, T, len(solved.compiled.observable_names)))
     return MCPipeline(
@@ -104,7 +104,7 @@ def _smoother_roundtrip(
     return dict(before.smoother_outputs), dict(after.smoother_outputs)
 
 
-def _assert_value(name: str, original: object, restored: object) -> None:
+def _assert_value(name: str, original, restored) -> None:
     if original is None or isinstance(original, (str, int)):
         assert restored == original, name
         return
@@ -452,7 +452,7 @@ _SMOOTHED = ("x_smooth", "P_smooth", "eps_smooth")
 _PRUNED_SMOOTHED = ("x1_smooth", "x2_smooth")
 
 
-def _smoother(name: str = "sm", **kwargs: object):
+def _smoother(name: str = "sm", **kwargs):
     return smoother_step(
         name,
         target="reference",

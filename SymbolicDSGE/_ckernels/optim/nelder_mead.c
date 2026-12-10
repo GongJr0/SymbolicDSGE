@@ -1,15 +1,9 @@
 #include "nelder_mead.h"
 #include "../_common/sdsge_common.h"
+#include "optim.h"
 
 #include <math.h>   /* fabs, isfinite, INFINITY, NAN */
 #include <string.h> /* memcpy */
-
-/* scipy `_status_message` equivalents (scipy/optimize/_optimize.py). */
-static const char *const MSG_SUCCESS = "Optimization terminated successfully.";
-static const char *const MSG_MAXFEV =
-    "Maximum number of function evaluations has been exceeded.";
-static const char *const MSG_MAXITER =
-    "Maximum number of iterations has been exceeded.";
 
 /* np.clip(v, lb, ub) elementwise, matching scipy's per-trial-point clip. Only
  * called when bounds are active; lb/ub carry -/+INFINITY on absent sides, so an
@@ -47,18 +41,6 @@ static void nm_sort(f64 *sim, f64 *fsim, i64 np1, i64 n, f64 *tmprow) {
   }
 }
 
-static void nm_fill_error(sdsge_optim_result *out, i64 status,
-                          const char *message) {
-  if (out) {
-    out->status = status;
-    out->nfev = 0;
-    out->nit = 0;
-    out->fun = NAN;
-    out->success = 0;
-    out->message = message;
-  }
-}
-
 arena_size sdsge_neldermead_arena_size(i64 n) {
   return make_sizer(n * n + 8 * n + 1, 0);
 }
@@ -67,11 +49,6 @@ i64 sdsge_neldermead(sdsge_objective_fn obj, void *obj_ctx, i64 n,
                      f64 *SDSGE_RESTRICT x, const f64 *lo, const f64 *hi,
                      const i64 *nbd, const sdsge_optim_options *opt,
                      f64 *SDSGE_RESTRICT work, sdsge_optim_result *out) {
-  if (n < 1) {
-    nm_fill_error(out, SDSGE_OPTIM_EINVAL, "ERROR: n must be >= 1");
-    return SDSGE_OPTIM_EINVAL;
-  }
-
   const i64 N = n;
   const i64 np1 = N + 1;
   const int has_bounds = (nbd != NULL);
@@ -298,14 +275,11 @@ i64 sdsge_neldermead(sdsge_objective_fn obj, void *obj_ctx, i64 n,
     nm_sort(sim, fsim, np1, N, tmprow);
   }
 
-  i64 warnflag = 0;
-  const char *msg = MSG_SUCCESS;
+  i64 status = SDSGE_OPTIM_OK;
   if (nfev >= maxfun) {
-    warnflag = 1;
-    msg = MSG_MAXFEV;
+    status = SDSGE_OPTIM_EMAXFUN;
   } else if (nit >= maxiter) {
-    warnflag = 2;
-    msg = MSG_MAXITER;
+    status = SDSGE_OPTIM_EMAXITER;
   }
 
   /* The simplex is sorted at every exit (init, loop-bottom, or convergence
@@ -314,13 +288,11 @@ i64 sdsge_neldermead(sdsge_objective_fn obj, void *obj_ctx, i64 n,
   const f64 fval = fsim[0];
 
   if (out) {
-    out->status = warnflag;
+    out->status = status;
     out->nfev = nfev;
     out->nit = nit;
     out->fun = fval;
-    out->success = (warnflag == 0);
-    out->message = msg;
   }
 
-  return warnflag;
+  return status;
 }

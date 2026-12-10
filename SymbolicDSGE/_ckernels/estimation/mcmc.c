@@ -130,7 +130,6 @@ static void sdsge_mcmc_init_out(sdsge_mcmc_result *out,
   out->in_sample_t = 0.0;
   out->bk_violations = 0;
   out->status = SDSGE_MCMC_OK;
-  out->message = "ok";
 }
 
 static void sdsge_mcmc_nan_buffers(sdsge_mcmc_buffers *buf, i64 d,
@@ -151,10 +150,8 @@ static void sdsge_mcmc_map_point(void *obj_ctx, i64 n_theta,
   map_out.params = NULL;
   map_out.vcov = NULL;
   sdsge_run_estimation(obj_ctx, n_theta, theta, map_opt, &map_out);
-  if (!map_out.base.success) {
-    out->status = SDSGE_MCMC_EMAP;
-    out->message =
-        map_out.base.message != NULL ? map_out.base.message : "MAP failed";
+  if (map_out.base.status != SDSGE_OPTIM_OK) {
+    out->status = map_out.base.status;
   }
 }
 
@@ -169,9 +166,6 @@ sdsge_mcmc_solve_pcov(sdsge_objective_fn logpost, void *obj_ctx,
       opt->hessian_fd_absolute_floor, L, hessian_work);
   if (status != SDSGE_ESTIMATION_OK) {
     out->status = status;
-    out->message = status == SDSGE_ESTIMATION_ENOTSPD
-                       ? "Hessian is not positive definite"
-                       : "MCMC Hessian construction failed";
     return;
   }
   sdsge_matmul_abt(L, L, C, d, d, d); /* C = L @ L^T */
@@ -207,8 +201,6 @@ static void sdsge_mcmc_init_point(sdsge_objective_fn logpost, void *obj_ctx,
     if (--nodeflate_iter == 0) {
       if (scale_deflation_tries == 0) {
         out->status = SDSGE_MCMC_EPOINTINIT;
-        out->message =
-            "MCMC initial point search failed: no finite logpost found";
         return;
       }
 
@@ -353,8 +345,7 @@ i64 sdsge_mcmc_run(sdsge_objective_fn logpost, sdsge_obj_ctx *obj_ctx,
 
       for (i64 c = 1; c < n_chains; ++c) {
         sdsge_mcmc_init_out(&out[c], opt);
-        out[c].status = base_out->status;
-        out[c].message = base_out->message;
+        out[c].status = SDSGE_MCMC_ENOTRUN;
         sdsge_mcmc_nan_buffers(&buf[c], d, opt->n_draws);
       }
       return base_out->status;
@@ -371,8 +362,7 @@ i64 sdsge_mcmc_run(sdsge_objective_fn logpost, sdsge_obj_ctx *obj_ctx,
 
     for (i64 c = 1; c < n_chains; ++c) {
       sdsge_mcmc_init_out(&out[c], opt);
-      out[c].status = base_out->status;
-      out[c].message = base_out->message;
+      out[c].status = SDSGE_MCMC_ENOTRUN;
       sdsge_mcmc_nan_buffers(&buf[c], d, opt->n_draws);
     }
     return base_out->status;
@@ -410,6 +400,9 @@ i64 sdsge_mcmc_run(sdsge_objective_fn logpost, sdsge_obj_ctx *obj_ctx,
   if (err) {
     for (i64 c = 0; c < n_chains; ++c) {
       sdsge_mcmc_nan_buffers(&buf[c], d, opt->n_draws);
+      if (out[c].status == SDSGE_MCMC_OK) {
+        out[c].status = SDSGE_MCMC_ENOTRUN;
+      }
     }
     return SDSGE_MCMC_EPOINTINIT;
   }
@@ -433,11 +426,6 @@ i64 sdsge_mcmc_run(sdsge_objective_fn logpost, sdsge_obj_ctx *obj_ctx,
 
     sdsge_mcmc_kernel(logpost, &obj_ctx[c], opt, &st, d, current, L, prop, z, m,
                       dev, C, Ltmp, &buf[c], &out[c]);
-  }
-  for (i64 c = 0; c < n_chains; ++c) {
-    if (out[c].status != SDSGE_MCMC_OK) {
-      return SDSGE_MCMC_EMULTICHAIN;
-    }
   }
   *init_t = init_cp - start_cp;
   *wall_t = sdsge_monotime_sec() - start_cp;

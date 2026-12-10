@@ -16,6 +16,7 @@ import pytest
 from scipy.optimize import minimize
 
 from SymbolicDSGE._ckernels.optim._optim import run_neldermead
+from SymbolicDSGE._ckernels.estimation import EstimStatus
 
 # Generous shared budget so both sides fully converge on the slow (gradient-free)
 # Rosenbrock descent; parity is meaningless if either stops on the cap.
@@ -42,7 +43,7 @@ def test_rosenbrock_matches_scipy():
     r = run_neldermead("rosenbrock", x0, **_TOL, **_BUDGET)
     rs = _scipy_nm(_rosen, x0)
 
-    assert r["success"]
+    assert r["status"] == EstimStatus.OK
     assert r["nfev"] > 0 and r["nit"] > 0
     # Both reach the global minimum at the all-ones vector.
     np.testing.assert_allclose(r["x"], np.ones(3), atol=1e-4)
@@ -66,7 +67,7 @@ def test_bounded_quadratic_matches_scipy():
     r = run_neldermead("quad", x0, bounds=bounds, params=params, **_TOL, **_BUDGET)
     rs = _scipy_nm(f, x0, bounds=bounds)
 
-    assert r["success"]
+    assert r["status"] == EstimStatus.OK
     # Active bounds clip coords 0,1 to their nearest bound; 2,3 hit xstar.
     np.testing.assert_allclose(r["x"], [1.0, -1.0, 0.5, -0.5], atol=1e-4)
     np.testing.assert_allclose(r["x"], rs.x, atol=1e-4)
@@ -93,7 +94,7 @@ def test_plus_inf_returns_do_not_derail_search():
     # the feasible minimum at all-ones.
     x0 = np.array([0.6, 0.6], dtype=np.float64)
     r = run_neldermead("rosen_halfplane", x0, **_TOL, **_BUDGET)
-    assert r["success"]
+    assert r["status"] == EstimStatus.OK
     np.testing.assert_allclose(r["x"], np.ones(2), atol=1e-4)
     assert np.isfinite(r["fun"]) and r["fun"] < 1e-8
 
@@ -102,10 +103,10 @@ def test_all_infeasible_start_reports_failure_not_false_success():
     # Every initial-simplex vertex is +inf: NM has no signal to escape, and the
     # convergence delta is inf-inf == NaN. The NaN-propagating max must fail the
     # convergence test (matching scipy's np.max), so the driver reports
-    # success=False rather than "converging" at the garbage start.
+    # status!=0 rather than "converging" at the garbage start.
     x0 = np.array([-5.0, 1.0], dtype=np.float64)
     r = run_neldermead("rosen_halfplane", x0, **_TOL)
-    assert not r["success"]
+    assert r["status"] != EstimStatus.OK
     assert not np.isfinite(r["fun"])
 
 
@@ -124,29 +125,24 @@ def test_bimodal_deterministic_basin_selection():
 
 
 def test_maxfun_cap_stops_and_flags():
-    # A tight eval cap must stop the search, report failure with the maxfev
-    # message, and never exceed the cap (per-eval guard, not a loop-top check).
+    # A tight eval cap must stop the search, report failure with maxfun,
+    # and never exceed the cap (per-eval guard, not a loop-top check).
     cap = 25
     r = run_neldermead("rosenbrock", np.full(4, -1.2), maxfun=cap, maxiter=100000)
-    assert not r["success"]
-    assert r["status"] == 1
+    assert r["status"] == EstimStatus.EMAXFUN
     assert r["nfev"] <= cap
-    assert "function evaluations" in r["message"]
 
 
 def test_maxiter_cap_stops_and_flags():
     cap = 3
     r = run_neldermead("rosenbrock", np.full(4, -1.2), maxiter=cap, maxfun=100000)
-    assert not r["success"]
-    assert r["status"] == 2
+    assert r["status"] == EstimStatus.EMAXITER
     assert r["nit"] <= cap
-    assert "iterations" in r["message"]
 
 
 def test_result_reports_finite_fun_and_counts():
     r = run_neldermead("rosenbrock", np.zeros(4), **_TOL)
     assert np.isfinite(r["fun"])
-    assert isinstance(r["message"], str) and r["message"]
     assert r["nfev"] >= r["nit"] > 0
 
 

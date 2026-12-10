@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 from numpy import float64
 
+from SymbolicDSGE._ckernels.estimation import EstimStatus
 from SymbolicDSGE.estimation.optimizers import LBFGSB
 from SymbolicDSGE.estimation.results import (
     MCMCResult,
@@ -134,10 +135,9 @@ def test_posterior_kde_plot_warns_and_skips_a_constant_parameter(monkeypatch):
 def test_map_result_spec_roundtrips():
     res = MAPResult(
         theta={"a": float64(0.1), "b": float64(0.2)},
-        success=True,
-        message="converged",
         nfev=42,
         nit=7,
+        status=EstimStatus.OK,
         optimizer_config={"optimizer": LBFGSB()},
         logpost=float64(-3.5),
         logprior=float64(-0.5),
@@ -154,10 +154,9 @@ def test_map_result_spec_roundtrips():
 def test_mle_result_spec_roundtrips():
     res = MLEResult(
         theta={"a": float64(1.0)},
-        success=True,
-        message="ok",
         nfev=5,
         nit=None,
+        status=EstimStatus.OK,
         optimizer_config={
             "optimizer": LBFGSB(),
             "bounds": {"a": [0.0, 1.0]},
@@ -170,6 +169,46 @@ def test_mle_result_spec_roundtrips():
     assert d["loglik"] == -2.0 and d["nit"] is None
     assert d["optimizer_config"]["optimizer"]["method"] == "L-BFGS-B"
     assert MLEResult.from_spec(d).to_spec() == d
+
+
+@pytest.mark.parametrize("status", [EstimStatus.OK, EstimStatus.ELINESEARCH])
+def test_success_and_message_follow_the_status(status):
+    res = MLEResult(
+        theta={"a": float64(1.0)},
+        nfev=1,
+        nit=1,
+        status=status,
+        optimizer_config={"optimizer": LBFGSB()},
+        loglik=float64(-1.0),
+    )
+
+    assert res.success is (status is EstimStatus.OK)
+    assert res.message == status.message
+
+
+@pytest.mark.parametrize(
+    ("cls", "densities"),
+    [
+        (MLEResult, {"loglik": float64(-2.0)}),
+        (MAPResult, {"logpost": float64(-3.5), "logprior": float64(-0.5)}),
+    ],
+)
+def test_statuses_come_back_as_estim_status_from_the_spec(cls, densities):
+    res = cls(
+        theta={"a": float64(1.0)},
+        nfev=5,
+        nit=2,
+        status=EstimStatus.EMAXITER,
+        cov_status=EstimStatus.ECOVNOTRUN,
+        optimizer_config={"optimizer": LBFGSB()},
+        vcov=np.full((1, 1), np.nan),
+        **densities,
+    )
+
+    rebuilt = cls.from_spec(res.to_spec())
+
+    assert rebuilt.status is EstimStatus.EMAXITER
+    assert rebuilt.cov_status is EstimStatus.ECOVNOTRUN
 
 
 def test_mcmc_result_to_spec():
@@ -427,10 +466,9 @@ def test_apply_to_writes_the_optimum_over_the_calibration(parsed_test):
     untouched = parsed_test.calibration.parameters["kappa"]
     res = MLEResult(
         theta={"phi_pi": float64(4.0), "rho_r": float64(0.5)},
-        success=True,
-        message="ok",
         nfev=1,
         nit=1,
+        status=EstimStatus.OK,
         optimizer_config={"method": "L-BFGS-B"},
         loglik=float64(-1.0),
     )

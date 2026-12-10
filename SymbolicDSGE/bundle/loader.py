@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, TypedDict, cast
 import numpy as np
 from numpy.typing import NDArray
 
+from SymbolicDSGE import estimation
 from SymbolicDSGE.core.shock.spec import deserialize_shocks
 
 from ..core.model_parser import ModelParser
@@ -39,6 +40,7 @@ from .._diag_tests.result import MCTestResult
 from ..regression.result import MCRegressionResult
 from ..monte_carlo.spec import (
     MCFilterResultMeta,
+    MCEstimationResultMeta,
     MCRegressionResultMeta,
     MCRegressionResultSpec,
     MCTestResultMeta,
@@ -50,6 +52,7 @@ from ..monte_carlo.spec import (
 )
 from ..monte_carlo.mc_constructs import (
     MCDataGenResult,
+    MCEstimationResult,
     MCFailure,
     MCFilterResult,
     MCMeta,
@@ -677,6 +680,55 @@ def _load_mc_smoothers(
     return out
 
 
+def _load_mc_estimation(
+    name: str,
+    meta: MCEstimationResultMeta,
+    columns: dict[tuple[str, str], dict[str, NDArray[Any]]],
+) -> MCEstimationResult:
+    """Rebuild one estimation step's result from its meta and its columns."""
+    n = int(meta["n_retained"])
+    k = len(meta["param_names"])
+
+    def fget(key: str, shape: tuple[int, ...]) -> NDF:
+        return _mc_array(columns.get((name, key), {}), f"{name}.{key}", shape)
+
+    def iget(key: str) -> NDI:
+        return _int_trace(columns.get((name, key), {}), f"{name}.{key}", n)
+
+    return MCEstimationResult(
+        n_rep=int(meta["n_rep"]),
+        n_retained=n,
+        retained_reps=iget("retained_reps"),
+        kind=meta["kind"],
+        param_names=tuple(meta["param_names"]),
+        theta=fget("theta", (n, k)),
+        vcov=fget("vcov", (n, k, k)),
+        logprior=fget("logprior", (n,)),
+        logpost=fget("logpost", (n,)),
+        nfev=iget("nfev"),
+        nit=iget("nit"),
+        bk_violations=iget("bk_violations"),
+        _raw_status=iget("status"),
+        _raw_cov_status=iget("cov_status"),
+        _optimizer_config=meta["optimizer_config"],
+    )
+
+
+def _load_mc_estimations(
+    archive: BundleArchive, manifest: Manifest
+) -> dict[str, MCEstimationResult]:
+    metas = _mc_json(archive, manifest, "mc_estimation_steps")
+    if not metas:
+        return {}
+    columns = _mc_array_columns(archive, manifest, "mc_estimation_trace")
+    out: dict[str, MCEstimationResult] = {}
+    for name, meta in metas.items():
+        out[name] = _load_mc_estimation(
+            name, cast(MCEstimationResultMeta, meta), columns
+        )
+    return out
+
+
 def _load_mc_datagen(
     archive: BundleArchive, manifest: Manifest
 ) -> dict[str, MCDataGenResult]:
@@ -753,6 +805,7 @@ def _load_mc_result(
         datagen_outputs=_load_mc_datagen(archive, manifest),
         filter_outputs=_load_mc_filters(archive, manifest),
         smoother_outputs=_load_mc_smoothers(archive, manifest),
+        estimation_outputs=_load_mc_estimations(archive, manifest),
         test_summaries=_load_mc_tests(archive, manifest),
         transform_outputs=_load_mc_transforms(archive, manifest),
         regression_summaries=_load_mc_regressions(archive, manifest),

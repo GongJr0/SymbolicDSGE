@@ -162,6 +162,7 @@ f64 sdsge_logprior_at(const sdsge_obj_common *SDSGE_RESTRICT base,
 #define SDSGE_ESTIMATION_OK 0
 #define SDSGE_ESTIMATION_EHESSIAN (-1801)
 #define SDSGE_ESTIMATION_ENOTSPD (-1802)
+#define SDSGE_ESTIMATION_ECOVNOTRUN (-1803)
 
 /* Covariance of the estimate at `theta`, in factored form: `factor` is lower
  * triangular and satisfies factor * factor^T = H^-1, where H = -d^2

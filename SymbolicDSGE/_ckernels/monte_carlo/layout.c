@@ -659,7 +659,7 @@ arena_offset sdsge_mc_transform_output_arena_offset(const i64 rows,
   return off;
 }
 
-arena_size sdsge_mc_estim_step_input_arena_size(
+arena_offset sdsge_mc_estim_step_input_arena_offset(
     sdsge_filter_mode mode, i64 n_var, i64 n_state, i64 n_ctrl, i64 n_exog,
     i64 n_par, i64 n_obs, i64 nd, i64 n_theta, i64 T, i64 L, i64 K,
     int q_constant, int r_constant, int derive_P0,
@@ -669,27 +669,42 @@ arena_size sdsge_mc_estim_step_input_arena_size(
                            nd, q_constant, r_constant, derive_P0);
   arena_size wrk = sdsge_run_estimation_work_size(method, m, 1, n_theta, L, K);
 
-  arena_size ysz = make_sizer(T * n_obs, 0);
+  arena_size arena = add_arena(blk, wrk);
 
-  return add_arena(blk, add_arena(wrk, ysz));
+  arena_offset off = make_offset(3, 1);
+  off.foffset[0] = T * n_obs;                      // y(T, n_obs)
+  off.foffset[1] = off.foffset[0] + n_theta;       // theta(n_theta)
+  off.foffset[2] = off.foffset[1] + arena.n_float; // arena(blk+wrk)
+
+  off.ioffset[0] = arena.n_int; // iarena(blk+wrk)
+  return off;
+}
+
+arena_size sdsge_mc_estim_step_input_arena_size(
+    sdsge_filter_mode mode, i64 n_var, i64 n_state, i64 n_ctrl, i64 n_exog,
+    i64 n_par, i64 n_obs, i64 nd, i64 n_theta, i64 T, i64 L, i64 K,
+    int q_constant, int r_constant, int derive_P0,
+    sdsge_estimation_method method, i64 m) {
+  arena_offset off = sdsge_mc_estim_step_input_arena_offset(
+      mode, n_var, n_state, n_ctrl, n_exog, n_par, n_obs, nd, n_theta, T, L, K,
+      q_constant, r_constant, derive_P0, method, m);
+  return make_sizer(off.foffset[off.n_fbuf - 1], off.ioffset[off.n_ibuf - 1]);
 }
 
 arena_offset sdsge_mc_estim_step_output_arena_offset(i64 n_theta) {
-  arena_offset off = make_offset(5, 7);
+  arena_offset off = make_offset(4, 6);
 
-  off.foffset[0] = n_theta;                            // theta_hat
+  off.foffset[0] = n_theta;                            // params
   off.foffset[1] = off.foffset[0] + n_theta * n_theta; // vcov
-  off.foffset[2] = off.foffset[1] + 1;                 // loglik
+  off.foffset[2] = off.foffset[1] + 1;                 // logpost
   off.foffset[3] = off.foffset[2] + 1;                 // logprior
-  off.foffset[4] = off.foffset[3] + 1;                 // logpost
 
   off.ioffset[0] = 1;                  // bool(any_failed_sources)
   off.ioffset[1] = off.ioffset[0] + 1; // status
-  off.ioffset[2] = off.ioffset[1] + 1; // optimizer status
-  off.ioffset[3] = off.ioffset[2] + 1; // success
-  off.ioffset[4] = off.ioffset[3] + 1; // nfev
-  off.ioffset[5] = off.ioffset[4] + 1; // nit
-  off.ioffset[6] = off.ioffset[5] + 1; // cov_status
+  off.ioffset[2] = off.ioffset[1] + 1; // nfev
+  off.ioffset[3] = off.ioffset[2] + 1; // nit
+  off.ioffset[4] = off.ioffset[3] + 1; // cov_status
+  off.ioffset[5] = off.ioffset[4] + 1; // bk_violations
 
   return off;
 }

@@ -36,6 +36,7 @@ my-experiment/
             ├── datagen/{datagen_steps.json, {step}.{field}.parquet|.csv}
             ├── filters/{filter_steps.json, {step}.{field}.parquet|.csv}
             ├── smoothers/{smoother_steps.json, {step}.{field}.parquet|.csv}
+            ├── estimations/{estimation_steps.json, {step}.{field}.parquet|.csv}
             ├── tests/{test_steps.json, test_traces.parquet|.csv}
             ├── regressions/{regression_steps.json, regression_traces.parquet|.csv}
             └── transforms/{transform_steps.json, {step}.{field}.parquet|.csv}

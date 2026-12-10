@@ -37,9 +37,8 @@ cdef extern from "optim.h":
         int64_t nfev
         int64_t nit
         double fun
-        int success
-        const char *message
 
+cdef extern from "lbfgsb.h":
     arena_size sdsge_lbfgsb_arena_size(int64_t n, int64_t m) nogil
     int64_t sdsge_lbfgsb(sdsge_objective_fn obj, void *obj_ctx, int64_t n,
                          double *x, const double *lo, const double *hi,
@@ -138,6 +137,12 @@ def run_lbfgsb(
     ``params`` feeds the parametrized objectives (``quad``). Returns a result
     dict mirroring the lean native struct."""
     cdef int64_t n = x0.shape[0]
+    if n < 1:
+        raise ValueError("x0 must have at least one element.")
+    if m < 1:
+        raise ValueError("m must be >= 1.")
+    if factr < 0.0:
+        raise ValueError("factr must be non-negative.")
     x = np.array(x0, dtype=np.float64, copy=True)
     cdef double[::1] xv = x
 
@@ -164,6 +169,8 @@ def run_lbfgsb(
                 lo[i] = lb
             if has_hi:
                 hi[i] = ub
+            if has_lo and has_hi and lo[i] > hi[i]:
+                raise ValueError(f"bounds[{i}] is reversed.")
             nbd[i] = (2 if has_hi else 1) if has_lo else (3 if has_hi else 0)
 
     cdef arena_size wsz = sdsge_lbfgsb_arena_size(n, m)
@@ -192,9 +199,7 @@ def run_lbfgsb(
         "fun": res.fun,
         "nfev": int(res.nfev),
         "nit": int(res.nit),
-        "success": bool(res.success),
         "status": int(res.status),
-        "message": (<bytes>res.message).decode() if res.message != NULL else "",
     }
 
 
@@ -214,6 +219,8 @@ def run_neldermead(
     of 0 default to ``N*200`` (scipy's rule). Returns a result dict mirroring the
     lean native struct."""
     cdef int64_t n = x0.shape[0]
+    if n < 1:
+        raise ValueError("x0 must have at least one element.")
     x = np.array(x0, dtype=np.float64, copy=True)
     cdef double[::1] xv = x
 
@@ -240,6 +247,9 @@ def run_neldermead(
                 lo[i] = lb
             if has_hi:
                 hi[i] = ub
+            if has_lo and has_hi and lo[i] > hi[i]:
+                raise ValueError(f"bounds[{i}] is reversed.")
+
             nbd[i] = (2 if has_hi else 1) if has_lo else (3 if has_hi else 0)
 
     cdef arena_size wsz = sdsge_neldermead_arena_size(n)
@@ -265,7 +275,5 @@ def run_neldermead(
         "fun": res.fun,
         "nfev": int(res.nfev),
         "nit": int(res.nit),
-        "success": bool(res.success),
         "status": int(res.status),
-        "message": (<bytes>res.message).decode() if res.message != NULL else "",
     }

@@ -1,3 +1,4 @@
+# type: ignore
 """Dynare golden dumps, read from the ``.mat`` files in this directory."""
 
 from pathlib import Path
@@ -27,7 +28,7 @@ def load_dynare(name: str) -> SimpleNamespace:
     )
 
 
-def _convert(value: object) -> object:
+def _convert(value):
     if isinstance(value, mat_struct):
         return SimpleNamespace(
             **{field: _convert(getattr(value, field)) for field in value._fieldnames}

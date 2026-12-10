@@ -9,6 +9,7 @@ import numpy as np
 from numpy import float64
 from numpy.typing import NDArray
 
+from ..._ckernels.estimation import EstimStatus
 from ...core.config import ModelConfig
 from ..optimizers import Optimizer
 from ..spec import (
@@ -29,10 +30,6 @@ class OptimizationResult:
     ----------
     theta : dict[str, float]
         Optimal parameter vector in the constrained space, keyed by parameter names.
-    success : bool
-        Whether the optimization was successful.
-    message : str
-        Error/success message from the optimizer.
     nfev : int
         Number of function evaluations performed by the optimizer.
     nit : int | None
@@ -41,14 +38,16 @@ class OptimizationResult:
         Configuration to reproduce the optimization run (optimizer method, bounds, options).
     vcov : NDArray[float64] | None
         Covariance matrix at the optimum, reported in parameter space.
-    cov_status : int
+    status : EstimStatus
+        Optimizer exit status code: 0 if successful.
+    cov_status : EstimStatus
         Status of the covariance computation: 0 if successful, otherwise indicates why it was not computed.
-
+    success
+    message
+    se
     """
 
     theta: dict[str, float]
-    success: bool
-    message: str
     nfev: int
     nit: int | None
     #: Call configuration for the ``mle``/``map`` run (optimizer ``method``,
@@ -56,10 +55,22 @@ class OptimizationResult:
     optimizer_config: dict[str, Any]
     #: Asymptotic covariance at the optimum reported in parameter space.
     #: ``None`` when the run was asked not to compute it; NaN throughout
-    #: when it was asked and the Hessian at the optimum is not positive definite.
+    #: if any error was encountered during the hessian construction.
     vcov: NDF | None = field(default=None, kw_only=True)
+    #: Optimizer exit status code.
+    status: EstimStatus = field(kw_only=True)
     #: 0 when the covariance was produced, otherwise why it was not.
-    cov_status: int = field(default=0, kw_only=True)
+    cov_status: EstimStatus = field(default=EstimStatus.OK, kw_only=True)
+
+    @property
+    def success(self) -> bool:
+        """Whether the optimization run was successful."""
+        return self.status == EstimStatus.OK
+
+    @property
+    def message(self) -> str:
+        """Human-readable message describing the optimization result."""
+        return self.status.message
 
     @property
     def se(self) -> dict[str, float] | None:
@@ -88,12 +99,11 @@ class OptimizationResult:
         conf["optimizer"] = conf["optimizer"].to_spec()
         return OptimizationResultSpec(
             theta={k: float(v) for k, v in self.theta.items()},
-            success=bool(self.success),
-            message=str(self.message),
             nfev=int(self.nfev),
             nit=int(self.nit) if self.nit is not None else None,
             optimizer_config=conf,
             vcov=self.vcov.tolist() if self.vcov is not None else None,
+            status=int(self.status),
             cov_status=int(self.cov_status),
         )
 
@@ -132,17 +142,16 @@ class MLEResult(OptimizationResult):
         conf["optimizer"] = Optimizer.from_spec(conf["optimizer"])
         return cls(
             theta={k: float(v) for k, v in data["theta"].items()},
-            success=bool(data["success"]),
-            message=str(data["message"]),
             nfev=int(data["nfev"]),
             nit=int(data["nit"]) if data["nit"] is not None else None,
             optimizer_config=conf,
             vcov=(
                 np.asarray(data["vcov"], dtype=float64)
-                if data.get("vcov") is not None
+                if data["vcov"] is not None
                 else None
             ),
-            cov_status=int(data.get("cov_status", 0)),
+            status=EstimStatus(data["status"]),
+            cov_status=EstimStatus(data["cov_status"]),
             loglik=float(data["loglik"]),
         )
 
@@ -169,17 +178,16 @@ class MAPResult(OptimizationResult):
         conf["optimizer"] = Optimizer.from_spec(conf["optimizer"])
         return cls(
             theta={k: float(v) for k, v in data["theta"].items()},
-            success=bool(data["success"]),
-            message=str(data["message"]),
             nfev=int(data["nfev"]),
             nit=int(data["nit"]) if data["nit"] is not None else None,
             optimizer_config=conf,
             vcov=(
                 np.asarray(data["vcov"], dtype=float64)
-                if data.get("vcov") is not None
+                if data["vcov"] is not None
                 else None
             ),
-            cov_status=int(data.get("cov_status", 0)),
+            status=EstimStatus(data["status"]),
+            cov_status=EstimStatus(data["cov_status"]),
             logpost=float(data["logpost"]),
             logprior=float(data["logprior"]),
         )

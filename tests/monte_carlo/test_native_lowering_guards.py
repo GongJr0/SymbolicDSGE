@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
-from typing import cast
+from typing import cast, Any
 
 import numpy as np
 import pytest
@@ -35,7 +35,7 @@ def _two_column_data() -> np.ndarray:
     return rng.normal(size=(N_REP, T, 2))
 
 
-def _lower(steps: list[MCStep], reference: object = None) -> None:
+def _lower(steps: list[MCStep], reference=None) -> None:
     """Lower a pipeline far enough to reach the step compilers."""
     lower_native_run(
         MCPipeline(*steps),
@@ -55,9 +55,9 @@ def _lower(steps: list[MCStep], reference: object = None) -> None:
 
 
 @pytest.mark.parametrize("factory", [ljung_box_test_step, jarque_bera_test_step])
-def test_single_column_diagnostics_reject_a_wide_source(factory: object) -> None:
+def test_single_column_diagnostics_reject_a_wide_source(factory) -> None:
     """Arena planning sizes the source, so it is what refuses a second column."""
-    step = cast(MCStep, factory("diag", source="data", field="observables"))  # type: ignore[operator]
+    step = cast(MCStep, factory("diag", source="data", field="observables"))
     steps = [
         raw_model_data_step("data", observables=_two_column_data()),
         step,
@@ -157,7 +157,7 @@ def test_a_two_source_diagnostic_needs_both_sources() -> None:
     ],
 )
 def test_wald_rejects_configurations_without_a_kernel(
-    overrides: dict[str, object], message: str
+    overrides: dict[str, Any], message: str
 ) -> None:
     step = wald_test_step(
         "wald",
@@ -191,7 +191,7 @@ def test_wald_targets_must_match_the_source_width(
             "wald",
             source="data",
             field="observables",
-            kind=cast(object, kind),  # type: ignore[arg-type]
+            kind=kind,  # type: ignore[arg-type]
             target=target,
         ),
     ]

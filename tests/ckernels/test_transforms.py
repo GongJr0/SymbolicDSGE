@@ -145,7 +145,7 @@ _UPPER_HIGH = 1.0
 _LOWER_FWD_DOM = np.array([-1.0 + 1e-3, -0.5, 0.0, 1.0, 5.0, 20.0])  # in (low, inf)
 _UPPER_FWD_DOM = np.array([-20.0, -5.0, -1.0, 0.0, 0.5, 1.0 - 1e-3])  # in (-inf, high)
 
-_BOUND_CASES: list[tuple[str, np.ndarray, object]] = []
+_BOUND_CASES: list[tuple[str, np.ndarray, float]] = []
 for _prefix, _bnd, _fwd_dom in (
     ("lower", _LOWER_LOW, _LOWER_FWD_DOM),
     ("upper", _UPPER_HIGH, _UPPER_FWD_DOM),
@@ -164,7 +164,7 @@ for _prefix, _bnd, _fwd_dom in (
 @pytest.mark.parametrize(
     "fn_name, grid, bound", _BOUND_CASES, ids=[c[0] for c in _BOUND_CASES]
 )
-def test_bounded_kernel_parity(fn_name: str, grid: np.ndarray, bound: object) -> None:
+def test_bounded_kernel_parity(fn_name: str, grid: np.ndarray, bound) -> None:
     native_fn = getattr(native, fn_name)
     oracle_fn = getattr(oracle, fn_name)
     args = () if bound is None else (bound,)

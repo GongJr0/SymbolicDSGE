@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from numpy import float64
 
+from SymbolicDSGE._ckernels.estimation import EstimStatus
 from SymbolicDSGE.bayesian.priors import make_prior
 from SymbolicDSGE.bundle.builder import BundleBuilder
 from SymbolicDSGE.bundle.parquet import collapse_columns, from_parquet_columns
@@ -49,14 +50,13 @@ def estimator(solved_test) -> Estimator:
 def _optimization_result() -> MAPResult:
     return MAPResult(
         theta={PARAM: float64(0.71)},
-        success=True,
-        message="ok",
         nfev=12,
         nit=4,
         optimizer_config={
             "optimizer": LBFGSB(maxiter=20),
             "bounds": {PARAM: [-1.0, 1.0]},
         },
+        status=EstimStatus.OK,
         logpost=float64(-1.5),
         logprior=float64(-0.5),
     )

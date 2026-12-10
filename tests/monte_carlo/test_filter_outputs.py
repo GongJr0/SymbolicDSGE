@@ -119,7 +119,7 @@ def _run(
     n_rep: int = N_REP,
     name: str = "filt",
     factory: Callable[..., MCStep] = filter_step,
-    **filter_kwargs: object,
+    **filter_kwargs,
 ) -> MCPipelineResult:
     pipeline = MCPipeline(
         raw_model_data_step(
@@ -527,7 +527,7 @@ _SMOOTHED = ("x_smooth", "P_smooth", "eps_smooth")
 _UNSCENTED_SMOOTHED = ("x1_smooth", "x2_smooth")
 
 
-def _smooth(solved: SolvedModel, y: np.ndarray, **kwargs: object) -> MCSmootherResult:
+def _smooth(solved: SolvedModel, y: np.ndarray, **kwargs) -> MCSmootherResult:
     result = _run(solved, y, name="smooth", factory=smoother_step, **kwargs)
     return result.smoother_outputs["smooth"]
 

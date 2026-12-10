@@ -11,9 +11,7 @@ class OptimResult(TypedDict):
     fun: float
     nfev: int
     nit: int
-    success: bool
     status: int
-    message: str
 
 # Native optimizer drivers over the synthetic benchmark objectives
 # ("rosenbrock", "quad", "double_well", "rosen_halfplane"). ``bounds`` is None

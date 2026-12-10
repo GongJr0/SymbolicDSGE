@@ -35,8 +35,6 @@ cdef extern from "optim.h":
         int64_t nfev
         int64_t nit
         double fun
-        int success
-        const char *message
 
 cdef extern from "sdsge_common.h":
     ctypedef struct arena_size:
@@ -348,7 +346,6 @@ cdef extern from "mcmc.h":
         int64_t total_steps
         int64_t bk_violations
         int64_t status
-        const char *message
         double burn_in_t
         double in_sample_t
 
@@ -371,3 +368,18 @@ cdef extern from "ctx_bind.h":
     void sdsge_obj_ctx_bind(sdsge_obj_ctx *ctx, int mode,
                             const sdsge_estimation_options *opt,
                             double *fblock, int64_t *iblock) nogil
+
+cdef void *_get_obj_ctx(object ctx_dto, str mode, list hold,
+                        sdsge_obj_ctx *storage, int *filter_mode) except NULL
+cdef void _fill_estimation_options(
+    sdsge_estimation_options *est,
+    int filter_mode,
+    object opt,
+    bint has_priors,
+    double[::1] lo,
+    double[::1] hi,
+    bint compute_cov,
+    double cov_fd_step_scale,
+    double cov_fd_absolute_floor,
+    list hold,
+) except *

@@ -230,6 +230,11 @@ i64 sdsge_mc_transform_output_rows(i64 kind, i64 n, i64 order, i64 window);
 arena_offset sdsge_mc_transform_output_arena_offset(i64 rows, i64 p);
 
 /* estimation.c */
+arena_offset sdsge_mc_estim_step_input_arena_offset(
+    sdsge_filter_mode mode, i64 n_var, i64 n_state, i64 n_ctrl, i64 n_exog,
+    i64 n_par, i64 n_obs, i64 nd, i64 n_theta, i64 T, i64 L, i64 K,
+    int q_constant, int r_constant, int derive_P0,
+    sdsge_estimation_method method, i64 m);
 arena_size sdsge_mc_estim_step_input_arena_size(
     sdsge_filter_mode mode, i64 n_var, i64 n_state, i64 n_ctrl, i64 n_exog,
     i64 n_par, i64 n_obs, i64 nd, i64 n_theta, i64 T, i64 L, i64 K,

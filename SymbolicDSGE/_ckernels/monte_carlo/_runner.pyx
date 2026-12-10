@@ -16,6 +16,12 @@ from cpython.mem cimport PyMem_Free, PyMem_Malloc
 from libc.stdint cimport int64_t, uintptr_t
 
 from ..core._shocks cimport NativeShockPlan, sdsge_shock_plan
+from ..estimation._estimation cimport (
+        sdsge_obj_ctx,
+        sdsge_estimation_options,
+        _get_obj_ctx,
+        _fill_estimation_options,
+    )
 from SymbolicDSGE._diag_tests.distributions import ReferenceDistribution
 
 cdef extern from "sdsge_common.h":
@@ -595,6 +601,19 @@ cdef extern from "tests.h":
     ) noexcept nogil
 
 
+cdef extern from "estimation.h":
+    ctypedef struct sdsge_mc_estim_step_ctx:
+        sdsge_obj_ctx tmpl
+        sdsge_estimation_options opt
+        const double *theta0
+        int64_t ny
+        int64_t n_par
+
+    int sdsge_mc_estim_runner(
+        int64_t, double *, double *, int64_t *, int64_t *, const void *
+    ) noexcept nogil
+
+
 cdef extern from "mc_step_ctx.h":
     ctypedef union sdsge_mc_step_ctx:
         sdsge_mc_payload_step_ctx payload
@@ -631,6 +650,7 @@ cdef extern from "mc_step_ctx.h":
         sdsge_mc_rolling_var_step_ctx rolling_var
         sdsge_mc_rolling_std_step_ctx rolling_std
         sdsge_mc_user_transform_step_ctx user_transform
+        sdsge_mc_estim_step_ctx estim
 
 
 class NativeRunResult(NamedTuple):
@@ -678,11 +698,13 @@ cdef class NativeStep:
     cdef object _backing
     cdef object _test_distribution
     cdef object _test_df
+    cdef object _param_names
     cdef int64_t _n_batch
 
     def __cinit__(self):
         self._test_distribution = None
         self._test_df = None
+        self._param_names = None
         self._n_batch = 0
 
     cdef void _bind(
@@ -715,6 +737,10 @@ cdef class NativeStep:
     @property
     def test_df(self):
         return self._test_df
+
+    @property
+    def param_names(self):
+        return self._param_names
 
 
 def payload_step(str name, value):
@@ -1640,6 +1666,64 @@ def chow_step(str name, int64_t n, int64_t p, int64_t t_break=DEFAULT_T_BREAK):
         name,
         sdsge_mc_chow_test_runner,
         None,
+        0,
+    )
+    return step
+
+
+def estimation_step(
+    str name,
+    ctx_dto,
+    theta0,
+    lo,
+    hi,
+    bint has_priors,
+    opt,
+    double cov_fd_step_scale,
+    double cov_fd_absolute_floor,
+    param_names,
+):
+    cdef NativeStep step = NativeStep()
+    cdef sdsge_mc_estim_step_ctx *ctx = &step._ctx_store.estim
+    cdef list hold = [ctx_dto]
+    cdef int filter_mode
+    cdef int64_t n_theta = ctx_dto.n_theta
+
+    if n_theta <= 0:
+        raise ValueError("Native estimation requires at least one estimated parameter.")
+
+    step._param_names = tuple(param_names)
+
+    theta0_arr = np.ascontiguousarray(theta0, dtype=np.float64)
+    lo_arr = np.ascontiguousarray(lo, dtype=np.float64)
+    hi_arr = np.ascontiguousarray(hi, dtype=np.float64)
+    hold.extend([theta0_arr, lo_arr, hi_arr])
+
+    if (theta0_arr.shape[0] != n_theta
+            or lo_arr.shape[0] != n_theta
+            or hi_arr.shape[0] != n_theta):
+        raise ValueError(
+            f"theta0, lo and hi must run to the {n_theta} estimated parameters; "
+            f"got {theta0.shape[0]}, {lo.shape[0]} and {hi.shape[0]}."
+        )
+
+    cdef double[::1] theta0mv = theta0_arr
+    cdef double[::1] lomv = lo_arr
+    cdef double[::1] himv = hi_arr
+
+    _get_obj_ctx(ctx_dto, ctx_dto.filter_ctx.mode, hold, &ctx.tmpl, &filter_mode)
+    _fill_estimation_options(
+        &ctx.opt, filter_mode, opt, has_priors, lomv, himv, True,
+        cov_fd_step_scale, cov_fd_absolute_floor, hold,
+    )
+    ctx.theta0 = &theta0mv[0]
+    ctx.ny = ctx_dto.filter_ctx.T * ctx_dto.filter_ctx.n_obs
+    ctx.n_par = ctx_dto.solve_ctx.n_par
+
+    step._bind(
+        name,
+        sdsge_mc_estim_runner,
+        hold,
         0,
     )
     return step

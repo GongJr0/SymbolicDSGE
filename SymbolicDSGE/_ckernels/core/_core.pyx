@@ -1167,6 +1167,11 @@ def bicomplex_hessian(
     return hessian
 
 
+def pencil_dim(incidence, n_var):
+    cdef signed char[::1] incv = np.ascontiguousarray(incidence, dtype=np.int8)
+    return int(sdsge_pencil_dim(&incv[0], n_var))
+
+
 # --- bicomplex (bc256) primitive wrappers -------------------------------------
 # Scalar-arithmetic surface backing the second-order (bicomplex-step) perturbation
 # preproc. Exposed to Python only so the parity/derivative tests can exercise the

@@ -14,6 +14,11 @@ from typing import Any, Mapping, NamedTuple, Sequence, TypeAlias
 import numpy as np
 from numpy import float64, int64
 
+from ..bayesian.priors import Prior
+from ..estimation import backend as b, resolvers as r
+from ..estimation.optimizers import LBFGSB
+from ..filters.mode_map import get_filter
+from .._ckernels.core._core import pencil_dim
 from .._ckernels.monte_carlo import _arena as a, _offsets as o
 from .._ckernels.monte_carlo._runner import (
     DEFAULT_INTERCEPT,
@@ -27,7 +32,6 @@ from ..core.solved_model import SolvedModel
 from ..core.compiled_model import CompiledModel
 from ..core.shock.spec import _normalized_spec
 from .defaults import (
-    DEFAULT_FILTER_MODE,
     DEFAULT_REGRESSION_KIND,
     DEFAULT_SIMULATION_OBSERVABLES,
     DEFAULT_WALD_KIND_NAME,
@@ -37,6 +41,13 @@ from ..core.shock.plan import native_code
 from ..core.shock.generators import Shock, ShockPath
 
 Shape: TypeAlias = tuple[int, ...]
+
+EstimationSetup: TypeAlias = tuple[
+    Mapping[str, Prior] | None,
+    b.FilterDTO,
+    dict[str, int],
+    dict[str, b.MatrixPriorBlock],
+]
 
 
 class ArenaSize(NamedTuple):
@@ -123,6 +134,10 @@ def resolve_output_specs(
                 )
             case OpType.TEST:
                 fields, offsets = _resolve_test_fields()
+            case OpType.ESTIMATION:
+                fields, offsets = _resolve_estimation_fields(
+                    step, indices, plans, steps, models
+                )
             case _:
                 raise NotImplementedError(
                     f"Output-layout resolution is not implemented for step "
@@ -230,9 +245,9 @@ def _with_int_flags(fields: Mapping[str, _FieldSpec]) -> dict[str, _FieldSpec]:
     resolver stating only the fields that belong to it.
     """
     return {
-        **fields,
         "has_failed_sources": _field((), int64),
         "status": _field((), int64),
+        **fields,
     }
 
 
@@ -276,6 +291,10 @@ def _resolve_input_asize(
             return _resolve_regression_input_asize(step, source_indices, plans, steps)
         case OpType.TEST:
             return _resolve_test_input_asize(step, source_indices, plans, steps)
+        case OpType.ESTIMATION:
+            return _resolve_estimation_input_asize(
+                step, source_indices, plans, steps, models
+            )
         case _:
             raise NotImplementedError(
                 f"Input arena resolution is not implemented for step {step.name!r} "
@@ -380,6 +399,109 @@ def _resolve_filter_input_asize(
     )
 
 
+def _estimation_setup(step: MCStep, model: SolvedModel, T: int) -> EstimationSetup:
+    """Resolve the step's estimation inputs, its observations bound later.
+
+    The checks and resolution are the :class:`Estimator`'s, with ``T`` taken
+    from the step's source rather than from data.
+    """
+    config = model.config
+    compiled = model.compiled
+    R = step.kwargs["R"]
+
+    r.check_r_is_present(config, R)
+    estimated_params = step.kwargs["estimated_params"]
+    if step.step_type == "map":
+        estimated_params = {
+            name: Prior.from_spec(spec) for name, spec in estimated_params.items()
+        }
+    names, priors = r.get_names_and_priors(estimated_params, compiled)
+    obs, _ = b.resolve_observables(compiled, step.kwargs["observables"])
+
+    filt = get_filter(_filter_mode(step)).from_spec(step.kwargs["filter"])
+    prepared = b.prepare_filter_run(
+        compiled=compiled,
+        obs=obs,
+        filter=filt,
+        T=T,
+        y_reordered=None,
+        P0=step.kwargs["P0"],
+    )
+
+    r.check_parameters(compiled, names)
+    r.check_estimated_versus_constant_R(names, config, R)
+    param_index, matrix_blocks = r.resolve_theta_layout(names, priors, config, obs)
+    r.assert_scalar_corr_spd_safe(param_index, matrix_blocks, config, obs)
+    return priors, prepared, param_index, matrix_blocks
+
+
+def _estimation_layout_args(
+    step: MCStep,
+    model: SolvedModel,
+    setup: EstimationSetup,
+    T: int,
+    n_obs: int,
+) -> dict[str, Any]:
+    """Arguments shared by the estimation input size and its offsets."""
+    _, prepared, param_index, matrix_blocks = setup
+    config = model.config
+    compiled = model.compiled
+    param_names = list(param_index)
+    q_constant = b.q_is_constant(config, param_names, matrix_blocks)
+    r_constant = b.r_is_constant(
+        config, prepared.observables, param_names, matrix_blocks, step.kwargs["R"]
+    )
+
+    # Mirrors sdsge_lk_max_dims: only a block whose matrix is estimated counts.
+    L = K = 0
+    for key, constant, dim in (
+        ("Q_corr", q_constant, compiled.n_exog),
+        ("R_corr", r_constant, n_obs),
+    ):
+        block = matrix_blocks.get(key)
+        if block is not None and not constant:
+            L = max(L, block.theta_slice.stop - block.theta_slice.start)
+            K = max(K, dim)
+
+    optimizer = step.kwargs["optimizer"]
+    return {
+        "mode": _filter_mode(step),
+        "n_var": compiled.n_var,
+        "n_state": compiled.n_state,
+        "n_ctrl": compiled.n_ctrl,
+        "n_exog": compiled.n_exog,
+        "n_par": compiled.n_par,
+        "n_obs": n_obs,
+        "nd": pencil_dim(compiled._incidence, compiled.n_var),
+        "n_theta": len(param_index),
+        "T": T,
+        "L": L,
+        "K": K,
+        "q_constant": q_constant,
+        "r_constant": r_constant,
+        "derive_P0": getattr(prepared, "P0", object()) is None,
+        "method": optimizer["method"],
+        "m": (
+            optimizer["params"]["maxcor"] if optimizer["method"] == LBFGSB.method else 0
+        ),
+    }
+
+
+def _resolve_estimation_input_asize(
+    step: MCStep,
+    source_indices: Sequence[int],
+    plans: BufferPlan,
+    steps: Sequence[MCStep],
+    models: Mapping[str, SolvedModel] | None,
+) -> ArenaSize:
+    model = get_target_model(step, models)
+    T, n_obs = _resolve_filter_shape(step, source_indices, plans, steps, model)
+    setup = _estimation_setup(step, model, T)
+    return _asize(
+        a.estimation_arena_size(**_estimation_layout_args(step, model, setup, T, n_obs))
+    )
+
+
 def _resolve_regression_input_asize(
     step: MCStep,
     source_indices: Sequence[int],
@@ -408,7 +530,7 @@ def _resolve_regression_input_asize(
 
 def _filter_mode(step: MCStep) -> str:
     """A filter's mode, which selects the kernel rather than configuring one."""
-    return str(step.kwargs.get("filter_mode", DEFAULT_FILTER_MODE))
+    return str(step.kwargs["filter_mode"])
 
 
 def _breusch_godfrey_lags(step: MCStep) -> int:
@@ -826,3 +948,27 @@ def _resolve_regression_fields(
 def _resolve_test_fields() -> tuple[dict[str, _FieldSpec], o.ArenaOffset]:
     """Return native diagnostic outputs, excluding post-loop p-values."""
     return _with_int_flags({"statistic": _field(())}), o.diagnostic_output_offsets()
+
+
+def _resolve_estimation_fields(
+    step: MCStep,
+    source_indices: Sequence[int],
+    plans: BufferPlan,
+    steps: Sequence[MCStep],
+    models: Mapping[str, SolvedModel] | None,
+) -> tuple[dict[str, _FieldSpec], o.ArenaOffset]:
+    model = get_target_model(step, models)
+    T, _ = _resolve_filter_shape(step, source_indices, plans, steps, model)
+    _, _, param_index, _ = _estimation_setup(step, model, T)
+    n_theta = len(param_index)
+    fields = {
+        "params": _field((n_theta,)),
+        "vcov": _field((n_theta, n_theta)),
+        "logpost": _field(()),
+        "logprior": _field(()),
+        "nfev": _field((), int64),
+        "nit": _field((), int64),
+        "cov_status": _field((), int64),
+        "bk_violations": _field((), int64),
+    }
+    return _with_int_flags(fields), o.estimation_output_offsets(n_theta)

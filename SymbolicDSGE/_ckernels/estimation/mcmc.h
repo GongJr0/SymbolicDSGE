@@ -49,7 +49,7 @@ typedef struct {
   // Errors
   i64 bk_violations;
   i64 status; /* ERROR CODE */
-  const char *message;
+
   // Timing
   f64 burn_in_t;
   f64 in_sample_t;
@@ -60,9 +60,8 @@ typedef struct {
 
 /* status codes for sdsge_mcmc_result.status */
 #define SDSGE_MCMC_OK 0
-#define SDSGE_MCMC_EMAP (-1604)
-#define SDSGE_MCMC_EMULTICHAIN (-1605)
 #define SDSGE_MCMC_EPOINTINIT (-1606)
+#define SDSGE_MCMC_ENOTRUN (-1607)
 /* HOT LOOP DRIVER */
 arena_size sdsge_mcmc_arena_size(i64 d, i64 n_chains, const void *obj_ctx);
 i64 sdsge_mcmc_run(sdsge_objective_fn logpost, sdsge_obj_ctx *obj_ctx,

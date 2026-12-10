@@ -43,7 +43,7 @@ T = 12
 N_REP = 2
 
 
-def _plan(steps: list[MCStep], reference: object = None) -> Any:
+def _plan(steps: list[MCStep], reference=None) -> Any:
     """Resolve output layouts without lowering or allocating."""
     pipeline = MCPipeline(*steps)
     return resolve_output_specs(
@@ -81,9 +81,7 @@ def _with_datagen(*steps: MCStep) -> list[MCStep]:
     ],
     ids=["1d", "2d", "3d-batched"],
 )
-def test_a_payload_carries_its_own_shape(
-    payload: object, expected: tuple[int, int]
-) -> None:
+def test_a_payload_carries_its_own_shape(payload, expected: tuple[int, int]) -> None:
     """A payload has no source, so its value alone fixes the layout."""
     plans = _plan(_with_datagen(add_payload_step("const", payload=cast(Any, payload))))
 

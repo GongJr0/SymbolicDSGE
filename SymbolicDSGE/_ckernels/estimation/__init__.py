@@ -25,7 +25,10 @@ from ._mcmc_diagnostics import (
     marginal_kde,
 )
 
+from ._status import EstimStatus
+
 __all__ = [
+    "EstimStatus",
     "run_mcmc",
     "run_estimation",
     "loglik",

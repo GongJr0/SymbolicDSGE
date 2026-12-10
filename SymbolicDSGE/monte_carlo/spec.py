@@ -107,6 +107,31 @@ class MCFilterResultMeta(TypedDict):
     shapes: Mapping[str, Sequence[int]]
 
 
+class MCEstimationResultMeta(TypedDict):
+    """Configuration and accounting metadata for a serialized estimation result.
+
+    Attributes
+    ----------
+    kind : str
+        Estimation the step ran: ``"mle"`` or ``"map"``.
+    param_names : Sequence[str]
+        Estimated parameter names in theta order.
+    optimizer_config : dict[str, Any]
+        Call configuration shared by every replication, in the serialized form
+        of a single-run result's.
+    n_retained : int
+        Number of replications whose output the step's arena kept.
+    n_rep : int
+        Total number of replications.
+    """
+
+    kind: str
+    param_names: Sequence[str]
+    optimizer_config: dict[str, Any]
+    n_retained: int
+    n_rep: int
+
+
 class MCTestResultMeta(TypedDict):
     """Reference-distribution and accounting metadata for a serialized test result.
 
