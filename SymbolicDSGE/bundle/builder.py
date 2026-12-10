@@ -50,6 +50,7 @@ from ..monte_carlo.serialize import (
     serialize_datagen_results,
     serialize_filter_results,
     serialize_smoother_results,
+    serialize_estimation_results,
     serialize_test_results,
     serialize_regression_results,
     serialize_transform_results,
@@ -102,6 +103,9 @@ _MC_FILTER = "montecarlo/result/filters/{ref}.{field}.{ext}"
 
 _MC_SMOOTHER_STEPS = "montecarlo/result/smoothers/smoother_steps.json"
 _MC_SMOOTHER = "montecarlo/result/smoothers/{ref}.{field}.{ext}"
+
+_MC_ESTIMATION_STEPS = "montecarlo/result/estimations/estimation_steps.json"
+_MC_ESTIMATION = "montecarlo/result/estimations/{ref}.{field}.{ext}"
 
 _MC_TEST_STEPS = "montecarlo/result/tests/test_steps.json"
 _MC_TEST = "montecarlo/result/tests/test_traces.{ext}"
@@ -550,6 +554,7 @@ class BundleBuilder:
         datagen = serialize_datagen_results(result.datagen_outputs)
         filters = serialize_filter_results(result.filter_outputs)
         smoothers = serialize_smoother_results(result.smoother_outputs)
+        estimations = serialize_estimation_results(result.estimation_outputs)
         tests = serialize_test_results(result.test_summaries)
         regressions = serialize_regression_results(result.regression_summaries)
         transforms = serialize_transform_results(result.transform_outputs)
@@ -557,6 +562,7 @@ class BundleBuilder:
         self._add_step_metas(_MC_DATAGEN_STEPS, "mc_datagen_steps", datagen)
         self._add_step_metas(_MC_FILTER_STEPS, "mc_filter_steps", filters)
         self._add_step_metas(_MC_SMOOTHER_STEPS, "mc_smoother_steps", smoothers)
+        self._add_step_metas(_MC_ESTIMATION_STEPS, "mc_estimation_steps", estimations)
         self._add_step_metas(_MC_TEST_STEPS, "mc_test_steps", tests)
         self._add_step_metas(_MC_REGRESSION_STEPS, "mc_regression_steps", regressions)
         self._add_step_metas(_MC_TRANSFORM_STEPS, "mc_transform_steps", transforms)
@@ -564,6 +570,9 @@ class BundleBuilder:
         self._add_trace_arrays(_MC_DATAGEN, "mc_datagen_trace", datagen, encoding)
         self._add_trace_arrays(_MC_FILTER, "mc_filter_trace", filters, encoding)
         self._add_trace_arrays(_MC_SMOOTHER, "mc_smoother_trace", smoothers, encoding)
+        self._add_trace_arrays(
+            _MC_ESTIMATION, "mc_estimation_trace", estimations, encoding
+        )
         self._add_trace_block(
             _MC_TEST.format(ext=encoding.ext), "mc_test_traces", tests, encoding
         )

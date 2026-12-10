@@ -20,14 +20,22 @@ from ..core.shock.generators import ShockParameters, ShockPathParameters
 
 # --- LAST BREAK ---
 # V20: Breakage from result container and calling convention
-# changes on `Estimator`. (#671)
+# changes on `Estimator`. (#671) + a point estimation step in MC.
 #
+# Estimation Result:
 # Estimator methods now use an `Optimizer` object to specify the
 # optimizer config instead of flat arguments per method. Results
 # lose several fields that old bundles carry. MCMC also loses/renames
-# signature fields to fold into the known breakage. The MC filter result
-# meta renames `filter_mode` -> `mode` to complete the TODO waiting the
-# next break.
+# signature fields to fold into the known breakage.
+#
+# MC Estimation Step:
+# Pipelines gain a new estimation step for MLE and MAP, translating to results
+# as a new `estimation_outputs` field and a `MCEstimationResult` container.
+# Neither is understood by old readers.
+#
+# Miscellaneous:
+# The MC filter result meta renames `filter_mode` -> `mode` to complete the TODO
+# waiting the next break.
 #
 # Break is both forwards and backwards, old readers carry result and config
 # fields that V20 doesn't understand, a V20 writes field names that did not
@@ -69,6 +77,8 @@ MemberKind = Literal[
     "mc_filter_trace",
     "mc_smoother_steps",
     "mc_smoother_trace",
+    "mc_estimation_steps",
+    "mc_estimation_trace",
     "mc_test_steps",
     "mc_test_traces",
     "mc_regression_steps",
