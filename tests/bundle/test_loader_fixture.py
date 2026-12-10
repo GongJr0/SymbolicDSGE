@@ -68,9 +68,11 @@ def test_load_bundle_fixture_end_to_end():
 
 _OPT_META = {
     "theta": {"a": 1.0, "b": -2.0},
+    "vcov": None,
     "nfev": 7,
     "nit": 3,
     "status": 0,
+    "cov_status": 0,
     "optimizer_config": {"optimizer": {"method": "L-BFGS-B", "params": {}}},
     "logpost": -1.5,
     "logprior": -0.5,
