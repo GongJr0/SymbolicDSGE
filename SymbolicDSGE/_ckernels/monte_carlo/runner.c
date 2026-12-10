@@ -194,7 +194,7 @@ static void record_halt(sdsge_mc_runner_ctx *runner, const i64 rep_idx,
  * slots has nowhere to state one, and is read as not failed. */
 static i64 sources_have_failed(const sdsge_mc_runner_ctx *runner,
                                const sdsge_mc_step_desc *step,
-                               const i64 worker_idx) {
+                               const i64 rep_idx) {
   for (i64 binding_idx = 0; binding_idx < step->n_float_input_bindings;
        ++binding_idx) {
     const i64 source_step_idx =
@@ -202,13 +202,9 @@ static i64 sources_have_failed(const sdsge_mc_runner_ctx *runner,
     if (source_step_idx < 0) {
       continue;
     }
-    const sdsge_mc_step_desc *source = runner->steps + source_step_idx;
-    if (source->int_live_out_worker_stride < 2) {
-      continue;
-    }
-    const i64 *source_lane = worker_int_lane(
-        source->int_live_out, worker_idx, source->int_live_out_worker_stride);
-    if (source_lane[1] != SDSGE_MC_RUN_OK) {
+    const int status =
+        runner->step_status_by_rep[rep_idx * runner->n_steps + source_step_idx];
+    if (status != SDSGE_MC_RUN_OK) {
       return 1;
     }
   }
@@ -344,71 +340,42 @@ int sdsge_mc_run(sdsge_mc_runner_ctx *runner) {
         }
         int status = SDSGE_MC_RUN_OK;
 
-        /* Slot 0 is the runner's to answer, and it is answered before dispatch
-         * so a step with a failed source is never run. The kernel is not told:
-         * it reads its own lane for nothing, and a family that wants to act on
-         * an inherited failure can start doing so without the runner changing.
-         */
-        i64 *int_out = worker_int_lane(step->int_live_out, worker_idx,
-                                       step->int_live_out_worker_stride);
-        const i64 has_failed_sources =
-            sources_have_failed(runner, step, worker_idx);
-        const int dispatch = !has_failed_sources;
-        if (int_out != NULL) {
-          int_out[0] = has_failed_sources;
-        }
+        const i64 failed_sources = sources_have_failed(runner, step, rep_idx);
+        const int dispatch = !failed_sources;
 
         if (dispatch) {
           materialize_step_inputs(runner, step_idx, worker_idx, rep_idx);
-          status = step->fn(rep_idx,
-                            worker_float_lane(step->float_in_work, worker_idx,
-                                              step->float_in_work_worker_stride),
-                            worker_float_lane(step->float_live_out, worker_idx,
-                                              step->float_live_out_worker_stride),
-                            worker_int_lane(step->int_in_work, worker_idx,
-                                            step->int_in_work_worker_stride),
-                            int_out, step->ctx);
+          status =
+              step->fn(rep_idx,
+                       worker_float_lane(step->float_in_work, worker_idx,
+                                         step->float_in_work_worker_stride),
+                       worker_float_lane(step->float_live_out, worker_idx,
+                                         step->float_live_out_worker_stride),
+                       worker_int_lane(step->int_in_work, worker_idx,
+                                       step->int_in_work_worker_stride),
+                       worker_int_lane(step->int_live_out, worker_idx,
+                                       step->int_live_out_worker_stride),
+                       step->ctx);
         } else {
           status = SDSGE_MC_NOT_RUN;
         }
 
-        /* Slot 1 is the kernel's to state, and it states one on every path out
-         * of ``fn``. A step the runner declined never reached ``fn`` and has
-         * stated nothing, while the live lane still holds whatever this worker
-         * last wrote there. The runner states that one itself.
-         *
-         * The record takes the same value regardless. It is what outlives the
-         * replication: the live lane is the worker's, and the retained lane
-         * exists only for a replication the plan chose to keep. */
-        if (!dispatch && step->int_live_out_worker_stride >= 2) {
-          int_out[1] = status;
-        }
-        runner->step_status_by_rep[rep_idx * runner->n_steps + step_idx] =
-            status;
         if (is_retained(step, rep_idx, runner->n_rep, status)) {
           retain_step_output(step, next_rows[step_idx], worker_idx);
           next_rows[step_idx] += 1;
         }
-
-        if (status != SDSGE_MC_RUN_OK) {
-          if (runner->profile_steps && dispatch) {
-            const i64 offset = worker_idx * runner->n_steps + step_idx;
-            runner->step_elapsed_s_by_worker[offset] +=
-                omp_get_wtime() - step_started_s;
-            runner->step_counts_by_worker[offset] += 1;
-            runner->step_failures_by_worker[offset] += 1;
-          }
-          if (runner->fail_fast) {
-            record_halt(runner, rep_idx, step_idx, status);
-          }
-          continue;
-        }
+        runner->step_status_by_rep[rep_idx * runner->n_steps + step_idx] =
+            status;
 
         if (runner->profile_steps && dispatch) {
-          const i64 offset = worker_idx * runner->n_steps + step_idx;
-          runner->step_elapsed_s_by_worker[offset] +=
+          const i64 off = worker_idx * runner->n_steps + step_idx;
+          runner->step_elapsed_s_by_worker[off] +=
               omp_get_wtime() - step_started_s;
-          runner->step_counts_by_worker[offset] += 1;
+          runner->step_counts_by_worker[off] += 1;
+          runner->step_failures_by_worker[off] += (status != SDSGE_MC_RUN_OK);
+        }
+        if (status != SDSGE_MC_RUN_OK && runner->fail_fast) {
+          record_halt(runner, rep_idx, step_idx, status);
         }
       }
     }
