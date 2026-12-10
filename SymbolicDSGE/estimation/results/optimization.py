@@ -147,7 +147,7 @@ class MLEResult(OptimizationResult):
             optimizer_config=conf,
             vcov=(
                 np.asarray(data["vcov"], dtype=float64)
-                if data.get("vcov") is not None
+                if data["vcov"] is not None
                 else None
             ),
             status=EstimStatus(data["status"]),
@@ -183,7 +183,7 @@ class MAPResult(OptimizationResult):
             optimizer_config=conf,
             vcov=(
                 np.asarray(data["vcov"], dtype=float64)
-                if data.get("vcov") is not None
+                if data["vcov"] is not None
                 else None
             ),
             status=EstimStatus(data["status"]),
