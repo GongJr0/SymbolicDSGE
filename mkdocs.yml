@@ -223,6 +223,9 @@ nav:
                   - Smoother: documentation/monte_carlo/operations/core/smoother.md
                   - Payload: documentation/monte_carlo/operations/core/payload.md
                   - Passthrough: documentation/monte_carlo/operations/core/passthrough.md
+              - Estimation:
+                  - MLE: documentation/monte_carlo/operations/estimation/mle.md
+                  - MAP: documentation/monte_carlo/operations/estimation/map.md
               - Tests:
                   - Wald Tests: documentation/monte_carlo/operations/tests/wald.md
                   - Ljung-Box Tests: documentation/monte_carlo/operations/tests/ljung_box.md

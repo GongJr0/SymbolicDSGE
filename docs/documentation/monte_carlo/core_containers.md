@@ -23,23 +23,23 @@ __Fields:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| name | `#!python str` | Unique step name. Test steps use this as the key in `MCPipelineResult.test_summaries`. |
-| op_type | `#!python OpType` | Operation type: `DATAGEN`, `TRANSFORM`, `FILTER`, `TEST`, `REGRESSION`. |
-| func | `#!python Callable | None` | Callable carried by the step. Built-in per-replication steps run as native kernels and leave this `None`; custom transforms carry a `NumbaCustomFunc`. |
-| kwargs | `#!python Mapping[str, Any]` | Keyword arguments stored with the step. Step context builders read them when the run is lowered. |
-| source_args | `#!python tuple[SourceArgs, ...]` | Compiled source selections resolved when the pipeline is built. |
-| step_type | `#!python str | None` | Serializable step kind stamped by the factory, for example `"wald"`, `"simulation"`, `"standardize"`, or `"transform:custom"`. `None` is reserved for hand-built steps that cannot be projected to a `PipelineSpec`. |
-| n_retain | `#!python int` | Number of replications whose output is retained for this step. `-1` retains all `n_rep` replications. A non-negative value sizes the step's arena to that many rows, filled from an evenly spaced subset of replication indices. It may not exceed `n_rep`. |
+| name | `str` | Unique step name. Test steps use this as the key in `MCPipelineResult.test_summaries`. |
+| op_type | `OpType` | Operation type: `DATAGEN`, `TRANSFORM`, `FILTER`, `SMOOTHER`, `ESTIMATION`, `TEST`, `REGRESSION`. |
+| func | `Callable | None` | Callable carried by the step. Built-in per-replication steps run as native kernels and leave this `None`; custom transforms carry a `NumbaCustomFunc`. |
+| kwargs | `Mapping[str, Any]` | Keyword arguments stored with the step. Step context builders read them when the run is lowered. |
+| source_args | `tuple[SourceArgs, ...]` | Compiled source selections resolved when the pipeline is built. |
+| step_type | `str | None` | Serializable step kind stamped by the factory, for example `"wald"`, `"simulation"`, `"standardize"`, or `"transform:custom"`. `None` is reserved for hand-built steps that cannot be projected to a `PipelineSpec`. |
+| n_retain | `int` | Number of replications whose output is retained for this step. `-1` retains all `n_rep` replications. A non-negative value sizes the step's arena to that many rows, filled from an evenly spaced subset of replication indices. It may not exceed `n_rep`. |
 
 __Methods:__
 
 | __Signature__ | __Return Type__ | __Description__ |
 |:--------------|:---------------:|----------------:|
-| `#!python .to_spec()` | `#!python StepSpec` | The step as data, with its callable and its bulk arrays carried beside it. |
-| `#!python MCStep.from_spec(spec)` | `#!python MCStep` | Rebuild a step from the form `to_spec()` records. |
+| `.to_spec()` | `StepSpec` | The step as data, with its callable and its bulk arrays carried beside it. |
+| `MCStep.from_spec(spec)` | `MCStep` | Rebuild a step from the form `to_spec()` records. |
 
 ???+ note "Factory module"
-    All step factories live in `SymbolicDSGE.monte_carlo.step_factories`: data generation, filtering, transforms, tests, and regressions.
+    All step factories live in `SymbolicDSGE.monte_carlo.step_factories`: data generation, filtering, smoothing, estimation, transforms, tests, and regressions.
 
 &nbsp;
 
@@ -60,19 +60,19 @@ __Fields and Properties:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| arg | `#!python str` | Role the selected array fills, such as `"sample"`, `"y"`, or `"X"`. |
-| source_step | `#!python str` | Producer step name after pipeline binding. |
-| field | `#!python str` | Field read from the producer, such as `"observables"`, `"std_innov"`, or `"payload"`. |
-| columns | `#!python int | Sequence[int] | slice | ndarray | None` | Author supplied column selector, normalized to a tuple of ints or a slice at construction. |
-| burn_in | `#!python int` | Number of leading rows to drop. |
-| column_selector | `#!python Sequence[int] | slice` | Selected columns, with an unset `columns` standing for all of them. |
+| arg | `str` | Role the selected array fills, such as `"sample"`, `"y"`, or `"X"`. |
+| source_step | `str` | Producer step name after pipeline binding. |
+| field | `str` | Field read from the producer, such as `"observables"`, `"std_innov"`, or `"payload"`. |
+| columns | `int | Sequence[int] | slice | ndarray | None` | Author supplied column selector, normalized to a tuple of ints or a slice at construction. |
+| burn_in | `int` | Number of leading rows to drop. |
+| column_selector | `Sequence[int] | slice` | Selected columns, with an unset `columns` standing for all of them. |
 
 __Methods:__
 
 | __Signature__ | __Return Type__ | __Description__ |
 |:--------------|:---------------:|----------------:|
-| `#!python .to_spec()` | `#!python SourceSpec` | The selector as plain data, keyed by constructor argument. |
-| `#!python SourceArgs.from_spec(spec)` | `#!python SourceArgs` | Rebuild a selector from the form `to_spec()` records. |
+| `.to_spec()` | `SourceSpec` | The selector as plain data, keyed by constructor argument. |
+| `SourceArgs.from_spec(spec)` | `SourceArgs` | Rebuild a selector from the form `to_spec()` records. |
 
 ???+ note "Column selectors in a spec"
     `SourceSpec.columns` is a list of ints for explicit indices. A slice carries no width to resolve against, so it travels as an object of its own `start`, `stop`, and `step`, read back by name. The differing JSON types are what keep the two forms apart.
@@ -98,10 +98,10 @@ __Fields:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| rep_idx | `#!python int` | Replication index that failed. |
-| step_name | `#!python str` | Step executing when the failure occurred. |
-| error_type | `#!python str` | Exception type name. |
-| message | `#!python str` | Exception message. |
+| rep_idx | `int` | Replication index that failed. |
+| step_name | `str` | Step executing when the failure occurred. |
+| error_type | `str` | Exception type name. |
+| message | `str` | Exception message. |
 
 &nbsp;
 
@@ -124,18 +124,18 @@ __Fields and Properties:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| n_rep | `#!python int` | Requested replication count. |
-| n_retained_by_step | `#!python Mapping[str, int]` | Replications whose output was retained, by producer step. |
-| elapsed_s | `#!python float` | Wall time for the replication loop. |
-| step_elapsed_s | `#!python Mapping[str, float]` | Accumulated worker seconds by per-replication step. Populated only when the run is started with `verbosity=2`. |
-| step_counts | `#!python Mapping[str, int]` | Attempted calls by per-replication step. |
-| step_failures | `#!python Mapping[str, int]` | Collected failures by per-replication step. |
-| failed_steps | `#!python dict[str, int]` | Collected per-replication failures by step. |
-| it_s | `#!python float` | Replications attempted per replication loop second. |
-| step_worker_it_s | `#!python Mapping[str, float]` | Exclusive per-step throughput against accumulated worker seconds. |
-| step_wall_it_s | `#!python Mapping[str, float]` | Per-step throughput against the replication loop's wall time. |
-| step_it_s | `#!python Mapping[str, float]` | Alias for `step_worker_it_s`. |
-| steps_success | `#!python bool` | `True` when no per-replication failures were collected. |
+| n_rep | `int` | Requested replication count. |
+| n_retained_by_step | `Mapping[str, int]` | Replications whose output was retained, by producer step. |
+| elapsed_s | `float` | Wall time for the replication loop. |
+| step_elapsed_s | `Mapping[str, float]` | Accumulated worker seconds by per-replication step. Populated only when the run is started with `verbosity=2`. |
+| step_counts | `Mapping[str, int]` | Attempted calls by per-replication step. |
+| step_failures | `Mapping[str, int]` | Collected failures by per-replication step. |
+| failed_steps | `dict[str, int]` | Collected per-replication failures by step. |
+| it_s | `float` | Replications attempted per replication loop second. |
+| step_worker_it_s | `Mapping[str, float]` | Exclusive per-step throughput against accumulated worker seconds. |
+| step_wall_it_s | `Mapping[str, float]` | Per-step throughput against the replication loop's wall time. |
+| step_it_s | `Mapping[str, float]` | Alias for `step_worker_it_s`. |
+| steps_success | `bool` | `True` when no per-replication failures were collected. |
 
 &nbsp;
 
@@ -148,6 +148,7 @@ class MCPipelineResult(
     datagen_outputs: MCDataGenResult,
     filter_outputs: Mapping[str, MCFilterResult] = {},
     smoother_outputs: Mapping[str, MCSmootherResult] = {},
+    estimation_outputs: Mapping[str, MCEstimationResult] = {},
     transform_outputs: Mapping[str, ndarray] = {},
     test_summaries: Mapping[str, MCTestResult] = {},
     regression_summaries: Mapping[str, MCRegressionResult] = {},
@@ -162,21 +163,22 @@ __Fields and Properties:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| meta | `#!python MCMeta` | Run metadata and performance counters. |
-| n_rep | `#!python int` | Requested replication count. |
-| n_successful | `#!python int` | Number of completed replications. |
-| datagen_outputs | `#!python MCDataGenResult` | The single datagen step's retained states, shocks and observables. A field the step never produced is reported as a `NaN` block rather than omitted. |
-| filter_outputs | `#!python Mapping[str, MCFilterResult]` | Per-filter retained output, keyed by step name. |
-| smoother_outputs | `#!python Mapping[str, MCSmootherResult]` | Per-smoother retained output, keyed by step name. |
-| transform_outputs | `#!python Mapping[str, ndarray]` | Retained transform output stacked across replications, keyed by step name, each shaped `(n_retained, *output_shape)`. |
-| test_summaries | `#!python Mapping[str, MCTestResult]` | Per-test aggregate result containers. |
-| regression_summaries | `#!python Mapping[str, MCRegressionResult]` | Per-regression aggregate result containers. |
-| failures | `#!python tuple[MCFailure, ...]` | Failures collected when `fail_fast=False`. |
-| succeeded | `#!python bool` | `True` when no failures were collected. |
-| statistic_traces | `#!python Mapping[str, ndarray]` | Shortcut for each test summary's statistic trace. |
-| pval_traces | `#!python Mapping[str, ndarray]` | Shortcut for each test summary's p-value trace. |
-| test_status_traces | `#!python Mapping[str, tuple[TestStatus, ...]]` | Shortcut for each test summary's status trace. |
-| rejection_traces | `#!python Mapping[str, ndarray]` | Boolean rejection trace for each test summary. |
-| coefficient_traces | `#!python Mapping[str, ndarray]` | Shortcut for each regression summary's coefficient trace. |
-| regression_status_traces | `#!python Mapping[str, tuple[RegressionStatus, ...]]` | Shortcut for each regression summary's status trace. |
-| run_config | `#!python dict[str, Any]` | Run configuration used to produce this result. |
+| meta | `MCMeta` | Run metadata and performance counters. |
+| n_rep | `int` | Requested replication count. |
+| n_successful | `int` | Number of completed replications. |
+| datagen_outputs | `Mapping[str, MCDataGenResult]` | Per-datagen retained states, shocks and observables. A field the step never produced is reported as a `NaN` block rather than omitted. |
+| filter_outputs | `Mapping[str, MCFilterResult]` | Per-filter retained output, keyed by step name. |
+| smoother_outputs | `Mapping[str, MCSmootherResult]` | Per-smoother retained output, keyed by step name. |
+| estimation_outputs | `Mapping[str, MCEstimationResult]` | Per-estimation retained output, keyed by step name. |
+| test_summaries | `Mapping[str, MCTestResult]` | Per-test aggregate result containers. |
+| transform_outputs | `Mapping[str, ndarray]` | Retained transform output stacked across replications, keyed by step name, each shaped `(n_retained, *output_shape)`. |
+| regression_summaries | `Mapping[str, MCRegressionResult]` | Per-regression aggregate result containers. |
+| failures | `tuple[MCFailure, ...]` | Failures collected when `fail_fast=False`. |
+| succeeded | `bool` | `True` when no failures were collected. |
+| statistic_traces | `Mapping[str, ndarray]` | Shortcut for each test summary's statistic trace. |
+| pval_traces | `Mapping[str, ndarray]` | Shortcut for each test summary's p-value trace. |
+| test_status_traces | `Mapping[str, tuple[TestStatus, ...]]` | Shortcut for each test summary's status trace. |
+| rejection_traces | `Mapping[str, ndarray]` | Boolean rejection trace for each test summary. |
+| coefficient_traces | `Mapping[str, ndarray]` | Shortcut for each regression summary's coefficient trace. |
+| regression_status_traces | `Mapping[str, tuple[RegressionStatus, ...]]` | Shortcut for each regression summary's status trace. |
+| run_config | `dict[str, Any]` | Run configuration used to produce this result. |

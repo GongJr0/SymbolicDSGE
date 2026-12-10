@@ -58,7 +58,7 @@ With `--csv`, every Parquet member is decoded to CSV. The extension and `manifes
 | `estimation_data` | Observable names from `Member.columns` (semantic headers, user-friendly). |
 | `estimation_trace` | Mechanical `{name}.{j}` expansion from `trace_to_csv`. |
 | `mc_test_traces`, `mc_regression_traces` | Step-qualified `{step}.{field}`, extended to `{step}.{field}.{idx}` for a 2-D column. |
-| `mc_datagen_trace`, `mc_filter_trace`, `mc_smoother_trace`, `mc_transform_trace` | Step-qualified `{step}.{field}` for the one array each member holds, extended to `{step}.{field}.{idx}` for a 2-D column. |
+| `mc_datagen_trace`, `mc_filter_trace`, `mc_smoother_trace`, `mc_estimation_trace`, `mc_transform_trace` | Step-qualified `{step}.{field}` for the one array each member holds, extended to `{step}.{field}.{idx}` for a 2-D column. |
 | `mc_data`, `raw_data` | Existing column names from the Parquet schema. |
 
 ???+ warning "Checksum field on decompile"
