@@ -191,7 +191,7 @@ def test_wald_targets_must_match_the_source_width(
             "wald",
             source="data",
             field="observables",
-            kind=cast(object, kind),  # type: ignore[arg-type]
+            kind=kind,  # type: ignore[arg-type]
             target=target,
         ),
     ]
