@@ -80,7 +80,7 @@ def _assert_valid_corr_draws(samples: np.ndarray) -> None:
         assert np.all(eigvals >= -1e-10)
 
 
-def _full_size_prior_spec() -> dict[str, object]:
+def _full_size_prior_spec() -> dict[str, Prior]:
     """Every estimable role this config can carry at once: scalars, the stds, and
     an LKJ block. A standalone scalar correlation is not one of them, since every
     Q correlation here is named and nonzero for the block's sake."""

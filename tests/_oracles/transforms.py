@@ -22,7 +22,7 @@ from scipy.stats import norm
 NDF = NDArray[float64]
 
 
-def _sigmoid(y: object) -> NDF:
+def _sigmoid(y) -> NDF:
     return 1.0 / (1.0 + np.exp(-np.asarray(y, dtype=float64)))
 
 

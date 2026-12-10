@@ -162,7 +162,7 @@ def test_single_period_and_full_width_windows(rng: np.random.Generator) -> None:
         ),
     ],
 )
-def test_invalid_arguments_raise_contract_errors(call: object, match: str) -> None:
+def test_invalid_arguments_raise_contract_errors(call, match: str) -> None:
     sample = np.ascontiguousarray(np.arange(16.0).reshape(8, 2))
 
     with pytest.raises(ValueError, match=match):

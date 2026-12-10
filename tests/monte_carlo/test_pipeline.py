@@ -54,11 +54,7 @@ from SymbolicDSGE.monte_carlo.step_factories import (
 from SymbolicDSGE.regression.enums import RegressionStatus
 
 
-def _assert_output_plan(
-    plan: StepBufferPlan,
-    name: str,
-    *fields: tuple[str, tuple[int, ...], object],
-) -> None:
+def _assert_output_plan(plan: StepBufferPlan, name: str, *fields) -> None:
     """Assert a step's output layout from the fields that belong to it.
 
     The int lane every native output carries is closed over here, the way

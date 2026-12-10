@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 import sympy as sp
 
-from SymbolicDSGE import parse_config, compile_model, solve_model
+from SymbolicDSGE import SolvedModel, parse_config, compile_model, solve_model
 from SymbolicDSGE.core.config import ModelConfig
 from SymbolicDSGE.core.model_parser import ModelParser
 from SymbolicDSGE.linearization import Linearizer
@@ -63,8 +63,8 @@ calibration:
 
 
 class _RoundTrip(NamedTuple):
-    direct: object
-    linear: object
+    direct: SolvedModel
+    linear: SolvedModel
     point: Mapping[str, float]
 
 

@@ -16,7 +16,7 @@ def _mc_result(
     *,
     n_rep: int | None = None,
     retained_reps: np.ndarray | None = None,
-    **metadata: object,
+    **metadata,
 ) -> MCTestResult:
     n_retained = statistic_trace.shape[0]
     if statuses is None:
