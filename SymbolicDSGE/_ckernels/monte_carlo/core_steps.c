@@ -8,16 +8,6 @@
 #include "layout.h"
 #include <string.h>
 
-/* Slot 0 of the int lane is the runner's; a step answers only for its own
- * status. The guard is on the lane itself, since a step with no int lane is
- * handed NULL and offsetting that would defeat the test. */
-static int sdsge_mc_finish_status(const int status,
-                                  i64 *SDSGE_RESTRICT int_out) {
-  if (int_out != NULL)
-    int_out[1] = (i64)status;
-  return status;
-}
-
 int sdsge_mc_payload_runner(const i64 rep_idx,
                             f64 *SDSGE_RESTRICT float_in_work,
                             f64 *SDSGE_RESTRICT float_out,
@@ -28,7 +18,7 @@ int sdsge_mc_payload_runner(const i64 rep_idx,
   (void)int_work;
   sdsge_add_payload_step(ctx->input, ctx->n, ctx->input_batched, rep_idx,
                          float_out);
-  return sdsge_mc_finish_status(SDSGE_OK, int_out);
+  return SDSGE_OK;
 }
 
 int sdsge_mc_passthrough_runner(const i64 rep_idx,
@@ -41,7 +31,7 @@ int sdsge_mc_passthrough_runner(const i64 rep_idx,
   (void)rep_idx;
   (void)int_work;
   sdsge_passthrough_step(float_in_work, ctx->n, ctx->p, float_out);
-  return sdsge_mc_finish_status(SDSGE_OK, int_out);
+  return SDSGE_OK;
 }
 
 int sdsge_mc_raw_model_data_runner(const i64 rep_idx,
@@ -60,7 +50,7 @@ int sdsge_mc_raw_model_data_runner(const i64 rep_idx,
       ctx->states_batched, ctx->shocks_batched, ctx->observables_batched,
       ctx->n_states, ctx->n_shocks, ctx->n_observables, float_out,
       float_out + out_off.foffset[0], float_out + out_off.foffset[1]);
-  return sdsge_mc_finish_status(SDSGE_OK, int_out);
+  return SDSGE_OK;
 }
 
 int sdsge_mc_simulate_order1_runner(const i64 rep_idx,
@@ -80,7 +70,7 @@ int sdsge_mc_simulate_order1_runner(const i64 rep_idx,
   }
   sdsge_simulate_order1_step(float_in_work, ctx->measurement, ctx->T, ctx->n,
                              ctx->k, ctx->n_par, ctx->m, float_out);
-  return sdsge_mc_finish_status(SDSGE_OK, int_out);
+  return SDSGE_OK;
 }
 
 int sdsge_mc_simulate_order2_runner(const i64 rep_idx,
@@ -102,7 +92,7 @@ int sdsge_mc_simulate_order2_runner(const i64 rep_idx,
   sdsge_simulate_order2_step(float_in_work, ctx->measurement, ctx->T,
                              ctx->n_state, ctx->n_ctrl, ctx->n_exog, ctx->n_par,
                              ctx->m, float_out);
-  return sdsge_mc_finish_status(SDSGE_OK, int_out);
+  return SDSGE_OK;
 }
 
 int sdsge_mc_filter_linear_runner(const i64 rep_idx,
@@ -120,7 +110,7 @@ int sdsge_mc_filter_linear_runner(const i64 rep_idx,
   const int status = sdsge_filter_linear_step(
       float_in_work, float_in_work + input_size, ctx->T, ctx->n, ctx->m, ctx->k,
       ctx->symmetrize, ctx->joseph_cov, ctx->jitter, float_out);
-  return sdsge_mc_finish_status(status, int_out);
+  return status;
 }
 
 int sdsge_mc_filter_extended_runner(const i64 rep_idx,
@@ -139,7 +129,7 @@ int sdsge_mc_filter_extended_runner(const i64 rep_idx,
       float_in_work, float_in_work + input_size, ctx->measurement,
       ctx->jacobian, ctx->T, ctx->n, ctx->m, ctx->k, ctx->n_par,
       ctx->symmetrize, ctx->joseph_cov, ctx->jitter, float_out);
-  return sdsge_mc_finish_status(status, int_out);
+  return status;
 }
 
 int sdsge_mc_filter_unscented_runner(const i64 rep_idx,
@@ -160,7 +150,7 @@ int sdsge_mc_filter_unscented_runner(const i64 rep_idx,
       ctx->n_state, ctx->n_ctrl, ctx->n_exog, ctx->n_obs, ctx->n_par,
       ctx->alpha, ctx->beta, ctx->kappa, ctx->symmetrize, ctx->jitter,
       float_out);
-  return sdsge_mc_finish_status(status, int_out);
+  return status;
 }
 
 int sdsge_mc_smoother_linear_runner(const i64 rep_idx,
@@ -178,7 +168,7 @@ int sdsge_mc_smoother_linear_runner(const i64 rep_idx,
   const int status = sdsge_smoother_linear_step(
       float_in_work, float_in_work + input_size, ctx->T, ctx->n, ctx->m, ctx->k,
       ctx->symmetrize, ctx->joseph_cov, ctx->jitter, float_out);
-  return sdsge_mc_finish_status(status, int_out);
+  return status;
 }
 
 int sdsge_mc_smoother_extended_runner(const i64 rep_idx,
@@ -197,7 +187,7 @@ int sdsge_mc_smoother_extended_runner(const i64 rep_idx,
       float_in_work, float_in_work + input_size, ctx->measurement,
       ctx->jacobian, ctx->T, ctx->n, ctx->m, ctx->k, ctx->n_par,
       ctx->symmetrize, ctx->joseph_cov, ctx->jitter, float_out);
-  return sdsge_mc_finish_status(status, int_out);
+  return status;
 }
 
 int sdsge_mc_smoother_unscented_runner(const i64 rep_idx,
@@ -218,7 +208,7 @@ int sdsge_mc_smoother_unscented_runner(const i64 rep_idx,
       ctx->n_state, ctx->n_ctrl, ctx->n_exog, ctx->n_obs, ctx->n_par,
       ctx->alpha, ctx->beta, ctx->kappa, ctx->symmetrize, ctx->jitter,
       float_out);
-  return sdsge_mc_finish_status(status, int_out);
+  return status;
 }
 
 void sdsge_add_payload_step(const f64 *SDSGE_RESTRICT input, const i64 n,

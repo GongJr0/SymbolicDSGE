@@ -185,13 +185,9 @@ static void record_halt(sdsge_mc_runner_ctx *runner, const i64 rep_idx,
   }
 }
 
-/* Whether any step this one reads from failed to produce its output.  A failure
+/* Whether any step this one reads from failed to produce its output. A failure
  * more than one edge back still arrives, carried by the ``SDSGE_MC_NOT_RUN``
- * the runner writes for every step it declines to run.
- *
- * A binding with a negative ``source_step_idx`` is a constant or a static fill
- * and has no status to carry. A source whose output declares fewer than two int
- * slots has nowhere to state one, and is read as not failed. */
+ * the runner writes for every step it declines to run. */
 static i64 sources_have_failed(const sdsge_mc_runner_ctx *runner,
                                const sdsge_mc_step_desc *step,
                                const i64 rep_idx) {

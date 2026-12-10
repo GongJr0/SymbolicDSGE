@@ -310,17 +310,6 @@ i64 sdsge_rolling_std(const f64 *SDSGE_RESTRICT x, const i64 n, const i64 p,
   return rolling_moment_ax0(x, n, p, window, ddof, 1, scratch, out);
 }
 
-/* ``int_out`` is the whole lane: slot 0 belongs to the runner, slot 1 to this
- * step. Taking the lane rather than the slot keeps the NULL test meaningful for
- * a step whose output declares no int lane at all. */
-static int sdsge_mc_transform_status(const i64 status,
-                                     i64 *SDSGE_RESTRICT int_out) {
-  if (int_out != NULL) {
-    int_out[1] = status;
-  }
-  return (int)status;
-}
-
 int sdsge_mc_standardize_runner(const i64 rep_idx,
                                 f64 *SDSGE_RESTRICT float_in_work,
                                 f64 *SDSGE_RESTRICT float_out,
@@ -328,13 +317,13 @@ int sdsge_mc_standardize_runner(const i64 rep_idx,
                                 i64 *SDSGE_RESTRICT int_out, const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_standardize_step_ctx *config = ctx;
   const arena_offset in_off = sdsge_mc_transform_arena_offset(
       SDSGE_MC_TRANSFORM_STANDARDIZE, config->n, config->p, 0, 0);
-  const i64 status =
-      sdsge_standardize_ax0(float_in_work, config->ddof, config->n, config->p,
-                            float_in_work + in_off.foffset[0], float_out);
-  return sdsge_mc_transform_status(status, int_out);
+  return sdsge_standardize_ax0(float_in_work, config->ddof, config->n,
+                               config->p, float_in_work + in_off.foffset[0],
+                               float_out);
 }
 
 int sdsge_mc_log_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
@@ -343,10 +332,10 @@ int sdsge_mc_log_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
                         i64 *SDSGE_RESTRICT int_out, const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_log_step_ctx *config = ctx;
-  const i64 status =
-      sdsge_log(float_in_work, config->offset, config->n, config->p, float_out);
-  return sdsge_mc_transform_status(status, int_out);
+  return sdsge_log(float_in_work, config->offset, config->n, config->p,
+                   float_out);
 }
 
 int sdsge_mc_log_diff_runner(const i64 rep_idx,
@@ -356,13 +345,12 @@ int sdsge_mc_log_diff_runner(const i64 rep_idx,
                              i64 *SDSGE_RESTRICT int_out, const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_log_diff_step_ctx *config = ctx;
   const arena_offset in_off = sdsge_mc_transform_arena_offset(
       SDSGE_MC_TRANSFORM_LOG_DIFF, config->n, config->p, 0, 0);
-  const i64 status =
-      sdsge_log_diff(float_in_work, config->offset, config->n, config->p,
-                     float_in_work + in_off.foffset[0], float_out);
-  return sdsge_mc_transform_status(status, int_out);
+  return sdsge_log_diff(float_in_work, config->offset, config->n, config->p,
+                        float_in_work + in_off.foffset[0], float_out);
 }
 
 int sdsge_mc_diff_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
@@ -371,13 +359,12 @@ int sdsge_mc_diff_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
                          i64 *SDSGE_RESTRICT int_out, const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_diff_step_ctx *config = ctx;
   const arena_offset in_off = sdsge_mc_transform_arena_offset(
       SDSGE_MC_TRANSFORM_DIFF, config->n, config->p, config->order, 0);
-  const i64 status =
-      sdsge_diff(float_in_work, config->order, config->n, config->p,
-                 float_in_work + in_off.foffset[0], float_out);
-  return sdsge_mc_transform_status(status, int_out);
+  return sdsge_diff(float_in_work, config->order, config->n, config->p,
+                    float_in_work + in_off.foffset[0], float_out);
 }
 
 int sdsge_mc_rolling_mean_runner(const i64 rep_idx,
@@ -387,13 +374,12 @@ int sdsge_mc_rolling_mean_runner(const i64 rep_idx,
                                  i64 *SDSGE_RESTRICT int_out, const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_rolling_mean_step_ctx *config = ctx;
   const arena_offset in_off = sdsge_mc_transform_arena_offset(
       SDSGE_MC_TRANSFORM_ROLLING_MEAN, config->n, config->p, 0, config->window);
-  const i64 status =
-      sdsge_rolling_mean(float_in_work, config->n, config->p, config->window,
-                         float_in_work + in_off.foffset[0], float_out);
-  return sdsge_mc_transform_status(status, int_out);
+  return sdsge_rolling_mean(float_in_work, config->n, config->p, config->window,
+                            float_in_work + in_off.foffset[0], float_out);
 }
 
 int sdsge_mc_rolling_var_runner(const i64 rep_idx,
@@ -403,13 +389,13 @@ int sdsge_mc_rolling_var_runner(const i64 rep_idx,
                                 i64 *SDSGE_RESTRICT int_out, const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_rolling_var_step_ctx *config = ctx;
   const arena_offset in_off = sdsge_mc_transform_arena_offset(
       SDSGE_MC_TRANSFORM_ROLLING_VAR, config->n, config->p, 0, config->window);
-  const i64 status = sdsge_rolling_var(
-      float_in_work, config->n, config->p, config->window, config->ddof,
-      float_in_work + in_off.foffset[0], float_out);
-  return sdsge_mc_transform_status(status, int_out);
+  return sdsge_rolling_var(float_in_work, config->n, config->p, config->window,
+                           config->ddof, float_in_work + in_off.foffset[0],
+                           float_out);
 }
 
 int sdsge_mc_rolling_std_runner(const i64 rep_idx,
@@ -419,13 +405,13 @@ int sdsge_mc_rolling_std_runner(const i64 rep_idx,
                                 i64 *SDSGE_RESTRICT int_out, const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_rolling_std_step_ctx *config = ctx;
   const arena_offset in_off = sdsge_mc_transform_arena_offset(
       SDSGE_MC_TRANSFORM_ROLLING_STD, config->n, config->p, 0, config->window);
-  const i64 status = sdsge_rolling_std(
-      float_in_work, config->n, config->p, config->window, config->ddof,
-      float_in_work + in_off.foffset[0], float_out);
-  return sdsge_mc_transform_status(status, int_out);
+  return sdsge_rolling_std(float_in_work, config->n, config->p, config->window,
+                           config->ddof, float_in_work + in_off.foffset[0],
+                           float_out);
 }
 
 int sdsge_mc_user_transform_runner(const i64 rep_idx,
@@ -436,14 +422,13 @@ int sdsge_mc_user_transform_runner(const i64 rep_idx,
                                    const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_user_transform_step_ctx *config = ctx;
 
   memset(float_out, 0xFF, config->n_out * config->p_out * sizeof(f64));
   const i64 status = config->fn(float_in_work, float_out, config->n_in,
                                 config->p_in, config->n_out, config->p_out);
 
-  return sdsge_mc_transform_status((status == SDSGE_TRANSFORM_SUCCESS)
-                                       ? SDSGE_TRANSFORM_SUCCESS
-                                       : SDSGE_TRANSFORM_CUSTOM_FAILED,
-                                   int_out);
+  return (status == SDSGE_TRANSFORM_SUCCESS) ? SDSGE_TRANSFORM_SUCCESS
+                                             : SDSGE_TRANSFORM_CUSTOM_FAILED;
 }

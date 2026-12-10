@@ -65,8 +65,7 @@ typedef struct {
   int status;
 } sdsge_mc_failure;
 
-/* Run statuses. A step states one in slot 1 of its int output lane, and the
- * runner records the same value in ``step_status_by_rep``.
+/* Run statuses. The runner records the same value in ``step_status_by_rep``.
  *
  * ``SDSGE_MC_NOT_RUN`` is the status of a step the runner declined to dispatch,
  * which a dependent reads to inherit the refusal. It is also what the status
