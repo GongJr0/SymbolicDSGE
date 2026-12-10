@@ -42,6 +42,7 @@ from .mc_constructs import (
 )
 
 NDF = NDArray[np.float64]
+NDI = NDArray[np.int64]
 
 #: Characters a step name may not contain. A step name is written into bundle
 #: member paths and prefixes its trace columns as ``{step}.{field}``, so path
@@ -166,21 +167,21 @@ class MCPipeline:
                 f"{status.name} ({status.value}): {status.message}"
             )
         failures = _resolve_failures(prep)
-
+        rr = native_res.retained_reps
         by_kind: dict[OpType, list[MCStep]] = {kind: [] for kind in OpType}
         for step in self.steps:
             by_kind[step.op_type].append(step)
 
-        datagen_result = _compile_datagen(by_kind[OpType.DATAGEN], prep, n_rep)
-        test_summaries = _compile_tests(by_kind[OpType.TEST], prep, n_rep)
+        datagen_result = _compile_datagen(by_kind[OpType.DATAGEN], prep, n_rep, rr)
+        test_summaries = _compile_tests(by_kind[OpType.TEST], prep, n_rep, rr)
         regression_summaries = _compile_regressions(
-            by_kind[OpType.REGRESSION], prep, n_rep
+            by_kind[OpType.REGRESSION], prep, n_rep, rr
         )
         payload_columns = _resolve_payloads(by_kind[OpType.TRANSFORM], prep)
-        filter_outputs = _compile_filters(by_kind[OpType.FILTER], prep, n_rep)
-        smoother_outputs = _compile_smoothers(by_kind[OpType.SMOOTHER], prep, n_rep)
+        filter_outputs = _compile_filters(by_kind[OpType.FILTER], prep, n_rep, rr)
+        smoother_outputs = _compile_smoothers(by_kind[OpType.SMOOTHER], prep, n_rep, rr)
         estimation_outputs = _compile_estimations(
-            by_kind[OpType.ESTIMATION], prep, n_rep
+            by_kind[OpType.ESTIMATION], prep, n_rep, rr
         )
 
         step_names = tuple(step.name for step in prep.steps)
@@ -223,8 +224,7 @@ class MCPipeline:
         meta = MCMeta(
             n_rep=n_rep,
             n_retained_by_step={
-                name: int(arena.retained_reps.size)
-                for name, arena in prep.allocation.steps.items()
+                n: int(native_res.retained_reps[n].size) for n in step_names
             },
             elapsed_s=elapsed_s,
             step_elapsed_s=step_elapsed_s,
@@ -373,6 +373,7 @@ def _compile_tests(
     test_steps: Sequence[MCStep],
     lowered: LoweredMCRun,
     n_rep: int,
+    retained_reps: dict[str, NDI],
 ) -> dict[str, MCTestResult]:
     summaries: dict[str, MCTestResult] = {}
     arenas = lowered.allocation.steps
@@ -383,6 +384,8 @@ def _compile_tests(
         layout = lowered.plan[name].out_fields
         arena = arenas[name]
         spec = metas[name]
+        rr = retained_reps[step.name]
+        n_retained = int(rr.size)
 
         status = arena.int_retained[:, layout["status"].offset]
         statistic = _read_float_field(arena, layout, "statistic")
@@ -394,9 +397,9 @@ def _compile_tests(
             pval_method=spec.pval_method,
             alpha=spec.alpha,
             statistic_trace=statistic,
-            n_retained=arena.retained_reps.size,
+            n_retained=n_retained,
             n_rep=n_rep,
-            retained_reps=arena.retained_reps,
+            retained_reps=rr,
             _raw_status=status,
         )
     return summaries
@@ -431,14 +434,18 @@ def _datagen_names(
 
 
 def _compile_datagen(
-    datagen_steps: Sequence[MCStep], lowered: LoweredMCRun, n_rep: int
+    datagen_steps: Sequence[MCStep],
+    lowered: LoweredMCRun,
+    n_rep: int,
+    retained_reps: dict[str, NDI],
 ) -> dict[str, MCDataGenResult]:
     """Read each datagen step's retained fields out of its arena."""
     results: dict[str, MCDataGenResult] = {}
     for step in datagen_steps:
         layout = lowered.plan[step.name].out_fields
         arena = lowered.allocation.steps[step.name]
-        n_retained = int(arena.retained_reps.size)
+        rr = retained_reps[step.name]
+        n_retained = int(rr.size)
 
         def read(field: str, width: int) -> NDF:
             if not _has_field(layout, field):
@@ -459,7 +466,7 @@ def _compile_datagen(
         results[step.name] = MCDataGenResult(
             n_rep=n_rep,
             n_retained=n_retained,
-            retained_reps=arena.retained_reps,
+            retained_reps=rr,
             var_names=var_names,
             X=read("states", len(var_names)),
             shock_names=shock_names,
@@ -472,7 +479,11 @@ def _compile_datagen(
 
 
 def _build_filter_result(
-    step: MCStep, arena: StepArenas, layout: Mapping[str, FieldLayout], n_rep: int
+    step: MCStep,
+    arena: StepArenas,
+    layout: Mapping[str, FieldLayout],
+    n_rep: int,
+    retained_reps: dict[str, NDI],
 ) -> MCFilterResult:
     mode = _filter_mode(step)
 
@@ -503,10 +514,11 @@ def _build_filter_result(
         x1_filt = None
         x2_filt = None
 
+    rr = retained_reps[step.name]
     return MCFilterResult(
         n_rep=n_rep,
-        n_retained=arena.retained_reps.size,
-        retained_reps=arena.retained_reps,
+        n_retained=rr.size,
+        retained_reps=rr,
         mode=FilterMode(mode),
         x_pred=x_pred,
         x_filt=x_filt,
@@ -527,7 +539,10 @@ def _build_filter_result(
 
 
 def _compile_filters(
-    filter_steps: Sequence[MCStep], lowered: LoweredMCRun, n_rep: int
+    filter_steps: Sequence[MCStep],
+    lowered: LoweredMCRun,
+    n_rep: int,
+    retained_reps: dict[str, NDI],
 ) -> dict[str, MCFilterResult]:
     """Read each filter step's retained fields out of its arena."""
     summaries: dict[str, MCFilterResult] = {}
@@ -537,12 +552,17 @@ def _compile_filters(
         name = step.name
         layout = lowered.plan[name].out_fields
         arena = arenas[name]
-        summaries[name] = _build_filter_result(step, arena, layout, n_rep)
+        summaries[name] = _build_filter_result(
+            step, arena, layout, n_rep, retained_reps
+        )
     return summaries
 
 
 def _compile_smoothers(
-    smoother_steps: Sequence[MCStep], lowered: LoweredMCRun, n_rep: int
+    smoother_steps: Sequence[MCStep],
+    lowered: LoweredMCRun,
+    n_rep: int,
+    retained_reps: dict[str, NDI],
 ) -> dict[str, MCSmootherResult]:
     """Read each smoother step's retained fields out of its arena."""
     summaries: dict[str, MCSmootherResult] = {}
@@ -553,7 +573,7 @@ def _compile_smoothers(
         mode = _filter_mode(step)
         layout = lowered.plan[name].out_fields
         arena = arenas[name]
-        fwd_res = _build_filter_result(step, arena, layout, n_rep)
+        fwd_res = _build_filter_result(step, arena, layout, n_rep, retained_reps)
         x_smooth = _read_float_field(arena, layout, "x_smooth")
         P_smooth = _read_float_field(arena, layout, "P_smooth")
         eps_smooth = _read_float_field(arena, layout, "eps_smooth")
@@ -592,6 +612,7 @@ def _compile_regressions(
     regression_steps: Sequence[MCStep],
     lowered: LoweredMCRun,
     n_rep: int,
+    retained_reps: dict[str, NDI],
 ) -> dict[str, MCRegressionResult]:
     summaries: dict[str, MCRegressionResult] = {}
     arenas = lowered.allocation.steps
@@ -602,6 +623,8 @@ def _compile_regressions(
         layout = lowered.plan[name].out_fields
         arena = arenas[name]
         spec = metas[name]
+        rr = retained_reps[step.name]
+        n_retained = int(rr.size)
 
         status = arena.int_retained[:, layout["status"].offset]
         coef_trace = _read_float_field(arena, layout, "coef")
@@ -620,8 +643,8 @@ def _compile_regressions(
             ssr_trace=ssr_trace,
             sst_trace=sst_trace,
             _se_trace=se_trace,
-            n_retained=arena.retained_reps.size,
-            retained_reps=arena.retained_reps,
+            n_retained=n_retained,
+            retained_reps=rr,
             n_rep=n_rep,
             n=spec.n,
             k=spec.k,
@@ -634,6 +657,7 @@ def _compile_estimations(
     estimation_steps: Sequence[MCStep],
     lowered: LoweredMCRun,
     n_rep: int,
+    retained_reps: dict[str, NDI],
 ) -> dict[str, MCEstimationResult]:
     summaries: dict[str, MCEstimationResult] = {}
     arenas = lowered.allocation.steps
@@ -644,12 +668,14 @@ def _compile_estimations(
         layout = lowered.plan[name].out_fields
         arena = arenas[name]
         meta = metas[name]
+        rr = retained_reps[step.name]
+        n_retained = int(rr.size)
         ints = arena.int_retained
 
         summaries[name] = MCEstimationResult(
             n_rep=n_rep,
-            n_retained=arena.retained_reps.size,
-            retained_reps=arena.retained_reps,
+            n_retained=n_retained,
+            retained_reps=rr,
             kind=meta["kind"],
             param_names=meta["param_names"],
             theta=_read_float_field(arena, layout, "params"),
