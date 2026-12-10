@@ -8,6 +8,62 @@
 static f64 *worker_float_lane(f64 *base, i64 worker_idx, i64 worker_stride);
 static i64 *worker_int_lane(i64 *base, i64 worker_idx, i64 worker_stride);
 
+static int valid_float_input_bindings(const sdsge_mc_runner_ctx *runner,
+                                      const i64 step_idx) {
+  const sdsge_mc_step_desc *step = runner->steps + step_idx;
+
+  for (i64 binding_idx = 0; binding_idx < step->n_float_input_bindings;
+       ++binding_idx) {
+    const sdsge_mc_float_input_binding *binding =
+        step->float_input_bindings + binding_idx;
+    if (binding->source_step_idx >= step_idx || binding->n_rows < 0 ||
+        binding->n_columns < 0 || binding->target_offset < 0 ||
+        binding->target_row_stride < 0 ||
+        binding->target_row_stride < binding->n_columns ||
+        (binding->n_rows > 0 &&
+         binding->target_offset +
+                 (binding->n_rows - 1) * binding->target_row_stride +
+                 binding->n_columns >
+             step->float_in_work_worker_stride)) {
+      return 0;
+    }
+    if (binding->n_rows == 0 || binding->n_columns == 0 ||
+        binding->source_step_idx == -1) {
+      continue;
+    }
+
+    if (binding->source_offset < 0 || binding->source_row_stride <= 0 ||
+        binding->row_start < 0 || binding->columns == NULL) {
+      return 0;
+    }
+    i64 max_column = 0;
+    for (i64 column = 0; column < binding->n_columns; ++column) {
+      const i64 source_column = binding->columns[column];
+      if (source_column < 0 || source_column >= binding->source_row_stride) {
+        return 0;
+      }
+      if (source_column > max_column) {
+        max_column = source_column;
+      }
+    }
+    if (binding->source_step_idx < -1) {
+      if (binding->static_source == NULL || binding->static_rep_stride < 0) {
+        return 0;
+      }
+      continue;
+    }
+    const sdsge_mc_step_desc *source = runner->steps + binding->source_step_idx;
+    if (binding->source_offset +
+            (binding->row_start + binding->n_rows - 1) *
+                binding->source_row_stride +
+            max_column >=
+        source->float_live_out_worker_stride) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
 static int valid_runner(const sdsge_mc_runner_ctx *runner) {
   if (runner == NULL || runner->steps == NULL ||
       runner->step_status_by_rep == NULL ||
@@ -48,13 +104,16 @@ static int valid_runner(const sdsge_mc_runner_ctx *runner) {
         (step->int_live_out_worker_stride > 0 && step->int_live_out == NULL)) {
       return 0;
     }
+    if (!valid_float_input_bindings(runner, step_idx)) {
+      return 0;
+    }
   }
   return 1;
 }
 
-static int materialize_step_inputs(const sdsge_mc_runner_ctx *runner,
-                                   const i64 step_idx, const i64 worker_idx,
-                                   const i64 rep_idx) {
+static void materialize_step_inputs(const sdsge_mc_runner_ctx *runner,
+                                    const i64 step_idx, const i64 worker_idx,
+                                    const i64 rep_idx) {
   const sdsge_mc_step_desc *step = runner->steps + step_idx;
   f64 *target = worker_float_lane(step->float_in_work, worker_idx,
                                   step->float_in_work_worker_stride);
@@ -63,16 +122,6 @@ static int materialize_step_inputs(const sdsge_mc_runner_ctx *runner,
        ++binding_idx) {
     const sdsge_mc_float_input_binding *binding =
         step->float_input_bindings + binding_idx;
-    if (binding->n_rows < 0 || binding->n_columns < 0 ||
-        binding->target_offset < 0 || binding->target_row_stride < 0 ||
-        binding->target_row_stride < binding->n_columns ||
-        (binding->n_rows > 0 &&
-         binding->target_offset +
-                 (binding->n_rows - 1) * binding->target_row_stride +
-                 binding->n_columns >
-             step->float_in_work_worker_stride)) {
-      return SDSGE_MC_RUN_BAD_ARG;
-    }
     if (binding->n_rows == 0 || binding->n_columns == 0) {
       continue;
     }
@@ -87,31 +136,15 @@ static int materialize_step_inputs(const sdsge_mc_runner_ctx *runner,
       continue;
     }
 
-    if (binding->source_offset < 0 || binding->source_row_stride <= 0 ||
-        binding->row_start < 0 ||
-        (binding->n_columns > 0 && binding->columns == NULL)) {
-      return SDSGE_MC_RUN_BAD_ARG;
-    }
     const f64 *source_lane;
     if (binding->source_step_idx < -1) {
-      if (binding->static_source == NULL || binding->static_rep_stride < 0) {
-        return SDSGE_MC_RUN_BAD_ARG;
-      }
       source_lane = binding->static_source + binding->source_offset;
       if (binding->static_batched) {
         source_lane += rep_idx * binding->static_rep_stride;
       }
     } else {
-      if (binding->source_step_idx >= step_idx) {
-        return SDSGE_MC_RUN_BAD_ARG;
-      }
       const sdsge_mc_step_desc *source =
           runner->steps + binding->source_step_idx;
-      if (binding->source_offset + (binding->row_start + binding->n_rows - 1) *
-                                       binding->source_row_stride >=
-          source->float_live_out_worker_stride) {
-        return SDSGE_MC_RUN_BAD_ARG;
-      }
       source_lane = worker_float_lane(source->float_live_out, worker_idx,
                                       source->float_live_out_worker_stride) +
                     binding->source_offset;
@@ -122,36 +155,33 @@ static int materialize_step_inputs(const sdsge_mc_runner_ctx *runner,
       f64 *target_row =
           target + binding->target_offset + row * binding->target_row_stride;
       for (i64 column = 0; column < binding->n_columns; ++column) {
-        const i64 source_column = binding->columns[column];
-        if (source_column < 0 || source_column >= binding->source_row_stride) {
-          return SDSGE_MC_RUN_BAD_ARG;
-        }
-        target_row[column] = source_row[source_column];
+        target_row[column] = source_row[binding->columns[column]];
       }
     }
   }
-  return SDSGE_MC_RUN_OK;
 }
 
 static int halt_requested(const sdsge_mc_runner_ctx *runner) {
-  int requested;
-#pragma omp critical(sdsge_mc_halt)
-  {
-    requested = runner->halt != 0;
-  }
-  return requested;
+  i64 halt;
+#pragma omp atomic read
+  halt = runner->halt;
+  return halt != 0;
 }
 
+/* Only the worker that flips ``halt`` writes ``halt_failure``, which nothing
+ * reads before the parallel region ends. */
 static void record_halt(sdsge_mc_runner_ctx *runner, const i64 rep_idx,
                         const i64 step_idx, const int status) {
-#pragma omp critical(sdsge_mc_halt)
+  i64 prev;
+#pragma omp atomic capture
   {
-    if (runner->halt == 0) {
-      runner->halt_failure.rep_idx = rep_idx;
-      runner->halt_failure.step_idx = step_idx;
-      runner->halt_failure.status = status;
-      runner->halt = 1;
-    }
+    prev = runner->halt;
+    runner->halt = 1;
+  }
+  if (prev == 0) {
+    runner->halt_failure.rep_idx = rep_idx;
+    runner->halt_failure.step_idx = step_idx;
+    runner->halt_failure.status = status;
   }
 }
 
@@ -228,9 +258,9 @@ static void compact_retained(const sdsge_mc_runner_ctx *runner,
   i64 dest = next_row[0];
 
   for (i64 block = 1; block < n_workers; ++block) {
-    const i64 base = sdsge_mc_retained_below(
-        block_lo(block, n_workers, runner->n_rep), step->n_retain,
-        runner->n_rep);
+    const i64 base =
+        sdsge_mc_retained_below(block_lo(block, n_workers, runner->n_rep),
+                                step->n_retain, runner->n_rep);
     const i64 count = next_row[block * runner->n_steps] - base;
     if (dest != base && count > 0) {
       if (step->float_retained_stride > 0) {
@@ -324,40 +354,33 @@ int sdsge_mc_run(sdsge_mc_runner_ctx *runner) {
         const i64 has_failed_sources =
             sources_have_failed(runner, step, worker_idx);
         const int dispatch = !has_failed_sources;
-        int kernel_ran = 0;
         if (int_out != NULL) {
           int_out[0] = has_failed_sources;
         }
 
         if (dispatch) {
-          status =
-              materialize_step_inputs(runner, step_idx, worker_idx, rep_idx);
-          if (status == SDSGE_MC_RUN_OK) {
-            kernel_ran = 1;
-            status =
-                step->fn(rep_idx,
-                         worker_float_lane(step->float_in_work, worker_idx,
-                                           step->float_in_work_worker_stride),
-                         worker_float_lane(step->float_live_out, worker_idx,
-                                           step->float_live_out_worker_stride),
-                         worker_int_lane(step->int_in_work, worker_idx,
-                                         step->int_in_work_worker_stride),
-                         int_out, step->ctx);
-          }
+          materialize_step_inputs(runner, step_idx, worker_idx, rep_idx);
+          status = step->fn(rep_idx,
+                            worker_float_lane(step->float_in_work, worker_idx,
+                                              step->float_in_work_worker_stride),
+                            worker_float_lane(step->float_live_out, worker_idx,
+                                              step->float_live_out_worker_stride),
+                            worker_int_lane(step->int_in_work, worker_idx,
+                                            step->int_in_work_worker_stride),
+                            int_out, step->ctx);
         } else {
           status = SDSGE_MC_NOT_RUN;
         }
 
         /* Slot 1 is the kernel's to state, and it states one on every path out
-         * of ``fn``. A step the runner declined, or one whose bindings would
-         * not materialize, never reached ``fn`` and has stated nothing, while
-         * the live lane still holds whatever this worker last wrote there. The
-         * runner states those two itself.
+         * of ``fn``. A step the runner declined never reached ``fn`` and has
+         * stated nothing, while the live lane still holds whatever this worker
+         * last wrote there. The runner states that one itself.
          *
          * The record takes the same value regardless. It is what outlives the
          * replication: the live lane is the worker's, and the retained lane
          * exists only for a replication the plan chose to keep. */
-        if (!kernel_ran && step->int_live_out_worker_stride >= 2) {
+        if (!dispatch && step->int_live_out_worker_stride >= 2) {
           int_out[1] = status;
         }
         runner->step_status_by_rep[rep_idx * runner->n_steps + step_idx] =
@@ -396,5 +419,5 @@ int sdsge_mc_run(sdsge_mc_runner_ctx *runner) {
       compact_retained(runner, step_idx, n_workers);
     }
   }
-  return halt_requested(runner) ? SDSGE_MC_RUN_HALTED : SDSGE_MC_RUN_OK;
+  return runner->halt != 0 ? SDSGE_MC_RUN_HALTED : SDSGE_MC_RUN_OK;
 }

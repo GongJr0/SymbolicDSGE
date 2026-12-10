@@ -79,6 +79,7 @@ cdef extern from "runner.h":
 
     int sdsge_mc_run(sdsge_mc_runner_ctx *runner) noexcept nogil
     int SDSGE_MC_RUN_OK
+    int SDSGE_MC_RUN_BAD_ARG
 
 cdef extern from "retention.h":
     int64_t sdsge_mc_retained_rep(

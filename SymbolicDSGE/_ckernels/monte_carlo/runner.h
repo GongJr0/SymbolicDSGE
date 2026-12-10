@@ -112,7 +112,7 @@ typedef struct {
   i64 n_rep;
   i64 n_workers;
   int fail_fast;
-  volatile i64 halt;
+  i64 halt;
   sdsge_mc_failure halt_failure;
   i64 *step_status_by_rep;
   i64 *retained_next_row_by_worker;

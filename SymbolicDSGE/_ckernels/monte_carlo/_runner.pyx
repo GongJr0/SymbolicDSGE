@@ -1293,6 +1293,8 @@ def run(
         with nogil:
             status = sdsge_mc_run(&runner)
         stop_t = perf_counter()
+        if status == SDSGE_MC_RUN_BAD_ARG:
+            raise RuntimeError("Monte Carlo runner received malformed bindings.")
         for step_idx in range(n_steps):
             n_retain = descs[step_idx].n_retain
             kept = np.empty(n_retain, dtype=np.int64)
