@@ -48,7 +48,7 @@ __Returns:__
 | `#!python MCPipelineResult` | Aggregate container with test summaries, regression summaries, run metadata, and failures. |
 
 ???+ note "Step timings need verbosity 2"
-    `MCMeta.step_elapsed_s`, `step_counts`, and `step_failures` are populated only when the run is started with `verbosity=2`, since per-step profiling instruments the native loop. At lower verbosity they are empty mappings.
+    `MCMeta.step_elapsed_s`, and `step_counts` are populated only when the run is started with `verbosity=2`, since per-step profiling instruments the native loop. At lower verbosity they are empty mappings.
 
 ???+ warning "Serializable steps"
     Use the factories in `SymbolicDSGE.monte_carlo.step_factories` rather than hand-building `MCStep` objects when the pipeline needs to enter a `.sdsge` bundle.

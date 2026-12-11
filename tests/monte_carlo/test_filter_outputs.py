@@ -13,7 +13,6 @@ from typing import Callable
 import numpy as np
 import pytest
 
-from SymbolicDSGE._ckernels.monte_carlo._arenas import resolve_retention
 from SymbolicDSGE.core.solved_model import SolvedModel
 from SymbolicDSGE.filters.base import Filter
 from SymbolicDSGE.filters.filter import (
@@ -39,6 +38,8 @@ N_REP = 4
 #: A run that keeps a strict subset, so the two counts cannot be confused.
 PARTIAL_N_REP = 8
 PARTIAL_N_RETAIN = 3
+#: The evenly spaced replications retention keeps for 3 of 8.
+PARTIAL_RETAINED_REPS = [0, 3, 7]
 
 
 #: Every array field the linear and extended layouts open a buffer for, paired
@@ -390,11 +391,8 @@ def test_each_retained_entry_holds_the_replication_it_was_sampled_from(
 
     filt = _run(solved_post82, y, n_rep=n_rep, n_retain=n_retain).filter_outputs["filt"]
 
-    # Which replications get sampled is the allocator's rule, so it is asked
-    # rather than restated here, and what the result reports has to agree.
-    retained_reps, _ = resolve_retention(n_retain, n_rep)
-    np.testing.assert_array_equal(filt.retained_reps, retained_reps)
-    for idx, rep in enumerate(retained_reps):
+    np.testing.assert_array_equal(filt.retained_reps, PARTIAL_RETAINED_REPS)
+    for idx, rep in enumerate(PARTIAL_RETAINED_REPS):
         np.testing.assert_allclose(
             filt.x_filt[idx],
             LinearKalman().filter(solved_post82, y=y[rep]).x_filt,
@@ -640,10 +638,9 @@ def test_smoother_partial_retention(solved_post82: SolvedModel) -> None:
 
     sm = _smooth(solved_post82, y, n_rep=n_rep, n_retain=n_retain)
 
-    retained_reps, _ = resolve_retention(n_retain, n_rep)
     assert (sm.n_rep, sm.n_retained) == (n_rep, n_retain)
-    np.testing.assert_array_equal(sm.retained_reps, retained_reps)
-    for idx, rep in enumerate(retained_reps):
+    np.testing.assert_array_equal(sm.retained_reps, PARTIAL_RETAINED_REPS)
+    for idx, rep in enumerate(PARTIAL_RETAINED_REPS):
         np.testing.assert_allclose(
             sm.x_smooth[idx],
             LinearKalman().smooth(solved_post82, y=y[rep]).x_smooth,

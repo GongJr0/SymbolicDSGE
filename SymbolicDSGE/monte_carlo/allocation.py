@@ -237,20 +237,6 @@ def _field(shape: Shape, dtype: Any = float64) -> _FieldSpec:
     return _FieldSpec(shape, dtype)
 
 
-def _with_int_flags(fields: Mapping[str, _FieldSpec]) -> dict[str, _FieldSpec]:
-    """Close a field set with the int lane every native output carries.
-
-    The lane is unconditional and the same for every family: whether any source
-    failed, then this step's own status.  Naming it once here leaves each
-    resolver stating only the fields that belong to it.
-    """
-    return {
-        "has_failed_sources": _field((), int64),
-        "status": _field((), int64),
-        **fields,
-    }
-
-
 def _asize(values: tuple[int, int]) -> ArenaSize:
     return ArenaSize(*values)
 
@@ -740,7 +726,7 @@ def _resolve_datagen_fields(
                 "shocks": _field((T, model.compiled.n_exog)),
                 "observables": _field((T, n_obs)),
             }
-            return _with_int_flags(fields), o.simulation_output_offsets(
+            return fields, o.simulation_output_offsets(
                 model.policy.order,
                 model.compiled.n_var,
                 model.compiled.n_exog,
@@ -757,7 +743,7 @@ def _resolve_datagen_fields(
                 for field in ("states", "shocks", "observables")
             }
             fields = {field: _field(shape) for field, shape in shapes.items()}
-            return _with_int_flags(fields), o.raw_model_data_output_offsets(
+            return fields, o.raw_model_data_output_offsets(
                 _flat(shapes["states"]),
                 _flat(shapes["shocks"]),
                 _flat(shapes["observables"]),
@@ -829,7 +815,7 @@ def _resolve_filter_fields(
     mode = _filter_mode(step)
 
     fields = _filter_forward_fields(mode, T, n_obs, comp)
-    return _with_int_flags(fields), o.filter_output_offsets(
+    return fields, o.filter_output_offsets(
         mode,
         comp.n_state,
         comp.n_ctrl,
@@ -870,7 +856,7 @@ def _resolve_smoother_fields(
             }
         case _:
             raise ValueError(f"Unrecognized smoother mode {mode!r}.")
-    return _with_int_flags(fields), o.smoother_output_offsets(
+    return fields, o.smoother_output_offsets(
         mode,
         comp.n_state,
         comp.n_ctrl,
@@ -890,18 +876,14 @@ def _resolve_transform_fields(
         raise ValueError(f"Transform step {step.name!r} must have one source argument.")
     input_shape = _selected_source_shape(plans, steps, source_idx, step.source_args[0])
     shape = _transform_output_shape(step.step_type or "", input_shape, step.kwargs)
-    return _with_int_flags({"payload": _field(shape)}), o.transform_output_offsets(
-        shape[0], shape[1]
-    )
+    return {"payload": _field(shape)}, o.transform_output_offsets(shape[0], shape[1])
 
 
 def _resolve_payload_fields(
     step: MCStep,
 ) -> tuple[dict[str, _FieldSpec], o.ArenaOffset]:
     shape = _payload_shape(step.kwargs["value"])
-    return _with_int_flags({"payload": _field(shape)}), o.transform_output_offsets(
-        shape[0], shape[1]
-    )
+    return {"payload": _field(shape)}, o.transform_output_offsets(shape[0], shape[1])
 
 
 def _resolve_regression_fields(
@@ -940,14 +922,14 @@ def _resolve_regression_fields(
         "sst": _field(()),
         "se": _field((p,)),
     }
-    return _with_int_flags(fields), o.regression_output_offsets(
+    return fields, o.regression_output_offsets(
         str(step.kwargs.get("kind", DEFAULT_REGRESSION_KIND)), p
     )
 
 
 def _resolve_test_fields() -> tuple[dict[str, _FieldSpec], o.ArenaOffset]:
     """Return native diagnostic outputs, excluding post-loop p-values."""
-    return _with_int_flags({"statistic": _field(())}), o.diagnostic_output_offsets()
+    return {"statistic": _field(())}, o.diagnostic_output_offsets()
 
 
 def _resolve_estimation_fields(
@@ -971,4 +953,4 @@ def _resolve_estimation_fields(
         "cov_status": _field((), int64),
         "bk_violations": _field((), int64),
     }
-    return _with_int_flags(fields), o.estimation_output_offsets(n_theta)
+    return fields, o.estimation_output_offsets(n_theta)

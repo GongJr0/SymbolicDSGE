@@ -27,7 +27,7 @@ class NativeRunResult(NamedTuple):
     wall_elapsed_s: float
     step_elapsed_s_by_worker: NDF | None
     step_counts_by_worker: NDI | None
-    step_failures_by_worker: NDI | None
+    retained_reps: dict[str, NDI]
 
 class NativeStep:
     @property

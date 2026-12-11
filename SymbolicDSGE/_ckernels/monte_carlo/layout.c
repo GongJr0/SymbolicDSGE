@@ -29,12 +29,10 @@ arena_size sdsge_passthrough_arena_size(const i64 n, const i64 p) {
 arena_offset sdsge_raw_model_data_output_arena_offset(const i64 n_states,
                                                       const i64 n_shocks,
                                                       const i64 n_observables) {
-  arena_offset off = make_offset(3, 2);
+  arena_offset off = make_offset(3, 0);
   off.foffset[0] = n_states;                       // states
   off.foffset[1] = off.foffset[0] + n_shocks;      // shocks
   off.foffset[2] = off.foffset[1] + n_observables; // observables
-  off.ioffset[0] = 1;                              // bool(any_failed_sources)
-  off.ioffset[1] = 2;                              // status
   return off;
 }
 
@@ -43,7 +41,7 @@ arena_size sdsge_raw_model_data_output_arena_size(const i64 n_states,
                                                   const i64 n_observables) {
   const arena_offset off = sdsge_raw_model_data_output_arena_offset(
       n_states, n_shocks, n_observables);
-  return make_sizer(off.foffset[off.n_fbuf - 1], off.ioffset[off.n_ibuf - 1]);
+  return make_sizer(off.foffset[off.n_fbuf - 1], 0);
 }
 
 arena_offset sdsge_simulate_order1_arena_offset(const i64 n, const i64 k,
@@ -70,13 +68,10 @@ arena_size sdsge_simulate_order1_arena_size(const i64 n, const i64 k,
 arena_offset sdsge_simulate_order1_output_arena_offset(const i64 n, const i64 k,
                                                        const i64 T,
                                                        const i64 m) {
-  arena_offset off = make_offset(3, 2);
+  arena_offset off = make_offset(3, 0);
   off.foffset[0] = T * n;                  // states(T, n)
   off.foffset[1] = off.foffset[0] + T * k; // shocks(T, k)
-  off.foffset[2] =
-      off.foffset[1] + T * m; // observables(T, m), zero when unbuilt
-  off.ioffset[0] = 1;         // bool(any_failed_sources)
-  off.ioffset[1] = 2;         // status
+  off.foffset[2] = off.foffset[1] + T * m; // observables(T, m)
   return off;
 }
 
@@ -84,7 +79,7 @@ arena_size sdsge_simulate_order1_output_arena_size(const i64 n, const i64 k,
                                                    const i64 T, const i64 m) {
   const arena_offset off =
       sdsge_simulate_order1_output_arena_offset(n, k, T, m);
-  return make_sizer(off.foffset[off.n_fbuf - 1], off.ioffset[off.n_ibuf - 1]);
+  return make_sizer(off.foffset[off.n_fbuf - 1], 0);
 }
 
 arena_offset sdsge_simulate_order2_arena_offset(const i64 n_state,
@@ -162,7 +157,7 @@ arena_size sdsge_filter_linear_input_arena_size(const i64 n, const i64 m,
 
 arena_offset sdsge_filter_linear_output_arena_offset(const i64 n, const i64 m,
                                                      const i64 k, const i64 T) {
-  arena_offset off = make_offset(11, 2);
+  arena_offset off = make_offset(11, 0);
   off.foffset[0] = T * n;                      // x_pred(T, n)
   off.foffset[1] = off.foffset[0] + T * n;     // x_filt(T, n)
   off.foffset[2] = off.foffset[1] + T * n * n; // P_pred(T, n, n)
@@ -174,15 +169,13 @@ arena_offset sdsge_filter_linear_output_arena_offset(const i64 n, const i64 m,
   off.foffset[8] = off.foffset[7] + T * m * m; // S(T, m, m)
   off.foffset[9] = off.foffset[8] + T * k;     // eps_hat(T, k)
   off.foffset[10] = off.foffset[9] + 1;        // loglik
-  off.ioffset[0] = 1;                          // bool(any_failed_sources)
-  off.ioffset[1] = 2;                          // status
   return off;
 }
 
 arena_size sdsge_filter_linear_output_arena_size(const i64 n, const i64 m,
                                                  const i64 k, const i64 T) {
   const arena_offset off = sdsge_filter_linear_output_arena_offset(n, m, k, T);
-  return make_sizer(off.foffset[off.n_fbuf - 1], off.ioffset[off.n_ibuf - 1]);
+  return make_sizer(off.foffset[off.n_fbuf - 1], 0);
 }
 
 arena_offset sdsge_smoother_linear_input_arena_offset(const i64 n, const i64 m,
@@ -199,7 +192,7 @@ arena_size sdsge_smoother_linear_input_arena_size(const i64 n, const i64 m,
 arena_offset sdsge_smoother_linear_output_arena_offset(const i64 n, const i64 m,
                                                        const i64 k,
                                                        const i64 T) {
-  arena_offset off = make_offset(14, 2);
+  arena_offset off = make_offset(14, 0);
   // Filter out (kf_outputs)
   off.foffset[0] = T * n;                      // x_pred(T, n)
   off.foffset[1] = off.foffset[0] + T * n;     // x_filt(T, n)
@@ -217,10 +210,6 @@ arena_offset sdsge_smoother_linear_output_arena_offset(const i64 n, const i64 m,
   off.foffset[11] = off.foffset[10] + T * n;     // x_smooth(T, n)
   off.foffset[12] = off.foffset[11] + T * n * n; // P_smooth(T, n, n)
   off.foffset[13] = off.foffset[12] + T * k;     // eps_smooth(T, k)
-                                                 //
-  // Status and meta
-  off.ioffset[0] = 1; // bool(any_failed_sources)
-  off.ioffset[1] = 2; // status
   return off;
 }
 
@@ -228,7 +217,7 @@ arena_size sdsge_smoother_linear_output_arena_size(const i64 n, const i64 m,
                                                    const i64 k, const i64 T) {
   const arena_offset off =
       sdsge_smoother_linear_output_arena_offset(n, m, k, T);
-  return make_sizer(off.foffset[off.n_fbuf - 1], off.ioffset[off.n_ibuf - 1]);
+  return make_sizer(off.foffset[off.n_fbuf - 1], 0);
 }
 
 arena_offset sdsge_filter_extended_input_arena_offset(const i64 n, const i64 m,
@@ -339,7 +328,7 @@ arena_offset sdsge_filter_unscented_output_arena_offset(const i64 n_state,
                                                         const i64 n_exog,
                                                         const i64 n_obs,
                                                         const i64 T) {
-  arena_offset off = make_offset(15, 2);
+  arena_offset off = make_offset(15, 0);
   const i64 n_var = n_state + n_ctrl;
   const i64 nz = 2 * n_state;
   off.foffset[0] = T * n_var;                          // x_pred(T, n_var)
@@ -357,8 +346,6 @@ arena_offset sdsge_filter_unscented_output_arena_offset(const i64 n_state,
   off.foffset[12] = off.foffset[11] + T * n_state;     // x2_pred(T, n_state)
   off.foffset[13] = off.foffset[12] + T * n_state;     // x1_filt(T, n_state)
   off.foffset[14] = off.foffset[13] + T * n_state;     // x2_filt(T, n_state)
-  off.ioffset[0] = 1; // bool(any_failed_sources)
-  off.ioffset[1] = 2; // status
   return off;
 }
 
@@ -369,7 +356,7 @@ arena_size sdsge_filter_unscented_output_arena_size(const i64 n_state,
                                                     const i64 T) {
   const arena_offset off = sdsge_filter_unscented_output_arena_offset(
       n_state, n_ctrl, n_exog, n_obs, T);
-  return make_sizer(off.foffset[off.n_fbuf - 1], off.ioffset[off.n_ibuf - 1]);
+  return make_sizer(off.foffset[off.n_fbuf - 1], 0);
 }
 
 arena_offset
@@ -393,7 +380,7 @@ arena_offset sdsge_smoother_unscented_output_arena_offset(const i64 n_state,
                                                           const i64 n_exog,
                                                           const i64 n_obs,
                                                           const i64 T) {
-  arena_offset off = make_offset(20, 2);
+  arena_offset off = make_offset(20, 0);
   const i64 n_var = n_state + n_ctrl;
   const i64 nz = 2 * n_state;
 
@@ -419,10 +406,6 @@ arena_offset sdsge_smoother_unscented_output_arena_offset(const i64 n_state,
   off.foffset[17] = off.foffset[16] + T * n_var;   // x_smooth(T, n_var)
   off.foffset[18] = off.foffset[17] + T * nz * nz; // P_smooth(T, nz, nz)
   off.foffset[19] = off.foffset[18] + T * n_exog;  // eps_smooth(T, n_exog)
-
-  // Status and meta
-  off.ioffset[0] = 1; // bool(any_failed_sources)
-  off.ioffset[1] = 2; // status
   return off;
 }
 
@@ -433,7 +416,7 @@ arena_size sdsge_smoother_unscented_output_arena_size(const i64 n_state,
                                                       const i64 T) {
   const arena_offset off = sdsge_smoother_unscented_output_arena_offset(
       n_state, n_ctrl, n_exog, n_obs, T);
-  return make_sizer(off.foffset[off.n_fbuf - 1], off.ioffset[off.n_ibuf - 1]);
+  return make_sizer(off.foffset[off.n_fbuf - 1], 0);
 }
 
 /* from tests.c */
@@ -453,16 +436,14 @@ arena_size sdsge_mc_diag_sample_arena_size(const i64 n, const i64 q,
 }
 
 arena_offset sdsge_mc_diag_output_arena_offset(void) {
-  arena_offset off = make_offset(1, 2);
+  arena_offset off = make_offset(1, 0);
   off.foffset[0] = 1; // statistic
-  off.ioffset[0] = 1; // bool(any_failed_sources)
-  off.ioffset[1] = 2; // status
   return off;
 }
 
 arena_size sdsge_mc_diag_output_arena_size(void) {
   const arena_offset off = sdsge_mc_diag_output_arena_offset();
-  return make_sizer(off.foffset[off.n_fbuf - 1], off.ioffset[off.n_ibuf - 1]);
+  return make_sizer(off.foffset[off.n_fbuf - 1], 0);
 }
 
 arena_offset sdsge_mc_diag_design_arena_offset(const i64 n, const i64 m,
@@ -563,21 +544,19 @@ arena_size sdsge_mc_regression_arena_size(const i64 kind, const i64 n,
 
 arena_offset sdsge_mc_regression_output_arena_offset(const i64 kind,
                                                      const i64 p) {
-  arena_offset off = make_offset(4, 2);
+  arena_offset off = make_offset(4, 0);
   const int with_se =
       sdsge_mc_regression_reports_se((sdsge_mc_regression_kind)kind);
   off.foffset[0] = p;                                  // coef(p)
   off.foffset[1] = off.foffset[0] + 1;                 // ssr
   off.foffset[2] = off.foffset[1] + 1;                 // sst
   off.foffset[3] = off.foffset[2] + (with_se ? p : 0); // se(p), or nothing
-  off.ioffset[0] = 1; // bool(any_failed_sources)
-  off.ioffset[1] = 2; // status
   return off;
 }
 
 arena_size sdsge_mc_regression_output_arena_size(const i64 kind, const i64 p) {
   const arena_offset off = sdsge_mc_regression_output_arena_offset(kind, p);
-  return make_sizer(off.foffset[off.n_fbuf - 1], off.ioffset[off.n_ibuf - 1]);
+  return make_sizer(off.foffset[off.n_fbuf - 1], 0);
 }
 
 /* from transforms.c */
@@ -585,22 +564,29 @@ arena_size sdsge_mc_regression_output_arena_size(const i64 kind, const i64 p) {
  * added to the enum without a width here fails the build under -Wswitch. */
 static i64 sdsge_mc_transform_scratch(const sdsge_mc_transform_kind kind,
                                       const i64 p, const i64 order) {
+  i64 n = 0;
   switch (kind) {
   case SDSGE_MC_TRANSFORM_STANDARDIZE:
-    return 2 * p; // mean(p), inv_std(p)
+    n = 2 * p; // mean(p), inv_std(p)
+    break;
   case SDSGE_MC_TRANSFORM_LOG:
-    return 0; // takes none
+    n = 0; // takes none
+    break;
   case SDSGE_MC_TRANSFORM_LOG_DIFF:
-    return p; // previous(p)
+    n = p; // previous(p)
+    break;
   case SDSGE_MC_TRANSFORM_DIFF:
-    return order * p; // one previous level per order
+    n = order * p; // one previous level per order
+    break;
   case SDSGE_MC_TRANSFORM_ROLLING_MEAN:
-    return p; // sum(p)
+    n = p; // sum(p)
+    break;
   case SDSGE_MC_TRANSFORM_ROLLING_VAR:
   case SDSGE_MC_TRANSFORM_ROLLING_STD:
-    return 2 * p; // mean(p), m2(p)
+    n = 2 * p; // mean(p), m2(p)
+    break;
   }
-  return 0;
+  return (n > 0) ? n : 0;
 }
 
 arena_offset sdsge_mc_transform_arena_offset(const i64 kind, const i64 n,
@@ -652,10 +638,8 @@ i64 sdsge_mc_transform_output_rows(const i64 kind, const i64 n, const i64 order,
 
 arena_offset sdsge_mc_transform_output_arena_offset(const i64 rows,
                                                     const i64 p) {
-  arena_offset off = make_offset(1, 2);
+  arena_offset off = make_offset(1, 0);
   off.foffset[0] = rows * p; // payload(rows, p)
-  off.ioffset[0] = 1;        // bool(any_failed_sources)
-  off.ioffset[1] = 2;        // status
   return off;
 }
 
@@ -692,19 +676,17 @@ arena_size sdsge_mc_estim_step_input_arena_size(
 }
 
 arena_offset sdsge_mc_estim_step_output_arena_offset(i64 n_theta) {
-  arena_offset off = make_offset(4, 6);
+  arena_offset off = make_offset(4, 4);
 
   off.foffset[0] = n_theta;                            // params
   off.foffset[1] = off.foffset[0] + n_theta * n_theta; // vcov
   off.foffset[2] = off.foffset[1] + 1;                 // logpost
   off.foffset[3] = off.foffset[2] + 1;                 // logprior
 
-  off.ioffset[0] = 1;                  // bool(any_failed_sources)
-  off.ioffset[1] = off.ioffset[0] + 1; // status
-  off.ioffset[2] = off.ioffset[1] + 1; // nfev
-  off.ioffset[3] = off.ioffset[2] + 1; // nit
-  off.ioffset[4] = off.ioffset[3] + 1; // cov_status
-  off.ioffset[5] = off.ioffset[4] + 1; // bk_violations
+  off.ioffset[0] = 1;                  // nfev
+  off.ioffset[1] = off.ioffset[0] + 1; // nit
+  off.ioffset[2] = off.ioffset[1] + 1; // cov_status
+  off.ioffset[3] = off.ioffset[2] + 1; // bk_violations
 
   return off;
 }

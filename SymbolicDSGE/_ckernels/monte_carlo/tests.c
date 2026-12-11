@@ -17,16 +17,6 @@ static arena_size sdsge_mc_wald_work(const sdsge_mc_wald_kind kind, const i64 n,
   return make_sizer(0, 0);
 }
 
-/* ``int_out`` is the whole lane: slot 0 belongs to the runner, slot 1 to this
- * step. Taking the lane rather than the slot keeps the NULL test meaningful for
- * a step whose output declares no int lane at all. */
-static int sdsge_mc_test_status(const int status, i64 *SDSGE_RESTRICT int_out) {
-  if (int_out != NULL) {
-    int_out[1] = status;
-  }
-  return status;
-}
-
 int sdsge_mc_wald_test_runner(const i64 rep_idx,
                               f64 *SDSGE_RESTRICT float_in_work,
                               f64 *SDSGE_RESTRICT float_out,
@@ -57,7 +47,7 @@ int sdsge_mc_wald_test_runner(const i64 rep_idx,
         config->bandwidth_mode, config->manual_bandwidth, arena, int_work,
         float_out);
   }
-  return sdsge_mc_test_status(status, int_out);
+  return status;
 }
 
 int sdsge_mc_ljung_box_test_runner(const i64 rep_idx,
@@ -73,9 +63,8 @@ int sdsge_mc_ljung_box_test_runner(const i64 rep_idx,
       config->n, 1, sdsge_lb_arena_size(config->n, config->lags));
   const f64 *x = float_in_work;
   f64 *arena = float_in_work + in_off.foffset[0];
-  const int status = sdsge_lb_stat(x, config->n, config->lags, arena,
-                                   arena + config->n, float_out);
-  return sdsge_mc_test_status(status, int_out);
+  return sdsge_lb_stat(x, config->n, config->lags, arena, arena + config->n,
+                       float_out);
 }
 
 int sdsge_mc_jarque_bera_test_runner(const i64 rep_idx,
@@ -87,8 +76,7 @@ int sdsge_mc_jarque_bera_test_runner(const i64 rep_idx,
   (void)rep_idx;
   (void)int_work;
   const sdsge_mc_jarque_bera_test_ctx *config = ctx;
-  return sdsge_mc_test_status(
-      sdsge_jb_stat(float_in_work, config->n, float_out), int_out);
+  return sdsge_jb_stat(float_in_work, config->n, float_out);
 }
 
 int sdsge_mc_breusch_pagan_test_runner(const i64 rep_idx,
@@ -115,9 +103,8 @@ int sdsge_mc_breusch_pagan_test_runner(const i64 rep_idx,
     }
   }
 
-  return sdsge_mc_test_status(
-      sdsge_bp_stat(eps, X_aug, config->n, p, config->robust, arena, float_out),
-      int_out);
+  return sdsge_bp_stat(eps, X_aug, config->n, p, config->robust, arena,
+                       float_out);
 }
 
 int sdsge_mc_breusch_godfrey_test_runner(const i64 rep_idx,
@@ -135,9 +122,8 @@ int sdsge_mc_breusch_godfrey_test_runner(const i64 rep_idx,
   const f64 *eps = float_in_work;
   f64 *X = float_in_work + in_off.foffset[0];
   f64 *arena = float_in_work + in_off.foffset[1];
-  return sdsge_mc_test_status(sdsge_bg_stat(eps, X, config->n, config->k,
-                                            config->lags, arena, float_out),
-                              int_out);
+  return sdsge_bg_stat(eps, X, config->n, config->k, config->lags, arena,
+                       float_out);
 }
 
 int sdsge_mc_cusum_test_runner(const i64 rep_idx,
@@ -153,8 +139,7 @@ int sdsge_mc_cusum_test_runner(const i64 rep_idx,
   const f64 *y = float_in_work;
   f64 *X = float_in_work + in_off.foffset[0];
   f64 *arena = float_in_work + in_off.foffset[1];
-  return sdsge_mc_test_status(
-      sdsge_cusum_stat(y, X, config->n, config->p, arena, float_out), int_out);
+  return sdsge_cusum_stat(y, X, config->n, config->p, arena, float_out);
 }
 
 int sdsge_mc_cusumsq_test_runner(const i64 rep_idx,
@@ -171,9 +156,8 @@ int sdsge_mc_cusumsq_test_runner(const i64 rep_idx,
   f64 *X = float_in_work + in_off.foffset[0];
   f64 *arena = float_in_work + in_off.foffset[1];
   i64 n_out;
-  return sdsge_mc_test_status(
-      sdsge_cusumsq_stat(y, X, config->n, config->p, &n_out, arena, float_out),
-      int_out);
+  return sdsge_cusumsq_stat(y, X, config->n, config->p, &n_out, arena,
+                            float_out);
 }
 
 int sdsge_mc_chow_test_runner(const i64 rep_idx,
@@ -189,8 +173,6 @@ int sdsge_mc_chow_test_runner(const i64 rep_idx,
   const f64 *y = float_in_work;
   f64 *X = float_in_work + in_off.foffset[0];
   f64 *arena = float_in_work + in_off.foffset[1];
-  return sdsge_mc_test_status(sdsge_chow_stat(y, X, config->n, config->p,
-                                              config->t_break, arena,
-                                              float_out),
-                              int_out);
+  return sdsge_chow_stat(y, X, config->n, config->p, config->t_break, arena,
+                         float_out);
 }

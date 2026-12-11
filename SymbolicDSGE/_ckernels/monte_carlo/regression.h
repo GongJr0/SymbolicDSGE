@@ -146,8 +146,7 @@ void sdsge_mc_elastic_net_gs_fit(
 
 /* Generic-runner adapters. ``float_in_work`` begins with staged X(n,p) and
  * y(n), followed by the fit kernel's scratch layout. ``float_out`` is
- * [coef(p), ssr, sst, se(p) for OLS], and ``int_out[0]`` receives status when
- * supplied. */
+ * [coef(p), ssr, sst, se(p) for OLS] */
 int sdsge_mc_ols_runner(i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
                         f64 *SDSGE_RESTRICT float_out,
                         i64 *SDSGE_RESTRICT int_work,
@@ -168,13 +167,15 @@ int sdsge_mc_lasso_gs_runner(i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
                              f64 *SDSGE_RESTRICT float_out,
                              i64 *SDSGE_RESTRICT int_work,
                              i64 *SDSGE_RESTRICT int_out, const void *ctx);
-int sdsge_mc_elastic_net_runner(
-    i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
-    f64 *SDSGE_RESTRICT float_out, i64 *SDSGE_RESTRICT int_work,
-    i64 *SDSGE_RESTRICT int_out, const void *ctx);
-int sdsge_mc_elastic_net_gs_runner(
-    i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
-    f64 *SDSGE_RESTRICT float_out, i64 *SDSGE_RESTRICT int_work,
-    i64 *SDSGE_RESTRICT int_out, const void *ctx);
+int sdsge_mc_elastic_net_runner(i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
+                                f64 *SDSGE_RESTRICT float_out,
+                                i64 *SDSGE_RESTRICT int_work,
+                                i64 *SDSGE_RESTRICT int_out, const void *ctx);
+int sdsge_mc_elastic_net_gs_runner(i64 rep_idx,
+                                   f64 *SDSGE_RESTRICT float_in_work,
+                                   f64 *SDSGE_RESTRICT float_out,
+                                   i64 *SDSGE_RESTRICT int_work,
+                                   i64 *SDSGE_RESTRICT int_out,
+                                   const void *ctx);
 
 #endif /* SDSGE_MC_REGRESSION_H */

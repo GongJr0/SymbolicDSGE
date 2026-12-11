@@ -35,8 +35,8 @@ typedef struct {
 /* One compiled pipeline step. All arena bases come from Cython-owned NumPy
  * arrays. Worker strides select the temporary row for the executing worker.
  * The runner calls ``fn`` with that row's input/work and live output lanes,
- * then copies those live lanes to a compact retained row when the replication
- * is selected by ``retained_row_by_rep``. */
+ * then copies those live lanes to a retained row when the step succeeded on a
+ * replication among the ``n_retain`` the plan keeps (see ``retention.h``). */
 typedef struct {
   sdsge_mc_step_fn fn;
   f64 *float_in_work;
@@ -45,7 +45,7 @@ typedef struct {
   i64 *int_live_out;
   f64 *float_retained;
   i64 *int_retained;
-  const i64 *retained_row_by_rep;
+  i64 n_retain;
   i64 float_in_work_worker_stride;
   i64 int_in_work_worker_stride;
   i64 float_live_out_worker_stride;
@@ -65,8 +65,7 @@ typedef struct {
   int status;
 } sdsge_mc_failure;
 
-/* Run statuses. A step states one in slot 1 of its int output lane, and the
- * runner records the same value in ``step_status_by_rep``.
+/* Run statuses. The runner records the same value in ``step_status_by_rep``.
  *
  * ``SDSGE_MC_NOT_RUN`` is the status of a step the runner declined to dispatch,
  * which a dependent reads to inherit the refusal. It is also what the status
@@ -87,21 +86,24 @@ typedef struct {
  * order, and holds the status of every step of every replication. It is the
  * only record that survives a replication the run did not retain, since the
  * live output lane belongs to the worker and the next replication overwrites
- * it. Replication-major is deliberate: a worker walks one row as it walks its
- * steps, and the static schedule gives it a contiguous block of rows, so two
- * workers share a cache line only at a block boundary.
+ * it.
  *
  * A replication failed if any entry in its row is not ``SDSGE_MC_RUN_OK``. The
  * first entry that is neither that nor ``SDSGE_MC_NOT_RUN`` is the failure that
  * originated; every ``SDSGE_MC_NOT_RUN`` after it is a step declined for
  * reading from one that failed.
  *
- * Before returning, the runner sets the retained float row of every step that
- * did not produce output to NAN, leaving the int row as the step and the runner
- * wrote it. A replication that never started wrote no int row either, and that
- * one is filled outright. When ``profile_steps`` is nonzero, each profiling
- * array has ``n_workers * n_steps`` entries in worker-major order, and only the
- * executing worker's row is written. */
+ * Each worker runs one contiguous range of replications and writes a step's
+ * retained rows from the index of the first kept replication in that range.
+ * On return, each step's retained rows are the kept replications it succeeded
+ * on, contiguous from row 0 in replication order.
+ * ``retained_next_row_by_worker`` holds the row each worker writes next, with
+ * ``n_workers * n_steps`` entries in worker-major order. The runner sets every
+ * entry it uses before writing.
+ *
+ * When ``profile_steps`` is nonzero, each profiling array has
+ * ``n_workers * n_steps`` entries in worker-major order, and only the executing
+ * worker's row is written. */
 
 typedef struct {
   const sdsge_mc_step_desc *steps;
@@ -109,13 +111,13 @@ typedef struct {
   i64 n_rep;
   i64 n_workers;
   int fail_fast;
-  volatile i64 halt;
+  i64 halt;
   sdsge_mc_failure halt_failure;
   i64 *step_status_by_rep;
+  i64 *retained_next_row_by_worker;
   int profile_steps;
   f64 *step_elapsed_s_by_worker;
   i64 *step_counts_by_worker;
-  i64 *step_failures_by_worker;
 } sdsge_mc_runner_ctx;
 
 int sdsge_mc_run(sdsge_mc_runner_ctx *runner);

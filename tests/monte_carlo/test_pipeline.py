@@ -31,6 +31,7 @@ from SymbolicDSGE.monte_carlo.mc_constructs import (
     report_mc_performance,
     report_mc_step_performance,
 )
+from SymbolicDSGE.regression import RegressionStatus
 from SymbolicDSGE.monte_carlo.step_factories import (
     add_payload_step,
     breusch_godfrey_test_step,
@@ -51,29 +52,13 @@ from SymbolicDSGE.monte_carlo.step_factories import (
     wald_test_step,
 )
 
-from SymbolicDSGE.regression.enums import RegressionStatus
-
 
 def _assert_output_plan(plan: StepBufferPlan, name: str, *fields) -> None:
-    """Assert a step's output layout from the fields that belong to it.
-
-    The int lane every native output carries is closed over here, the way
-    ``_with_int_flags`` closes it over in the resolvers, so a call site states
-    only its own fields and the two flags stay stated in one place.
-    """
-    named = [field_name for field_name, _, _ in fields]
-    assert not {"has_failed_sources", "status"}.intersection(
-        named
-    ), "The runner's int lane is supplied here, not named by the call site."
-
+    """Assert a step's output layout from the fields that belong to it."""
     float_offset = 0
     int_offset = 0
     layouts: dict[str, FieldLayout] = {}
-    for field_name, shape, dtype in (
-        *fields,
-        ("has_failed_sources", (), np.int64),
-        ("status", (), np.int64),
-    ):
+    for field_name, shape, dtype in fields:
         flat_count = int(np.prod(shape, dtype=np.intp)) if shape else 1
         # The layout carries the bare type the lane is keyed on, not a dtype
         # instance. They compare equal but hash apart, so spelling it the way
@@ -195,9 +180,9 @@ def test_ljung_box_pipeline_selects_column_and_aggregates_results(
     statistic = ljung_box(observables[:, 1], L=2, alpha=0.1).statistic
     expected = np.full(2, statistic, dtype=np.float64)
     np.testing.assert_allclose(out.statistic_traces["lb_b"], expected)
+    assert out.succeeded
     assert out.test_summaries["lb_b"].n_retained == 2
     assert out.test_summaries["lb_b"].df == np.float64(2.0)
-    assert out.test_summaries["lb_b"].status_trace == (TestStatus.OK,) * 2
 
 
 def test_ljung_box_pipeline_rejects_multi_column_inputs(mc_run, solved_test) -> None:
@@ -246,7 +231,6 @@ def test_jarque_bera_pipeline_selects_column_and_aggregates_results(
     np.testing.assert_allclose(out.statistic_traces["jb_a"], expected)
     assert out.succeeded
     assert out.test_summaries["jb_a"].df == 12
-    assert out.test_summaries["jb_a"].status_trace == (TestStatus.OK,) * 2
 
 
 def test_jarque_bera_pipeline_rejects_multi_column_inputs(mc_run, solved_test) -> None:
@@ -299,10 +283,9 @@ def test_breusch_pagan_pipeline_selects_columns_and_aggregates_results(
     )
     np.testing.assert_allclose(out.statistic_traces["bp"], expected)
     np.testing.assert_allclose(out.statistic_traces["robust_bp"], robust_expected)
+    assert out.succeeded
     assert out.test_summaries["bp"].df == 2
     assert out.test_summaries["robust_bp"].df == 2
-    assert out.test_status_traces["bp"] == (TestStatus.OK, TestStatus.OK)
-    assert out.test_status_traces["robust_bp"] == (TestStatus.OK, TestStatus.OK)
 
 
 def test_breusch_pagan_pipeline_supports_separate_residual_and_regressor_sources(
@@ -475,10 +458,7 @@ def test_breusch_pagan_pipeline_validates_residual_and_regressor_inputs(
         check_memory_availability=False,
         fail_fast=False,
     )
-    np.isnan(degenerate.statistic_traces["bp"]).all()
-    assert degenerate.test_summaries["bp"].status_trace == (
-        TestStatus.INSUFFICIENT_SAMPLES,
-    )
+    assert degenerate.failures[0].status_for("bp") == TestStatus.INSUFFICIENT_SAMPLES
 
     with pytest.raises(ValueError, match="matching row counts"):
         MCPipeline(
@@ -529,8 +509,8 @@ def test_breusch_godfrey_pipeline_selects_columns_and_aggregates_results(
 
     expected = np.full(2, breusch_godfrey(eps, X, lags=2).statistic, dtype=np.float64)
     np.testing.assert_allclose(out.statistic_traces["bg"], expected)
+    assert out.succeeded
     assert out.test_summaries["bg"].df == 2
-    assert out.test_status_traces["bg"] == (TestStatus.OK, TestStatus.OK)
 
 
 def test_breusch_godfrey_pipeline_validates_residual_and_regressor_inputs(
@@ -605,7 +585,7 @@ def test_cusum_pipeline_aggregates_results_with_nan_df(mc_run, solved_test) -> N
 
     expected = np.full(2, cusum(y, X).statistic, dtype=np.float64)
     np.testing.assert_allclose(out.statistic_traces["cs"], expected)
-    assert out.test_status_traces["cs"] == (TestStatus.OK, TestStatus.OK)
+    assert out.succeeded
     # CUSUM is parameter-free: the NaN df placeholder must survive aggregation
     # across replications (the metadata-equality check is NaN-aware).
     assert np.isnan(out.test_summaries["cs"].df)
@@ -634,7 +614,7 @@ def test_cusumsq_pipeline_aggregates_results(mc_run, solved_test) -> None:
 
     expected = np.full(2, cusumsq_test(y, X).statistic, dtype=np.float64)
     np.testing.assert_allclose(out.statistic_traces["csq"], expected)
-    assert out.test_status_traces["csq"] == (TestStatus.OK, TestStatus.OK)
+    assert out.succeeded
     # CUSUMSQ is parameterized by the recursive-residual count n = T - p, which
     # is identical across equal-shape replications and survives aggregation as
     # the shared df.
@@ -665,7 +645,7 @@ def test_chow_pipeline_aggregates_results(mc_run, solved_test) -> None:
 
     expected = np.full(2, chow(y, X, t_break=30).statistic, dtype=np.float64)
     np.testing.assert_allclose(out.statistic_traces["ch"], expected)
-    assert out.test_status_traces["ch"] == (TestStatus.OK, TestStatus.OK)
+    assert out.succeeded
     # Chow uses an F reference with df = (p, T - 2p), identical across
     # equal-shape replications and preserved through aggregation.
     assert out.test_summaries["ch"].df == (2, 60 - 2 * 2)
@@ -714,10 +694,7 @@ def test_pipeline_result_reports_overall_and_step_performance(
     assert out.meta.it_s > 0.0
     assert set(out.meta.step_elapsed_s) == {"datagen", "state_mean"}
     assert out.meta.step_counts == {"datagen": 2, "state_mean": 2}
-    assert out.meta.step_failures == {"datagen": 0, "state_mean": 0}
-    assert set(out.meta.step_it_s) == {"datagen", "state_mean"}
     assert set(out.meta.step_worker_it_s) == {"datagen", "state_mean"}
-    assert set(out.meta.step_wall_it_s) == {"datagen", "state_mean"}
 
     lines: list[str] = []
     report_mc_performance(out.meta, print_func=lines.append)
@@ -726,10 +703,10 @@ def test_pipeline_result_reports_overall_and_step_performance(
 
     lines.clear()
     out.report_step_performance(print_func=lines.append)
-    # Overall header, then an indented worker and wall it/s line per step.
+    # Overall header, then an indented worker it/s line per step.
     assert lines[0].startswith("MC run concluded successfully in ")
-    assert any("datagen" in line and "wall it/s." in line for line in lines)
-    assert any("state_mean" in line and "wall it/s." in line for line in lines)
+    assert any("datagen" in line and "worker it/s" in line for line in lines)
+    assert any("state_mean" in line and "worker it/s" in line for line in lines)
 
     lines.clear()
     report_mc_step_performance(out.meta, print_func=lines.append)
@@ -767,8 +744,8 @@ def test_pipeline_run_verbosity_controls_performance_output(
     mc_run(pipeline, reference, n_rep=2, verbosity=2)
     lines = capsys.readouterr().out.strip().splitlines()
     assert lines[0].startswith("MC run concluded successfully in ")
-    assert any("datagen" in line and "wall it/s." in line for line in lines)
-    assert any("state_mean" in line and "wall it/s." in line for line in lines)
+    assert any("datagen" in line and "worker it/s" in line for line in lines)
+    assert any("state_mean" in line and "worker it/s" in line for line in lines)
 
     with pytest.raises(ValueError, match="verbosity"):
         mc_run(pipeline, reference, n_rep=2, verbosity=3)
@@ -1076,6 +1053,7 @@ def test_regression_step_runs_ols_and_stores_result_payload(
     out = mc_run(pipeline, reference, n_rep=1)
 
     summary = out.regression_summaries["ols"]
+    assert out.succeeded
     assert out.test_summaries == {}
     assert summary.kind == "ols"
     assert summary.variables == ("Intercept", "x")
@@ -1085,7 +1063,49 @@ def test_regression_step_runs_ols_and_stores_result_payload(
         np.array([[0.0, 2.5]], dtype=np.float64),
         atol=1e-12,
     )
-    assert summary.status_trace == (RegressionStatus.OK,)
+
+
+def test_rank_deficient_regression_replications_are_failures_not_retained_rows(
+    mc_run, solved_test
+) -> None:
+    x = np.arange(1.0, 7.0, dtype=np.float64)
+    constant = np.full_like(x, 3.0)
+    # The middle replication's regressor is constant, which the intercept
+    # makes collinear.
+    observables = np.stack(
+        [
+            np.column_stack([1.0 + 2.0 * x, x]),
+            np.column_stack([x, constant]),
+            np.column_stack([3.0 - x, x]),
+        ]
+    )
+    pipeline = MCPipeline(
+        raw_model_data_step(observables=observables, observable_names=("y", "x")),
+        regression_step(
+            "ols",
+            y_source="datagen",
+            y_field="observables",
+            X_source="datagen",
+            X_field="observables",
+            y_column=0,
+            X_columns=[1],
+            variables=["x"],
+        ),
+    )
+
+    out = mc_run(pipeline, solved_test, n_rep=3, fail_fast=False)
+
+    summary = out.regression_summaries["ols"]
+    assert not out.succeeded
+    assert summary.n_retained == 2
+    np.testing.assert_array_equal(summary.retained_reps, [0, 2])
+    np.testing.assert_allclose(
+        summary.coef_trace, [[1.0, 2.0], [3.0, -1.0]], atol=1e-10
+    )
+    (failure,) = out.failures
+    assert failure.rep_idx == 1
+    assert set(failure.failures) == {"ols"}
+    assert failure.status_for("ols") == RegressionStatus.RANK_DEFICIENT
 
 
 def test_regression_step_runs_ridge_kind_and_aggregates_summary(
@@ -1202,9 +1222,6 @@ def test_regression_step_runs_elastic_net_kind_and_aggregates_summary(
     np.testing.assert_allclose(
         out.coefficient_traces["elastic_net"], expected_coef[None, :]
     )
-    assert out.regression_summaries["elastic_net"].status_trace == (
-        RegressionStatus.OK,
-    )
 
 
 def test_regression_step_runs_elastic_net_grid_search_kind(mc_run, solved_test) -> None:
@@ -1234,9 +1251,6 @@ def test_regression_step_runs_elastic_net_grid_search_kind(mc_run, solved_test) 
     out = mc_run(pipeline, reference, n_rep=1)
 
     assert out.coefficient_traces["elastic_net_gs"].shape == (1, 2)
-    assert out.regression_summaries["elastic_net_gs"].status_trace == (
-        RegressionStatus.OK,
-    )
 
 
 def test_regression_step_requires_single_response_column(mc_run, solved_test) -> None:

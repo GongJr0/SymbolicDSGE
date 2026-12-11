@@ -5,7 +5,6 @@ import pytest
 from scipy.stats import t
 
 from SymbolicDSGE._diag_tests.distributions import ReferenceDistribution
-from SymbolicDSGE._diag_tests.status import TestStatus
 from SymbolicDSGE.regression import (
     MCRegressionResult as ExportedMCRegressionResult,
 )
@@ -45,9 +44,6 @@ def _mc_regression_from_ols(results: tuple[OLSResult, ...]) -> MCRegressionResul
         n_rep=len(results),
         n=first.n,
         k=first.k,
-        _raw_status=np.asarray(
-            [int(result.status) for result in results], dtype=np.int_
-        ),
     )
 
 
@@ -385,42 +381,11 @@ def test_mc_regression_result_computes_vectorized_diagnostics() -> None:
     assert f_test.dist is ReferenceDistribution.F
     assert f_test.df == (np.float64(out.k), np.float64(out.n - out.k - 1))
     np.testing.assert_allclose(f_test.statistic_trace, out.F_stat_trace)
-    assert f_test.status_trace == (TestStatus.OK, TestStatus.OK)
 
     spec = out.to_spec()
     assert spec.meta["variables"] == ["const", "trend"]
-    assert MCRegressionResult.from_spec(spec).status_trace == (
-        RegressionStatus.OK,
-        RegressionStatus.OK,
-    )
-
-
-def test_mc_regression_result_falls_back_to_per_rep_se_for_rank_deficient_runs() -> (
-    None
-):
-    x = np.array(
-        [
-            [1.0, 1.0, 2.0],
-            [1.0, 2.0, 4.0],
-            [1.0, 3.0, 6.0],
-            [1.0, 4.0, 8.0],
-        ],
-        dtype=np.float64,
-    )
-    results = (
-        ols(x, np.array([1.0, 2.1, 2.9, 4.2], dtype=np.float64), intercept=False),
-        ols(x, np.array([0.8, 2.4, 3.2, 3.9], dtype=np.float64), intercept=False),
-    )
-
-    out = _mc_regression_from_ols(results)
-
-    assert out.status_trace == (
-        RegressionStatus.RANK_DEFICIENT,
-        RegressionStatus.RANK_DEFICIENT,
-    )
-    np.testing.assert_allclose(
-        out.se_trace,
-        np.vstack([result.se for result in results]),
+    np.testing.assert_array_equal(
+        MCRegressionResult.from_spec(spec).coef_trace, out.coef_trace
     )
 
 
@@ -467,7 +432,6 @@ def _mc_regression_trace(n_retained: int = 64, k: int = 2) -> MCRegressionResult
         n_rep=n_retained,
         n=50,
         k=k,
-        _raw_status=np.zeros(n_retained, dtype=np.int_),
     )
 
 

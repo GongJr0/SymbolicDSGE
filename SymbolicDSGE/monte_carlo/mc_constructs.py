@@ -32,8 +32,6 @@ from ..filters.filter import (
 from ..estimation.optimizers import Optimizer
 from ..estimation.results import MLEResult, MAPResult
 from .._diag_tests.result import MCTestResult
-from .._diag_tests.status import TestStatus
-from ..regression.enums import RegressionStatus
 from ..regression.result import MCRegressionResult
 from .spec import MCFailureMeta, SourceSpec, StepMeta, StepSpec
 
@@ -379,8 +377,6 @@ class MCMeta:
         run is started at the highest verbosity.
     step_counts : Mapping[str, int]
         Attempted calls by per-replication step.
-    step_failures : Mapping[str, int]
-        Collected failures by per-replication step.
     failed_steps : dict[str, int]
         Collected per-replication failures by step.
     """
@@ -394,21 +390,12 @@ class MCMeta:
     #: Per-replication step timings
     step_elapsed_s: Mapping[str, float] = dcf(default_factory=dict)
     step_counts: Mapping[str, int] = dcf(default_factory=dict)
-    step_failures: Mapping[str, int] = dcf(default_factory=dict)
     failed_steps: dict[str, int] = dcf(default_factory=dict)
 
     @property
     def it_s(self) -> float:
         """Replications attempted per replication loop second."""
         return _iterations_per_second(self.n_rep, self.elapsed_s)
-
-    @property
-    def step_it_s(self) -> Mapping[str, float]:
-        """Exclusive per-step throughput against accumulated worker seconds.
-
-        Alias for ``step_worker_it_s``.
-        """
-        return self.step_worker_it_s
 
     @property
     def step_worker_it_s(self) -> Mapping[str, float]:
@@ -419,14 +406,6 @@ class MCMeta:
                 elapsed_s,
             )
             for name, elapsed_s in self.step_elapsed_s.items()
-        }
-
-    @property
-    def step_wall_it_s(self) -> Mapping[str, float]:
-        """Per-step throughput against the replication loop's wall time."""
-        return {
-            name: _iterations_per_second(self.step_counts[name], self.elapsed_s)
-            for name in self.step_elapsed_s
         }
 
     @property
@@ -876,7 +855,6 @@ class MCEstimationResult:
         Number of iterations for each replication, shape ``(n_retained,)``.
     bk_violations : NDI
         Number of Blanchard-Kahn violations for each replication, shape ``(n_retained,)``.
-    status
     cov_status
     se
     """
@@ -896,14 +874,8 @@ class MCEstimationResult:
     nit: NDI
 
     bk_violations: NDI
-    _raw_status: NDI
     _raw_cov_status: NDI
     _optimizer_config: Mapping[str, Any]
-
-    @cached_property
-    def status(self) -> tuple[EstimStatus, ...]:
-        """Optimizer exit status for each retained replication."""
-        return tuple(EstimStatus(int(code)) for code in self._raw_status)
 
     @cached_property
     def cov_status(self) -> tuple[EstimStatus, ...]:
@@ -961,7 +933,7 @@ class MCEstimationResult:
             nfev=int(self.nfev[idx]),
             nit=int(self.nit[idx]),
             vcov=self.vcov[idx],
-            status=self.status[idx],
+            status=EstimStatus.OK,  # only OK replications are retained.
             cov_status=self.cov_status[idx],
             optimizer_config=config,
         )
@@ -1014,10 +986,8 @@ class MCPipelineResult:
     succeeded
     statistic_traces
     pval_traces
-    test_status_traces
     rejection_traces
     coefficient_traces
-    regression_status_traces
     """
 
     meta: MCMeta
@@ -1082,13 +1052,6 @@ class MCPipelineResult:
         }
 
     @property
-    def test_status_traces(self) -> Mapping[str, tuple[TestStatus, ...]]:
-        """Test status traces of the retained replications' test statistics for each test step."""
-        return {
-            name: summary.status_trace for name, summary in self.test_summaries.items()
-        }
-
-    @property
     def rejection_traces(self) -> Mapping[str, NDB]:
         """Boolean rejection traces of the retained replications' test statistics for each test step, based on the significance level."""
         return {
@@ -1101,16 +1064,6 @@ class MCPipelineResult:
         """Regression coefficient traces of the retained replications' regression results for each regression step."""
         return {
             name: summary.coef_trace
-            for name, summary in self.regression_summaries.items()
-        }
-
-    @property
-    def regression_status_traces(
-        self,
-    ) -> Mapping[str, tuple[RegressionStatus, ...]]:
-        """Regression status traces of the retained replications' regression results for each regression step."""
-        return {
-            name: summary.status_trace
             for name, summary in self.regression_summaries.items()
         }
 
@@ -1143,17 +1096,15 @@ def report_mc_step_performance(
     print_func: Callable[[str], None] = print,
 ) -> None:
     worker_rates = meta.step_worker_it_s
-    wall_rates = meta.step_wall_it_s
     print_func(
         f"MC run concluded {_conclusion_word(meta.failed_steps == {})} in {meta.elapsed_s:.2f}s with {meta.it_s:.2f} it/s."
     )
     print_func("Per-step Report:\n")
     for step_name in meta.step_elapsed_s:
         print_func(
-            f"\t{step_name}: {meta.step_failures[step_name]} failures, "
+            f"\t{step_name}: {meta.failed_steps.get(step_name, 0)} failures, "
             f"{worker_rates[step_name]:.2f} worker it/s "
-            f"({meta.step_elapsed_s[step_name]:.2f} worker-s), "
-            f"{wall_rates[step_name]:.2f} wall it/s."
+            f"({meta.step_elapsed_s[step_name]:.2f} worker-s)"
         )
 
 

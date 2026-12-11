@@ -12,15 +12,12 @@ from SymbolicDSGE._diag_tests.status import TestStatus
 
 def _mc_result(
     statistic_trace: np.ndarray,
-    statuses: tuple[TestStatus, ...] | None = None,
     *,
     n_rep: int | None = None,
     retained_reps: np.ndarray | None = None,
     **metadata,
 ) -> MCTestResult:
     n_retained = statistic_trace.shape[0]
-    if statuses is None:
-        statuses = (TestStatus.OK,) * n_retained
     if n_rep is None:
         n_rep = n_retained
     if retained_reps is None:
@@ -30,7 +27,6 @@ def _mc_result(
         n_retained=n_retained,
         retained_reps=retained_reps,
         n_rep=n_rep,
-        _raw_status=np.asarray(statuses, dtype=np.int_),
         **metadata,
     )
 
@@ -114,7 +110,6 @@ def test_mc_result_exposes_retention_metadata() -> None:
     statistic_trace = np.array([1.0, 10.0, 20.0], dtype=np.float64)
     out = _mc_result(
         statistic_trace,
-        (TestStatus.OK,) * statistic_trace.size,
         test_name="demo",
         dist=ReferenceDistribution.CHI2,
         df=np.float64(2.0),
@@ -129,14 +124,12 @@ def test_mc_result_exposes_retention_metadata() -> None:
     np.testing.assert_array_equal(out.retained_reps, [0, 4, 9])
     np.testing.assert_allclose(out.pval_trace, chi2(df=2).sf(statistic_trace))
     assert out.rejection_rate == pytest.approx(2.0 / 3.0)
-    assert out.status_trace == (TestStatus.OK,) * 3
 
 
 def test_mc_result_supports_multi_df_reference_distribution() -> None:
     statistic_trace = np.array([1.0, 3.0, 5.0], dtype=np.float64)
     out = _mc_result(
         statistic_trace,
-        (TestStatus.OK,) * statistic_trace.size,
         test_name="f_test",
         dist=ReferenceDistribution.F,
         df=(np.float64(2.0), np.float64(10.0)),
@@ -187,7 +180,6 @@ def test_test_and_mc_results_preserve_integer_jb_sample_size() -> None:
     )
     mc_result = _mc_result(
         np.array([1.0, 5.0], dtype=np.float64),
-        (TestStatus.OK, TestStatus.INSUFFICIENT_SAMPLES),
         test_name="jarque_bera",
         dist=ReferenceDistribution.JB_LOOKUP,
         df=np.int64(100),
@@ -226,7 +218,6 @@ def test_test_result_lazy_distribution_and_repeated_pval_access() -> None:
 def test_mc_result_confidence_intervals_cover_wilson_normal_and_t_paths() -> None:
     out = _mc_result(
         np.array([0.1, 1.0, 3.0, 5.0], dtype=np.float64),
-        (TestStatus.OK,) * 4,
         test_name="demo",
         dist=ReferenceDistribution.CHI2,
         df=np.float64(2.0),
@@ -253,7 +244,6 @@ def test_mc_result_confidence_intervals_cover_wilson_normal_and_t_paths() -> Non
 def test_mc_result_pval_members_describe_the_pval_trace() -> None:
     out = _mc_result(
         np.array([0.1, 1.0, 3.0, 5.0], dtype=np.float64),
-        (TestStatus.OK,) * 4,
         test_name="demo",
         dist=ReferenceDistribution.CHI2,
         df=np.float64(2.0),
@@ -271,7 +261,6 @@ def test_mc_result_pval_members_describe_the_pval_trace() -> None:
 def test_mc_result_summary_and_intervals() -> None:
     out = _mc_result(
         np.array([0.1, 1.0, 3.0, 5.0], dtype=np.float64),
-        (TestStatus.OK,) * 4,
         test_name="demo",
         dist=ReferenceDistribution.CHI2,
         df=np.float64(2.0),
@@ -304,7 +293,6 @@ def test_mc_result_summary_and_intervals() -> None:
 def test_mc_result_mc_se_needs_two_replications() -> None:
     out = _mc_result(
         np.array([1.0], dtype=np.float64),
-        (TestStatus.OK,),
         test_name="demo",
         dist=ReferenceDistribution.CHI2,
         df=np.float64(2.0),

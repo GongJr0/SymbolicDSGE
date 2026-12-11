@@ -113,7 +113,6 @@ class MCMeta(
     elapsed_s: float = 0.0,
     step_elapsed_s: Mapping[str, float] = {},
     step_counts: Mapping[str, int] = {},
-    step_failures: Mapping[str, int] = {},
     failed_steps: dict[str, int] = {},
 )
 ```
@@ -125,16 +124,13 @@ __Fields and Properties:__
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
 | n_rep | `int` | Requested replication count. |
-| n_retained_by_step | `Mapping[str, int]` | Replications whose output was retained, by producer step. |
+| n_retained_by_step | `Mapping[str, int]` | Successful replications among those `n_retain` selects, by producer step. |
 | elapsed_s | `float` | Wall time for the replication loop. |
 | step_elapsed_s | `Mapping[str, float]` | Accumulated worker seconds by per-replication step. Populated only when the run is started with `verbosity=2`. |
 | step_counts | `Mapping[str, int]` | Attempted calls by per-replication step. |
-| step_failures | `Mapping[str, int]` | Collected failures by per-replication step. |
-| failed_steps | `dict[str, int]` | Collected per-replication failures by step. |
+| failed_steps | `dict[str, int]` | Collected per-replication failures by step. Includes steps that didn't run because a source step failed. |
 | it_s | `float` | Replications attempted per replication loop second. |
-| step_worker_it_s | `Mapping[str, float]` | Exclusive per-step throughput against accumulated worker seconds. |
-| step_wall_it_s | `Mapping[str, float]` | Per-step throughput against the replication loop's wall time. |
-| step_it_s | `Mapping[str, float]` | Alias for `step_worker_it_s`. |
+| step_worker_it_s | `Mapping[str, float]` | Per-step throughput against accumulated worker seconds. |
 | steps_success | `bool` | `True` when no per-replication failures were collected. |
 
 &nbsp;
@@ -177,8 +173,6 @@ __Fields and Properties:__
 | succeeded | `bool` | `True` when no failures were collected. |
 | statistic_traces | `Mapping[str, ndarray]` | Shortcut for each test summary's statistic trace. |
 | pval_traces | `Mapping[str, ndarray]` | Shortcut for each test summary's p-value trace. |
-| test_status_traces | `Mapping[str, tuple[TestStatus, ...]]` | Shortcut for each test summary's status trace. |
 | rejection_traces | `Mapping[str, ndarray]` | Boolean rejection trace for each test summary. |
 | coefficient_traces | `Mapping[str, ndarray]` | Shortcut for each regression summary's coefficient trace. |
-| regression_status_traces | `Mapping[str, tuple[RegressionStatus, ...]]` | Shortcut for each regression summary's status trace. |
 | run_config | `dict[str, Any]` | Run configuration used to produce this result. |

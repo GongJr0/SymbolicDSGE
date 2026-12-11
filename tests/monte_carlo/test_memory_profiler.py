@@ -26,8 +26,7 @@ ARENA_NAMES = (
     "int_live_out",
     "float_retained",
     "int_retained",
-    "retained_reps",
-    "retained_row_by_rep",
+    "retained_idx",
 )
 
 
@@ -65,6 +64,7 @@ def abundant_memory(monkeypatch: pytest.MonkeyPatch) -> None:
 def _allocated_bytes(allocation: Any) -> int:
     """Every dynamic array one allocation owns, measured after the fact."""
     total = int(allocation.step_status_by_rep.nbytes)
+    total += int(allocation.retained_row_cursor.nbytes)
     for arenas in allocation.steps.values():
         total += sum(int(getattr(arenas, name).nbytes) for name in ARENA_NAMES)
     return total
@@ -130,8 +130,11 @@ def test_retention_sentinel_resolves_against_n_rep(
     assert step.per_rep_bytes == (3 + 2) * 8
     assert step.retained_bytes == expected_reps * (3 + 2) * 8
     assert step.worker_bytes == 2 * (5 + 1 + 3 + 2) * 8
-    # One status per step per replication, plus this step's retention indices.
-    assert report.bookkeeping_bytes == (10 * len(plan) + expected_reps + 10) * 8
+    # One status per step per replication, one cursor per step per worker, plus
+    # this step's retention indices.
+    assert (
+        report.bookkeeping_bytes == (10 * len(plan) + 2 * len(plan) + expected_reps) * 8
+    )
 
 
 def test_the_reserve_is_a_floor_plus_a_fraction_not_a_multiple(

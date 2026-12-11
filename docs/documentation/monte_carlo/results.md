@@ -28,7 +28,7 @@ __Fields and Properties:__
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
 | n_rep | `#!python int` | Total number of replications. |
-| n_retained | `#!python int` | Number of replications whose output the step's arena kept. |
+| n_retained | `#!python int` | Number of successful replications among those `n_retain` selects. |
 | retained_reps | `#!python ndarray` | Replication indices behind each row of the stacked paths, so a row can be mapped back to its replication. |
 | var_names | `#!python Sequence[str]` | Names of the state-path columns, in compiled canonical order. |
 | X | `#!python ndarray` | Full state paths. Shape `(n_retained, T, n_var)`. |
@@ -86,7 +86,7 @@ __Fields and Properties:__
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
 | n_rep | `#!python int` | Total number of replications. |
-| n_retained | `#!python int` | Number of replications whose output the step's arena kept. |
+| n_retained | `#!python int` | Number of successful replications among those `n_retain` selects. |
 | retained_reps | `#!python ndarray` | Replication indices behind each row of the stacked histories. |
 | mode | `#!python FilterMode` | Kernel the step ran: enum of `"linear"`, `"extended"` or `"unscented"`. |
 | x_pred | `#!python ndarray` | Predicted $x$ states over time. Shape `(n_retained, T, n_var)`. |
@@ -138,7 +138,7 @@ __Fields and Properties:__
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
 | n_rep | `#!python int` | Total number of replications. |
-| n_retained | `#!python int` | Number of replications whose output the step's arena kept. |
+| n_retained | `#!python int` | Number of successful replications among those `n_retain` selects. |
 | retained_reps | `#!python ndarray` | Replication indices behind each row of the stacked histories. |
 | mode | `#!python FilterMode` | Kernel the step ran: enum of `"linear"`, `"extended"` or `"unscented"`. |
 | filter_result | `#!python MCFilterResult` | Filter result the smoother contains. |
@@ -174,7 +174,6 @@ class MCTestResult(
     n_retained: int,
     retained_reps: ndarray,
     n_rep: int,
-    _raw_status: ndarray,
 )
 ```
 
@@ -192,9 +191,8 @@ __Fields and Properties:__
 | frozen_dist | `#!python FrozenDistribution` | `dist` frozen at `df`, shared by every p-value in the run. |
 | statistic_trace | `#!python ndarray` | Test statistic from each retained replication. Shape `(n_retained,)`. |
 | pval_trace | `#!python ndarray` | Vectorized p-values for `statistic_trace`. |
-| status_trace | `#!python tuple[TestStatus, ...]` | Test status for each retained replication. |
 | n_rep | `#!python int` | Total number of replications. |
-| n_retained | `#!python int` | Number of replications whose output the step's arena kept. |
+| n_retained | `#!python int` | Number of successful replications among those `n_retain` selects. |
 | retained_reps | `#!python ndarray` | Replication indices behind each row of the traces, so a trace entry can be mapped back to its replication. |
 | mean_statistic | `#!python float64` | Mean test statistic across retained replications. |
 | statistic_se | `#!python float64` | Monte Carlo standard error of `mean_statistic`. |
@@ -230,7 +228,6 @@ class MCRegressionResult(
     n_rep: int,
     n: int,
     k: int,
-    _raw_status: ndarray,
 )
 ```
 
@@ -244,9 +241,8 @@ __Fields and Properties:__
 | variables | `#!python list[str]` | Shared variable ordering across replications. |
 | coef_trace | `#!python ndarray` | Coefficients stacked by retained replication. Shape `(n_retained, k)`. |
 | coefficients | `#!python ndarray` | Alias for `coef_trace`. |
-| status_trace | `#!python tuple[RegressionStatus, ...]` | Solver status for each retained replication. |
 | n_rep | `#!python int` | Total number of replications. |
-| n_retained | `#!python int` | Number of replications whose output the step's arena kept. |
+| n_retained | `#!python int` | Number of successful replications among those `n_retain` selects. |
 | retained_reps | `#!python ndarray` | Indices of retained replications relative to the complete run. |
 | n | `#!python int` | Shared number of observations per replication. |
 | k | `#!python int` | Shared number of design columns. |

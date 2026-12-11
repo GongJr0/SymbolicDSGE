@@ -179,7 +179,6 @@ class MCTestResultSpec:
 
     meta: MCTestResultMeta
     statistic_trace: NDF
-    _raw_status: NDI
     retained_reps: NDI
 
 
@@ -233,7 +232,6 @@ class MCRegressionResultSpec:
     ssr_trace: NDF
     sst_trace: NDF
     retained_reps: NDI
-    _raw_status: NDI
     _se_trace: NDF | None = None
 
 
@@ -256,7 +254,6 @@ class MCRunMeta(TypedDict):
     elapsed_s: float
     step_elapsed_s: Mapping[str, float]
     step_counts: Mapping[str, int]
-    step_failures: Mapping[str, int]
     failures: list[MCFailureMeta]
     run_config: Mapping[str, Any]
 

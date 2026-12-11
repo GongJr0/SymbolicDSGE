@@ -10,8 +10,7 @@ class StepArenas:
     int_live_out: NDArray[np.int64]
     float_retained: NDArray[np.float64]
     int_retained: NDArray[np.int64]
-    retained_reps: NDArray[np.int64]
-    retained_row_by_rep: NDArray[np.int64]
+    retained_idx: NDArray[np.int64]
 
 MC_NOT_RUN: int
 
@@ -21,10 +20,9 @@ class ArenaAllocation:
     plan: dict[str, Any]
     steps: dict[str, StepArenas]
     step_status_by_rep: NDArray[np.int64]
+    retained_row_cursor: NDArray[np.int64]
 
-def resolve_retention(
-    n_retain: int, n_rep: int
-) -> tuple[NDArray[np.int64], NDArray[np.int64]]: ...
+def resolve_n_retain(n_retain: int, n_rep: int) -> int: ...
 def resolve_n_workers(n_jobs: int | None = None) -> int: ...
 def allocate_arenas(
     plan: Mapping[str, Any], n_rep: int, n_jobs: int | None = None

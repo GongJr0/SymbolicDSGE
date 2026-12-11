@@ -7,16 +7,6 @@
 #include <math.h>
 #include <stddef.h>
 
-static void sdsge_mc_set_failure(sdsge_mc_regression_record *rec) {
-  for (i64 i = 0; i < rec->p; ++i)
-    rec->coef[i] = NAN;
-  rec->ssr = NAN;
-  rec->sst = NAN;
-  if (rec->se != NULL)
-    for (i64 i = 0; i < rec->p; ++i)
-      rec->se[i] = NAN;
-}
-
 static void sdsge_mc_compute_ssr_sst(const f64 *X, const f64 *y,
                                      sdsge_mc_regression_record *rec) {
   const i64 n = rec->n;
@@ -108,29 +98,25 @@ void sdsge_mc_ols_fit(const f64 *SDSGE_RESTRICT X, const f64 *SDSGE_RESTRICT y,
   if (rec->status == REGRESSION_OK) {
     sdsge_mc_compute_ssr_sst(X, y, rec);
 
-    if (rec->se != NULL) {
-      if (n <= p) {
-        for (i64 j = 0; j < p; ++j) {
-          rec->se[j] = NAN;
+    if (n <= p) {
+      for (i64 j = 0; j < p; ++j) {
+        rec->se[j] = NAN;
+      }
+    } else {
+      const f64 sigma2 = rec->ssr / (f64)(n - p);
+      for (i64 j = 0; j < p; ++j) {
+        for (i64 i = 0; i < p; ++i) {
+          work[i] = (i == j) ? 1.0 : 0.0;
         }
-      } else {
-        const f64 sigma2 = rec->ssr / (f64)(n - p);
-        for (i64 j = 0; j < p; ++j) {
-          for (i64 i = 0; i < p; ++i) {
-            work[i] = (i == j) ? 1.0 : 0.0;
-          }
-          sdsge_forward_subst(L, work, work, p);
+        sdsge_forward_subst(L, work, work, p);
 
-          f64 inv_diag = 0.0;
-          for (i64 i = 0; i < p; ++i) {
-            inv_diag += work[i] * work[i];
-          }
-          rec->se[j] = sqrt(sigma2 * inv_diag);
+        f64 inv_diag = 0.0;
+        for (i64 i = 0; i < p; ++i) {
+          inv_diag += work[i] * work[i];
         }
+        rec->se[j] = sqrt(sigma2 * inv_diag);
       }
     }
-  } else {
-    sdsge_mc_set_failure(rec);
   }
 }
 
@@ -145,8 +131,6 @@ void sdsge_mc_ridge_fit(const f64 *SDSGE_RESTRICT X,
                       &dof, &rec->status, G, G_unpen, g, col);
   if (rec->status == REGRESSION_OK)
     sdsge_mc_compute_ssr_sst(X, y, rec);
-  else
-    sdsge_mc_set_failure(rec);
 }
 
 void sdsge_mc_ridge_gs_fit(
@@ -162,8 +146,6 @@ void sdsge_mc_ridge_gs_fit(
                           &rec->status, G_base, G, g, L, coef_work, col);
   if (rec->status == REGRESSION_OK)
     sdsge_mc_compute_ssr_sst(X, y, rec);
-  else
-    sdsge_mc_set_failure(rec);
 }
 
 void sdsge_mc_lasso_fit(const f64 *SDSGE_RESTRICT X,
@@ -180,8 +162,6 @@ void sdsge_mc_lasso_fit(const f64 *SDSGE_RESTRICT X,
     if (intercept)
       sdsge_mc_restore_intercept(rec, G_base, g[k]);
     sdsge_mc_compute_ssr_sst(X, y, rec);
-  } else {
-    sdsge_mc_set_failure(rec);
   }
 }
 
@@ -198,7 +178,6 @@ void sdsge_mc_lasso_gs_fit(
   rec->status = sdsge_lars_lasso_gram(G, g, k, max_iter, tol, lam_path,
                                       beta_path, &n_knots, work);
   if (rec->status != REGRESSION_OK) {
-    sdsge_mc_set_failure(rec);
     return;
   }
   sdsge_lasso_path_eval(lam_path, beta_path, n_knots, k, alphas, n_alpha,
@@ -248,8 +227,6 @@ void sdsge_mc_elastic_net_fit(
     if (intercept)
       sdsge_mc_restore_intercept(rec, G_base, g[k]);
     sdsge_mc_compute_ssr_sst(X, y, rec);
-  } else {
-    sdsge_mc_set_failure(rec);
   }
 }
 
@@ -296,7 +273,6 @@ void sdsge_mc_elastic_net_gs_fit(
   }
   if (best_objective == INFINITY) {
     rec->status = REGRESSION_NON_CONVERGENT;
-    sdsge_mc_set_failure(rec);
     return;
   }
   if (intercept)
@@ -323,15 +299,11 @@ sdsge_mc_regression_output_record(const i64 kind, const i64 n, const i64 p,
 
 static int sdsge_mc_regression_status(const i64 kind,
                                       const sdsge_mc_regression_record *rec,
-                                      f64 *SDSGE_RESTRICT float_out,
-                                      i64 *SDSGE_RESTRICT int_out) {
+                                      f64 *SDSGE_RESTRICT float_out) {
   const arena_offset out_off =
       sdsge_mc_regression_output_arena_offset(kind, rec->p);
   float_out[out_off.foffset[0]] = rec->ssr;
   float_out[out_off.foffset[1]] = rec->sst;
-  if (int_out != NULL) {
-    int_out[1] = rec->status;
-  }
   return (int)rec->status;
 }
 
@@ -341,6 +313,7 @@ int sdsge_mc_ols_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
                         i64 *SDSGE_RESTRICT int_out, const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_ols_step_ctx *config = ctx;
   const i64 kind = SDSGE_MC_REGRESSION_OLS;
   const arena_offset in_off = sdsge_mc_regression_arena_offset(
@@ -355,7 +328,7 @@ int sdsge_mc_ols_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
   f64 *g = G + config->p * config->p;
   f64 *work = g + config->p;
   sdsge_mc_ols_fit(X, y, &rec, L, G, g, work);
-  return sdsge_mc_regression_status(kind, &rec, float_out, int_out);
+  return sdsge_mc_regression_status(kind, &rec, float_out);
 }
 
 int sdsge_mc_ridge_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
@@ -364,6 +337,7 @@ int sdsge_mc_ridge_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
                           i64 *SDSGE_RESTRICT int_out, const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_ridge_step_ctx *config = ctx;
   const i64 kind = SDSGE_MC_REGRESSION_RIDGE;
   const arena_offset in_off = sdsge_mc_regression_arena_offset(
@@ -380,7 +354,7 @@ int sdsge_mc_ridge_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
   f64 *col = g + config->p;
   sdsge_mc_ridge_fit(X, y, config->alpha, config->intercept, &rec, L, G,
                      G_unpen, g, col);
-  return sdsge_mc_regression_status(kind, &rec, float_out, int_out);
+  return sdsge_mc_regression_status(kind, &rec, float_out);
 }
 
 int sdsge_mc_ridge_gs_runner(const i64 rep_idx,
@@ -390,6 +364,7 @@ int sdsge_mc_ridge_gs_runner(const i64 rep_idx,
                              i64 *SDSGE_RESTRICT int_out, const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_ridge_gs_step_ctx *config = ctx;
   const i64 kind = SDSGE_MC_REGRESSION_RIDGE_GS;
   const arena_offset in_off = sdsge_mc_regression_arena_offset(
@@ -408,7 +383,7 @@ int sdsge_mc_ridge_gs_runner(const i64 rep_idx,
   sdsge_mc_ridge_gs_fit(X, y, config->alphas, config->n_alpha,
                         config->criterion, config->intercept, &rec, G_base, G,
                         L, g, coef_work, col);
-  return sdsge_mc_regression_status(kind, &rec, float_out, int_out);
+  return sdsge_mc_regression_status(kind, &rec, float_out);
 }
 
 int sdsge_mc_lasso_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
@@ -417,6 +392,7 @@ int sdsge_mc_lasso_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
                           i64 *SDSGE_RESTRICT int_out, const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_lasso_step_ctx *config = ctx;
   const i64 kind = SDSGE_MC_REGRESSION_LASSO;
   const arena_offset in_off = sdsge_mc_regression_arena_offset(
@@ -432,7 +408,7 @@ int sdsge_mc_lasso_runner(const i64 rep_idx, f64 *SDSGE_RESTRICT float_in_work,
   f64 *Gcoef = g + config->p;
   sdsge_mc_lasso_fit(X, y, config->alpha, config->intercept, config->max_iter,
                      config->tol, &rec, G_base, G, g, Gcoef);
-  return sdsge_mc_regression_status(kind, &rec, float_out, int_out);
+  return sdsge_mc_regression_status(kind, &rec, float_out);
 }
 
 int sdsge_mc_lasso_gs_runner(const i64 rep_idx,
@@ -442,6 +418,7 @@ int sdsge_mc_lasso_gs_runner(const i64 rep_idx,
                              i64 *SDSGE_RESTRICT int_out, const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_lasso_gs_step_ctx *config = ctx;
   const i64 kind = SDSGE_MC_REGRESSION_LASSO_GS;
   const arena_offset in_off = sdsge_mc_regression_arena_offset(
@@ -464,7 +441,7 @@ int sdsge_mc_lasso_gs_runner(const i64 rep_idx,
   sdsge_mc_lasso_gs_fit(X, y, config->alphas, config->n_alpha,
                         config->intercept, config->max_iter, config->tol, &rec,
                         G_base, G, g, lam_path, beta_path, beta_grid, work);
-  return sdsge_mc_regression_status(kind, &rec, float_out, int_out);
+  return sdsge_mc_regression_status(kind, &rec, float_out);
 }
 
 int sdsge_mc_elastic_net_runner(const i64 rep_idx,
@@ -474,6 +451,7 @@ int sdsge_mc_elastic_net_runner(const i64 rep_idx,
                                 i64 *SDSGE_RESTRICT int_out, const void *ctx) {
   (void)rep_idx;
   (void)int_work;
+  (void)int_out;
   const sdsge_mc_elastic_net_step_ctx *config = ctx;
   const i64 kind = SDSGE_MC_REGRESSION_ELASTIC_NET;
   const arena_offset in_off = sdsge_mc_regression_arena_offset(
@@ -490,7 +468,7 @@ int sdsge_mc_elastic_net_runner(const i64 rep_idx,
   sdsge_mc_elastic_net_fit(X, y, config->alpha, config->l1_ratio,
                            config->intercept, config->max_iter, config->tol,
                            &rec, G_base, G, g, Gcoef);
-  return sdsge_mc_regression_status(kind, &rec, float_out, int_out);
+  return sdsge_mc_regression_status(kind, &rec, float_out);
 }
 
 int sdsge_mc_elastic_net_gs_runner(const i64 rep_idx,
@@ -500,6 +478,7 @@ int sdsge_mc_elastic_net_gs_runner(const i64 rep_idx,
                                    i64 *SDSGE_RESTRICT int_out,
                                    const void *ctx) {
   (void)rep_idx;
+  (void)int_out;
   const sdsge_mc_elastic_net_gs_step_ctx *config = ctx;
   const i64 kind = SDSGE_MC_REGRESSION_ELASTIC_NET_GS;
   const arena_offset in_off = sdsge_mc_regression_arena_offset(
@@ -522,5 +501,5 @@ int sdsge_mc_elastic_net_gs_runner(const i64 rep_idx,
       X, y, config->alphas, config->n_alpha, config->l1_ratio,
       config->criterion, config->intercept, config->max_iter, config->tol, &rec,
       G_base, G, g, beta_grid, int_work, Gcoef, beta, dof_work);
-  return sdsge_mc_regression_status(kind, &rec, float_out, int_out);
+  return sdsge_mc_regression_status(kind, &rec, float_out);
 }
