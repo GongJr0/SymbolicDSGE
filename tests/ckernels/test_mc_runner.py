@@ -133,28 +133,6 @@ def test_runner_calls_numba_user_transform() -> None:
     )
 
 
-def test_runner_fail_fast_sanitizes_failed_and_skipped_retained_rows() -> None:
-    allocation = allocate_arenas(_plan("diff", 2, 2), 5, n_jobs=2)
-
-    result = run(
-        allocation,
-        [transform_step("diff", "diff", 2, 1, order=0)],
-        fail_fast=True,
-    )
-
-    assert result.status == 1
-    assert 0 <= result.halt_rep_idx < 5
-    assert result.halt_step_idx == 0
-    # SDSGE_TRANSFORM_BAD_ARG, _ckernels/monte_carlo/transforms.h.
-    bad_arg = -1301
-    assert result.halt_status == bad_arg
-    assert set(allocation.step_status_by_rep.ravel().tolist()) <= {
-        bad_arg,
-        MC_NOT_RUN,
-    }
-    assert np.isnan(allocation.steps["diff"].float_retained).all()
-
-
 def test_runner_passthrough_copies_every_bound_column() -> None:
     sample = np.arange(12.0).reshape(4, 3)
     n_rows, n_columns = sample.shape

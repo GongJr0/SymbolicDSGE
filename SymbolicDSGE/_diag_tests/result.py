@@ -101,8 +101,6 @@ class MCTestResult:
     retained_reps: NDArray[np.int_]
     n_rep: int
 
-    _raw_status: NDArray[np.int_]
-
     @cached_property
     def frozen_dist(self) -> FrozenDistribution:
         df_args = self.df if isinstance(self.df, Sequence) else (self.df,)
@@ -114,10 +112,6 @@ class MCTestResult:
             self.pval_method(self.frozen_dist, self.statistic_trace),
             dtype=np.float64,
         )
-
-    @cached_property
-    def status_trace(self) -> tuple[TestStatus, ...]:
-        return tuple(TestStatus(status) for status in self._raw_status)
 
     @cached_property
     def mean_statistic(self) -> float64:
@@ -273,12 +267,11 @@ class MCTestResult:
         return MCTestResultSpec(
             meta=meta,
             statistic_trace=self.statistic_trace,
-            _raw_status=self._raw_status,
             retained_reps=self.retained_reps,
         )
 
     @classmethod
-    def from_spec(cls, spec: MCTestResultSpec) -> "MCTestResult":
+    def from_spec(cls, spec: MCTestResultSpec) -> MCTestResult:
         meta = spec.meta
         return cls(
             test_name=meta["test_name"],
@@ -290,5 +283,4 @@ class MCTestResult:
             n_retained=meta["n_retained"],
             retained_reps=spec.retained_reps,
             n_rep=meta["n_rep"],
-            _raw_status=spec._raw_status,
         )

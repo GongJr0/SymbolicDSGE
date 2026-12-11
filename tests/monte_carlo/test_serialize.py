@@ -91,7 +91,6 @@ def test_traces_are_the_result_arrays_not_copies() -> None:
     _, traces = serialize_test_results(result.test_summaries)["jb"]
 
     assert traces["statistic_trace"] is summary.statistic_trace
-    assert traces["status_trace"] is summary._raw_status
 
 
 def test_test_meta_carries_the_fields_from_spec_needs() -> None:
@@ -99,7 +98,7 @@ def test_test_meta_carries_the_fields_from_spec_needs() -> None:
     meta, traces = serialize_test_results(result.test_summaries)["jb"]
 
     assert meta["test_name"] and meta["n_rep"] == 5
-    assert set(traces) == {"statistic_trace", "status_trace", "retained_reps"}
+    assert set(traces) == {"statistic_trace", "retained_reps"}
     assert traces["retained_reps"].shape == (meta["n_retained"],)
 
 

@@ -93,7 +93,7 @@ def test_a_payload_needs_no_input_arena() -> None:
     plans = _plan(_with_datagen(add_payload_step("const", payload=[1.0, 2.0])))
 
     assert plans["const"].input_size == ArenaSize(0, 0)
-    assert plans["const"].output_size == ArenaSize(n_float=2, n_int=2)
+    assert plans["const"].output_size == ArenaSize(n_float=2, n_int=0)
 
 
 def test_a_payload_offsets_land_in_the_float_lane() -> None:
@@ -308,7 +308,6 @@ def test_a_regression_lays_out_one_coefficient_per_regressor() -> None:
 
     assert fields["coef"].shape == (2,)
     assert fields["se"].shape == (2,)
-    assert fields["status"].dtype == np.dtype(np.int64)
 
 
 def test_a_non_ols_regression_reports_no_standard_errors() -> None:

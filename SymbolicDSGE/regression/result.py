@@ -17,7 +17,6 @@ from .._diag_tests.distributions import (
     ReferenceDistribution,
 )
 from .._diag_tests.result import MCTestResult
-from .._diag_tests.status import TestStatus
 from ..monte_carlo.spec import MCRegressionResultMeta, MCRegressionResultSpec
 
 if TYPE_CHECKING:
@@ -270,8 +269,6 @@ class MCRegressionResult:
     n: int
     k: int
 
-    _raw_status: NDArray[np.int_]
-
     @property
     def coefficients(self) -> NDF:
         """Alias for ``coef_trace``."""
@@ -363,11 +360,6 @@ class MCRegressionResult:
         dfn, dfd = _f_test_degrees_of_freedom(self.n, self.k, self.variables)
         frozen = ReferenceDistribution.F.freeze(float64(dfn), float64(dfd))
         return np.asarray(PvalMethod.SF(frozen, self.F_stat_trace), dtype=np.float64)
-
-    @cached_property
-    def status_trace(self) -> tuple[RegressionStatus, ...]:
-        """Solver status for each retained replication."""
-        return tuple(RegressionStatus(status) for status in self._raw_status)
 
     def _mc_se(self, trace: NDF) -> NDF:
         """Monte Carlo standard error of a trace's mean, per coefficient."""
@@ -579,17 +571,6 @@ class MCRegressionResult:
             n_retained=self.n_retained,
             retained_reps=self.retained_reps,
             n_rep=self.n_rep,
-            _raw_status=np.asarray(
-                [
-                    (
-                        TestStatus.OK
-                        if status is RegressionStatus.OK
-                        else TestStatus.LINALG
-                    )
-                    for status in self.status_trace
-                ],
-                dtype=np.int_,
-            ),
         )
 
     def to_spec(self) -> MCRegressionResultSpec:
@@ -614,7 +595,6 @@ class MCRegressionResult:
             ssr_trace=self.ssr_trace,
             sst_trace=self.sst_trace,
             retained_reps=self.retained_reps,
-            _raw_status=self._raw_status,
             _se_trace=self._se_trace,
         )
 
@@ -644,6 +624,5 @@ class MCRegressionResult:
             ssr_trace=spec.ssr_trace,
             sst_trace=spec.sst_trace,
             retained_reps=spec.retained_reps,
-            _raw_status=spec._raw_status,
             _se_trace=spec._se_trace,
         )

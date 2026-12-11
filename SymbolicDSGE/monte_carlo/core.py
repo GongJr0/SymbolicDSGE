@@ -387,7 +387,6 @@ def _compile_tests(
         rr = retained_reps[step.name]
         n_retained = int(rr.size)
 
-        status = arena.int_retained[:, layout["status"].offset]
         statistic = _read_float_field(arena, layout, "statistic", n_retained)
 
         summaries[name] = MCTestResult(
@@ -400,7 +399,6 @@ def _compile_tests(
             n_retained=n_retained,
             n_rep=n_rep,
             retained_reps=rr,
-            _raw_status=status,
         )
     return summaries
 
@@ -632,7 +630,6 @@ def _compile_regressions(
         rr = retained_reps[step.name]
         n_retained = int(rr.size)
 
-        status = arena.int_retained[:, layout["status"].offset]
         coef_trace = _read_float_field(arena, layout, "coef", n_retained)
         ssr_trace = _read_float_field(arena, layout, "ssr", n_retained)
         sst_trace = _read_float_field(arena, layout, "sst", n_retained)
@@ -654,7 +651,6 @@ def _compile_regressions(
             n_rep=n_rep,
             n=spec.n,
             k=spec.k,
-            _raw_status=status,
         )
     return summaries
 
@@ -691,7 +687,6 @@ def _compile_estimations(
             nfev=ints[:, layout["nfev"].offset],
             nit=ints[:, layout["nit"].offset],
             bk_violations=ints[:, layout["bk_violations"].offset],
-            _raw_status=ints[:, layout["status"].offset],
             _raw_cov_status=ints[:, layout["cov_status"].offset],
             _optimizer_config=meta["optimizer_config"],
         )

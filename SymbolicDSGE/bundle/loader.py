@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING, Any, TypedDict, cast
 import numpy as np
 from numpy.typing import NDArray
 
-from SymbolicDSGE import estimation
 from SymbolicDSGE.core.shock.spec import deserialize_shocks
 
 from ..core.model_parser import ModelParser
@@ -502,9 +501,6 @@ def _load_mc_tests(
                 statistic_trace=_float_trace(
                     cols, f"{name}.statistic_trace", int(meta["n_retained"])
                 ),
-                _raw_status=_int_trace(
-                    cols, f"{name}.status_trace", int(meta["n_retained"])
-                ),
                 retained_reps=_int_trace(
                     cols, f"{name}.retained_reps", int(meta["n_retained"])
                 ),
@@ -532,7 +528,6 @@ def _load_mc_regressions(
                 ssr_trace=_float_trace(cols, f"{name}.ssr_trace", rows),
                 sst_trace=_float_trace(cols, f"{name}.sst_trace", rows),
                 retained_reps=_int_trace(cols, f"{name}.retained_reps", rows),
-                _raw_status=_int_trace(cols, f"{name}.status_trace", rows),
                 _se_trace=(
                     _float_matrix(cols, f"{name}.se_trace", rows, width)
                     if meta["kind"] == "ols"
@@ -708,7 +703,6 @@ def _load_mc_estimation(
         nfev=iget("nfev"),
         nit=iget("nit"),
         bk_violations=iget("bk_violations"),
-        _raw_status=iget("status"),
         _raw_cov_status=iget("cov_status"),
         _optimizer_config=meta["optimizer_config"],
     )

@@ -180,9 +180,8 @@ def test_graph_faults_are_rejected_at_construction(steps, match) -> None:
         ),
         lambda: rolling_mean_step("bad", source="dat", field="observables", window=0),
         lambda: diff_step("bad", source="dat", field="observables", order=0),
-        lambda: diff_step("bad", source="dat", field="observables", order=-1),
     ],
-    ids=["window-over-length", "window-zero", "order-zero", "order-negative"],
+    ids=["window-over-length", "window-zero", "order-zero"],
 )
 def test_invalid_step_parameters_fail_in_the_run(mc_run, solved_test, step) -> None:
     # These build and lower without complaint; the kernel rejects them per
@@ -192,6 +191,14 @@ def test_invalid_step_parameters_fail_in_the_run(mc_run, solved_test, step) -> N
 
     with pytest.raises(RuntimeError, match="'bad'"):
         mc_run(pipeline, solved_test, n_rep=1, fail_fast=True)
+
+
+def test_bad_arena_dimension_raises_before_kernel(mc_run, solved_test) -> None:
+    pipeline = MCPipeline(
+        _datagen(), diff_step("bad", source="dat", field="observables", order=-1)
+    )
+    with pytest.raises(RuntimeError, match="malformed"):
+        mc_run(pipeline, solved_test, n_rep=1)
 
 
 def test_run_failures_are_collected_per_replication_when_not_failing_fast(

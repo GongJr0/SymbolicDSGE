@@ -58,7 +58,6 @@ def serialize_test_results(
         spec = test.to_spec()
         traces: dict[str, NDArray[Any]] = {
             "statistic_trace": spec.statistic_trace,
-            "status_trace": spec._raw_status,
             "retained_reps": spec.retained_reps,
         }
         out[name] = (spec.meta, traces)
@@ -80,7 +79,6 @@ def serialize_regression_results(
             "coef_trace": spec.coef_trace,
             "ssr_trace": spec.ssr_trace,
             "sst_trace": spec.sst_trace,
-            "status_trace": spec._raw_status,
             "retained_reps": spec.retained_reps,
         }
         if spec._se_trace is not None:
@@ -201,7 +199,6 @@ def _serialize_estimation_result(
         "nfev": result.nfev,
         "nit": result.nit,
         "bk_violations": result.bk_violations,
-        "status": result._raw_status,
         "cov_status": result._raw_cov_status,
         "retained_reps": result.retained_reps,
     }

@@ -32,8 +32,6 @@ from ..filters.filter import (
 from ..estimation.optimizers import Optimizer
 from ..estimation.results import MLEResult, MAPResult
 from .._diag_tests.result import MCTestResult
-from .._diag_tests.status import TestStatus
-from ..regression.enums import RegressionStatus
 from ..regression.result import MCRegressionResult
 from .spec import MCFailureMeta, SourceSpec, StepMeta, StepSpec
 
@@ -876,7 +874,6 @@ class MCEstimationResult:
         Number of iterations for each replication, shape ``(n_retained,)``.
     bk_violations : NDI
         Number of Blanchard-Kahn violations for each replication, shape ``(n_retained,)``.
-    status
     cov_status
     se
     """
@@ -896,14 +893,8 @@ class MCEstimationResult:
     nit: NDI
 
     bk_violations: NDI
-    _raw_status: NDI
     _raw_cov_status: NDI
     _optimizer_config: Mapping[str, Any]
-
-    @cached_property
-    def status(self) -> tuple[EstimStatus, ...]:
-        """Optimizer exit status for each retained replication."""
-        return tuple(EstimStatus(int(code)) for code in self._raw_status)
 
     @cached_property
     def cov_status(self) -> tuple[EstimStatus, ...]:
@@ -961,7 +952,7 @@ class MCEstimationResult:
             nfev=int(self.nfev[idx]),
             nit=int(self.nit[idx]),
             vcov=self.vcov[idx],
-            status=self.status[idx],
+            status=EstimStatus.OK,  # only OK replications are retained.
             cov_status=self.cov_status[idx],
             optimizer_config=config,
         )
@@ -1014,10 +1005,8 @@ class MCPipelineResult:
     succeeded
     statistic_traces
     pval_traces
-    test_status_traces
     rejection_traces
     coefficient_traces
-    regression_status_traces
     """
 
     meta: MCMeta
@@ -1082,13 +1071,6 @@ class MCPipelineResult:
         }
 
     @property
-    def test_status_traces(self) -> Mapping[str, tuple[TestStatus, ...]]:
-        """Test status traces of the retained replications' test statistics for each test step."""
-        return {
-            name: summary.status_trace for name, summary in self.test_summaries.items()
-        }
-
-    @property
     def rejection_traces(self) -> Mapping[str, NDB]:
         """Boolean rejection traces of the retained replications' test statistics for each test step, based on the significance level."""
         return {
@@ -1101,16 +1083,6 @@ class MCPipelineResult:
         """Regression coefficient traces of the retained replications' regression results for each regression step."""
         return {
             name: summary.coef_trace
-            for name, summary in self.regression_summaries.items()
-        }
-
-    @property
-    def regression_status_traces(
-        self,
-    ) -> Mapping[str, tuple[RegressionStatus, ...]]:
-        """Regression status traces of the retained replications' regression results for each regression step."""
-        return {
-            name: summary.status_trace
             for name, summary in self.regression_summaries.items()
         }
 
