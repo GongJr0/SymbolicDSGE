@@ -6,7 +6,6 @@ from ..result import RegressionResult, _f_test_degrees_of_freedom
 from ..._diag_tests.result import TestResult
 from ..._diag_tests.status import TestStatus
 from ..._diag_tests.distributions import (
-    FloatScalar,
     ReferenceDistribution,
     PvalMethod,
 )
@@ -60,7 +59,35 @@ class OLSResult(RegressionResult):
         df = self.n - self.k
         return 2 * (1 - t.cdf(abs(self.t_stat), df))
 
-    def confidence_intervals(self, alpha: FloatScalar = 0.05) -> NDF:
+    @cached_property
+    def F_test(self) -> TestResult:
+        """Regression F-test against the relevant F reference distribution.
+
+        Returns
+        -------
+        TestResult
+            Statistic, p-value and rejection decision.
+        """
+        r2 = self.r2
+        n = self.n
+        k = self.k
+
+        dfn, dfd = _f_test_degrees_of_freedom(n, k, self.variables)
+
+        num = r2 / dfn
+        denom = (1 - r2) / dfd
+        F_stat = num / denom
+
+        return TestResult(
+            test_name="F-test",
+            dist=ReferenceDistribution.F,
+            df=(dfn, dfd),
+            pval_method=PvalMethod.SF,
+            statistic=F_stat,
+            status=TestStatus.OK,
+        )
+
+    def confidence_intervals(self, alpha: float = 0.05) -> NDF:
         """Lower and upper coefficient bounds.
 
         Parameters
@@ -81,7 +108,7 @@ class OLSResult(RegressionResult):
         upper_bound = self.coefficients + t_crit * self.se
         return asarray(list(zip(lower_bound, upper_bound)), dtype=float64)
 
-    def summary(self, alpha: FloatScalar = 0.05) -> DataFrame:
+    def summary(self, alpha: float = 0.05) -> DataFrame:
         """Coefficient table with intervals, t-statistics, p-values and partial R-squared.
 
         Parameters
@@ -113,37 +140,3 @@ class OLSResult(RegressionResult):
             index=self.variables,
         )
         return summary_df
-
-    def F_test(self, alpha: FloatScalar = 0.05) -> TestResult:
-        """Regression F-test against the relevant F reference distribution.
-
-        Parameters
-        ----------
-        alpha : float
-            Significance level for the rejection decision.
-
-        Returns
-        -------
-        TestResult
-            Statistic, p-value and rejection decision.
-        """
-        r2 = self.r2
-        n = self.n
-        k = self.k
-
-        dfn, dfd = _f_test_degrees_of_freedom(n, k, self.variables)
-
-        num = r2 / dfn
-        denom = (1 - r2) / dfd
-        F_stat = num / denom
-
-        return TestResult(
-            test_name="F-test",
-            dist=ReferenceDistribution.F,
-            df=(dfn, dfd),
-            pval_method=PvalMethod.SF,
-            alpha=float64(alpha),
-            statistic=F_stat,
-            status=TestStatus.OK,
-            _auto_pval=True,
-        )

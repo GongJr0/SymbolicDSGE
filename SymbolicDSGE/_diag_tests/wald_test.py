@@ -124,8 +124,6 @@ def wald_mean_hac(
     target: NDF,
     kernel: Literal["bartlett", "parzen", "qs"] = "bartlett",
     bandwidth: int | Literal["andrews", "wooldridge", "auto"] | None = "auto",
-    alpha: float = 0.05,
-    _auto_pval: bool = True,
 ) -> TestResult:
     """
     HAC-robust Wald test for H0: E[g_t] = target.
@@ -140,8 +138,6 @@ def wald_mean_hac(
         HAC kernel to use. One of "bartlett", "parzen", or "qs".
     bandwidth : int | Literal["andrews", "wooldridge", "auto"] | None
         HAC bandwidth. If an integer is provided, it is used directly. If "andrews", "wooldridge", or "auto" is provided, the bandwidth is selected using the corresponding method from Andrews (1991) or Wooldridge (2006). If None, defaults to "auto".
-    alpha : float
-        Significance level for the test, used for p-value calculation.
 
     Returns
     -------
@@ -177,9 +173,7 @@ def wald_mean_hac(
         df=float64(df),
         statistic=stat,
         pval_method=PvalMethod.SF,
-        alpha=float64(alpha),
         status=TestStatus.OK,
-        _auto_pval=_auto_pval,
     )
     return res
 
@@ -189,8 +183,6 @@ def wald_covariance_hac(
     target: NDF,
     kernel: Literal["bartlett", "parzen", "qs"] = "bartlett",
     bandwidth: int | Literal["andrews", "wooldridge", "auto"] | None = "auto",
-    alpha: float = 0.05,
-    _auto_pval: bool = True,
 ) -> TestResult:
     """
     HAC-robust Wald test for H0: Cov[g_t] = target.
@@ -205,8 +197,6 @@ def wald_covariance_hac(
         HAC kernel to use. One of "bartlett", "parzen", or "qs".
     bandwidth : int | Literal["andrews", "wooldridge", "auto"] | None
         HAC bandwidth. If an integer is provided, it is used directly. If "andrews", "wooldridge", or "auto" is provided, the bandwidth is selected using the corresponding method from Andrews (1991) or Wooldridge (2006). If None, defaults to "auto".
-    alpha : float
-        Significance level for the test, used for p-value calculation.
     """
     g_arr = np.ascontiguousarray(g, dtype=float64)
     target_arr = np.ascontiguousarray(target, dtype=float64)
@@ -255,9 +245,7 @@ def wald_covariance_hac(
         df=float64(df),
         statistic=stat,
         pval_method=PvalMethod.SF,
-        alpha=float64(alpha),
         status=TestStatus.OK,
-        _auto_pval=_auto_pval,
     )
     return res
 
@@ -267,8 +255,6 @@ def wald_second_moment_hac(
     target: NDF,
     kernel: Literal["bartlett", "parzen", "qs"] = "bartlett",
     bandwidth: int | Literal["andrews", "wooldridge", "auto"] | None = "auto",
-    alpha: float = 0.05,
-    _auto_pval: bool = True,
 ) -> TestResult:
     """
     HAC-robust Wald test for H0: E[g_t g_t'] = target.
@@ -283,8 +269,6 @@ def wald_second_moment_hac(
         HAC kernel to use. One of "bartlett", "parzen", or "qs".
     bandwidth : int | Literal["andrews", "wooldridge", "auto"] | None
     HAC bandwidth. If an integer is provided, it is used directly. If "andrews", "wooldridge", or "auto" is provided, the bandwidth is selected using the corresponding method from Andrews (1991) or Wooldridge (2006). If None, defaults to "auto".
-    alpha : float
-        Significance level for the test, used for p-value calculation.
     """
     g_arr = np.ascontiguousarray(g, dtype=float64)
     target_arr = np.ascontiguousarray(target, dtype=float64)
@@ -330,8 +314,6 @@ def wald_second_moment_hac(
         df=float64(df),
         statistic=stat,
         pval_method=PvalMethod.SF,
-        alpha=float64(alpha),
         status=TestStatus.OK,
-        _auto_pval=_auto_pval,
     )
     return res

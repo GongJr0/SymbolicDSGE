@@ -17,11 +17,7 @@ BAD_SHAPE = int(TestStatus.BAD_SHAPE)
 NDF: TypeAlias = NDArray[float64]
 
 
-def jarque_bera(
-    x: NDF,
-    alpha: float = 0.05,
-    _auto_pval: bool = True,
-) -> TestResult:
+def jarque_bera(x: NDF) -> TestResult:
     """Perform the Jarque-Bera test for normality."""
     if x.ndim != 1:
         status, stat = BAD_SHAPE, float64(np.nan)
@@ -34,8 +30,6 @@ def jarque_bera(
         dist=ReferenceDistribution.JB_LOOKUP,
         df=x.size,
         pval_method=PvalMethod.SF,
-        alpha=float64(alpha),
         statistic=stat,
         status=TestStatus(status),
-        _auto_pval=_auto_pval,
     )
