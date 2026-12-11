@@ -1122,8 +1122,6 @@ def run(
     cdef int64_t[:, ::1] step_status_by_rep, step_counts_by_worker
     cdef double[:, ::1] step_elapsed_s_by_worker
     cdef int64_t[:, ::1] retained_next_row_by_worker
-    # These three are validated against their own messages before the buffer is
-    # typed, so they keep the array alongside the view that addresses it.
     cdef int64_t[::1] binding_columns
     cdef double[::1] static_values
     cdef object kept
