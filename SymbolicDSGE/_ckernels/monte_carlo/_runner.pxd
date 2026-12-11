@@ -75,7 +75,6 @@ cdef extern from "runner.h":
         int profile_steps
         double *step_elapsed_s_by_worker
         int64_t *step_counts_by_worker
-        int64_t *step_failures_by_worker
 
     int sdsge_mc_run(sdsge_mc_runner_ctx *runner) noexcept nogil
     int SDSGE_MC_RUN_OK

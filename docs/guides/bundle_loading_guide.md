@@ -143,11 +143,11 @@ mc_repro = pipeline.run(
 ```
 
 ```text
->>>MC run concluded successfully in 0.00s with 534930.99 it/s.
+>>> MC run concluded successfully in 0.00s with 546836.55 it/s.
 Per-step Report:
 
-	datagen: 0 failures, 53855.52 worker it/s (0.02 worker-s), 534930.99 wall it/s.
-	jb_test: 0 failures, 1235634.28 worker it/s (0.00 worker-s), 534930.99 wall it/s.
+    datagen: 0 failures, 52745.67 worker it/s (0.02 worker-s)
+    jb_test: 0 failures, 1319610.75 worker it/s (0.00 worker-s)
 ```
 
 ```python

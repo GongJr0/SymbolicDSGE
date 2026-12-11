@@ -786,10 +786,6 @@ def _load_mc_result(
             name: float(value) for name, value in run["step_elapsed_s"].items()
         },
         step_counts={name: int(value) for name, value in run["step_counts"].items()},
-        step_failures={
-            name: int(value) for name, value in run["step_failures"].items()
-        },
-        # Derived from the failures on the write side too, so never stored.
         failed_steps=failed_step_counts(failures),
     )
     return MCPipelineResult(

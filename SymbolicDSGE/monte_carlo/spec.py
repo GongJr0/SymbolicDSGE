@@ -254,7 +254,6 @@ class MCRunMeta(TypedDict):
     elapsed_s: float
     step_elapsed_s: Mapping[str, float]
     step_counts: Mapping[str, int]
-    step_failures: Mapping[str, int]
     failures: list[MCFailureMeta]
     run_config: Mapping[str, Any]
 

@@ -113,7 +113,6 @@ class MCMeta(
     elapsed_s: float = 0.0,
     step_elapsed_s: Mapping[str, float] = {},
     step_counts: Mapping[str, int] = {},
-    step_failures: Mapping[str, int] = {},
     failed_steps: dict[str, int] = {},
 )
 ```
@@ -129,12 +128,9 @@ __Fields and Properties:__
 | elapsed_s | `float` | Wall time for the replication loop. |
 | step_elapsed_s | `Mapping[str, float]` | Accumulated worker seconds by per-replication step. Populated only when the run is started with `verbosity=2`. |
 | step_counts | `Mapping[str, int]` | Attempted calls by per-replication step. |
-| step_failures | `Mapping[str, int]` | Collected failures by per-replication step. |
-| failed_steps | `dict[str, int]` | Collected per-replication failures by step. |
+| failed_steps | `dict[str, int]` | Collected per-replication failures by step. Includes steps that didn't run because a source step failed. |
 | it_s | `float` | Replications attempted per replication loop second. |
-| step_worker_it_s | `Mapping[str, float]` | Exclusive per-step throughput against accumulated worker seconds. |
-| step_wall_it_s | `Mapping[str, float]` | Per-step throughput against the replication loop's wall time. |
-| step_it_s | `Mapping[str, float]` | Alias for `step_worker_it_s`. |
+| step_worker_it_s | `Mapping[str, float]` | Per-step throughput against accumulated worker seconds. |
 | steps_success | `bool` | `True` when no per-replication failures were collected. |
 
 &nbsp;

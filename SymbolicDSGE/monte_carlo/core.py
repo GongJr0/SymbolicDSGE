@@ -189,7 +189,6 @@ class MCPipeline:
             if (
                 native_res.step_elapsed_s_by_worker is None
                 or native_res.step_counts_by_worker is None
-                or native_res.step_failures_by_worker is None
             ):
                 raise RuntimeError("Native step profiling was not collected.")
             step_elapsed_s = {
@@ -208,18 +207,9 @@ class MCPipeline:
                     strict=True,
                 )
             }
-            step_failures = {
-                name: int(count)
-                for name, count in zip(
-                    step_names,
-                    native_res.step_failures_by_worker.sum(axis=0),
-                    strict=True,
-                )
-            }
         else:
             step_elapsed_s = {}
             step_counts = {}
-            step_failures = {}
 
         meta = MCMeta(
             n_rep=n_rep,
@@ -229,7 +219,6 @@ class MCPipeline:
             elapsed_s=elapsed_s,
             step_elapsed_s=step_elapsed_s,
             step_counts=step_counts,
-            step_failures=step_failures,
             failed_steps=failed_step_counts(failures),
         )
         result = MCPipelineResult(

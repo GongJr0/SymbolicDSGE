@@ -694,10 +694,7 @@ def test_pipeline_result_reports_overall_and_step_performance(
     assert out.meta.it_s > 0.0
     assert set(out.meta.step_elapsed_s) == {"datagen", "state_mean"}
     assert out.meta.step_counts == {"datagen": 2, "state_mean": 2}
-    assert out.meta.step_failures == {"datagen": 0, "state_mean": 0}
-    assert set(out.meta.step_it_s) == {"datagen", "state_mean"}
     assert set(out.meta.step_worker_it_s) == {"datagen", "state_mean"}
-    assert set(out.meta.step_wall_it_s) == {"datagen", "state_mean"}
 
     lines: list[str] = []
     report_mc_performance(out.meta, print_func=lines.append)
@@ -706,10 +703,10 @@ def test_pipeline_result_reports_overall_and_step_performance(
 
     lines.clear()
     out.report_step_performance(print_func=lines.append)
-    # Overall header, then an indented worker and wall it/s line per step.
+    # Overall header, then an indented worker it/s line per step.
     assert lines[0].startswith("MC run concluded successfully in ")
-    assert any("datagen" in line and "wall it/s." in line for line in lines)
-    assert any("state_mean" in line and "wall it/s." in line for line in lines)
+    assert any("datagen" in line and "worker it/s" in line for line in lines)
+    assert any("state_mean" in line and "worker it/s" in line for line in lines)
 
     lines.clear()
     report_mc_step_performance(out.meta, print_func=lines.append)
@@ -747,8 +744,8 @@ def test_pipeline_run_verbosity_controls_performance_output(
     mc_run(pipeline, reference, n_rep=2, verbosity=2)
     lines = capsys.readouterr().out.strip().splitlines()
     assert lines[0].startswith("MC run concluded successfully in ")
-    assert any("datagen" in line and "wall it/s." in line for line in lines)
-    assert any("state_mean" in line and "wall it/s." in line for line in lines)
+    assert any("datagen" in line and "worker it/s" in line for line in lines)
+    assert any("state_mean" in line and "worker it/s" in line for line in lines)
 
     with pytest.raises(ValueError, match="verbosity"):
         mc_run(pipeline, reference, n_rep=2, verbosity=3)

@@ -29,7 +29,6 @@ class NativeRunResult(NamedTuple):
     wall_elapsed_s: float
     step_elapsed_s_by_worker: object
     step_counts_by_worker: object
-    step_failures_by_worker: object
     retained_reps: dict
 
 
@@ -1122,7 +1121,6 @@ def run(
     cdef int64_t[:, ::1] int_in_work, int_live_out, int_retained
     cdef int64_t[:, ::1] step_status_by_rep, step_counts_by_worker
     cdef double[:, ::1] step_elapsed_s_by_worker
-    cdef int64_t[:, ::1] step_failures_by_worker
     cdef int64_t[:, ::1] retained_next_row_by_worker
     # These three are validated against their own messages before the buffer is
     # typed, so they keep the array alongside the view that addresses it.
@@ -1276,16 +1274,11 @@ def run(
             step_counts_by_worker = np.empty(
                 (allocation.n_workers, n_steps), dtype=np.int64
             )
-            step_failures_by_worker = np.empty(
-                (allocation.n_workers, n_steps), dtype=np.int64
-            )
             runner.step_elapsed_s_by_worker = &step_elapsed_s_by_worker[0, 0]
             runner.step_counts_by_worker = &step_counts_by_worker[0, 0]
-            runner.step_failures_by_worker = &step_failures_by_worker[0, 0]
         else:
             runner.step_elapsed_s_by_worker = NULL
             runner.step_counts_by_worker = NULL
-            runner.step_failures_by_worker = NULL
 
         start_t = perf_counter()
         with nogil:
@@ -1312,7 +1305,6 @@ def run(
             stop_t-start_t,
             np.asarray(step_elapsed_s_by_worker) if profile_steps else None,
             np.asarray(step_counts_by_worker) if profile_steps else None,
-            np.asarray(step_failures_by_worker) if profile_steps else None,
             retained_reps,
         )
     finally:

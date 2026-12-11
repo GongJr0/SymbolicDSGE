@@ -79,7 +79,7 @@ def test_run_meta_records_what_the_run_cannot_recompute() -> None:
     assert meta["run_config"] == result.run_config
     # The rates, `succeeded` and the failed-step tallies are all properties over
     # the timings and failures beside them, so none of them are stored.
-    for derived in ("it_s", "step_it_s", "succeeded", "failed_steps"):
+    for derived in ("it_s", "succeeded", "failed_steps"):
         assert derived not in meta
 
 

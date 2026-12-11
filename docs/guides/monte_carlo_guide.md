@@ -251,17 +251,17 @@ mc = pipeline.run(
 2. Verbosity level for logging output `{0, 1, 2}`. `0` prints nothing, `1` prints the run total, and `2` additionally prints per-step throughput.
 
 ???+ warning "Per-step Timings Require `verbosity=2`"
-    The native loop only collects per-step profiling when it is asked to. At any lower verbosity `meta.step_elapsed_s`, `meta.step_counts`, and `meta.step_failures` are empty dictionaries.
+    The native loop only collects per-step profiling when it is asked to. At any lower verbosity `meta.step_elapsed_s`, and `meta.step_counts` are empty mappings. Note that for very cheap steps (i.e. a transform over a handful of rows), profiling can up to double the per-step runtime. For filtering, simulation, and similar heavy steps, the overhead is unnoticeable.
 
 ```bash
->>> MC run concluded successfully in 1.48s with 67738.96 it/s.
+>>> MC run concluded successfully in 1.34s with 74496.30 it/s.
 Per-step Report:
 
-    datagen: 0 failures, 43131.65 worker it/s (2.32 worker-s), 67738.96 wall it/s.
-    filter: 0 failures, 4432.02 worker it/s (22.56 worker-s), 67738.96 wall it/s.
-    custom_std: 0 failures, 222469.76 worker it/s (0.45 worker-s), 67738.96 wall it/s.
-    builtin_std: 0 failures, 219478.16 worker it/s (0.46 worker-s), 67738.96 wall it/s.
-    std_innov_mean: 0 failures, 83566.82 worker it/s (1.20 worker-s), 67738.96 wall it/s.
+    datagen: 0 failures, 36508.53 worker it/s (2.74 worker-s)
+    filter: 0 failures, 5298.85 worker it/s (18.87 worker-s)
+    custom_std: 0 failures, 150090.14 worker it/s (0.67 worker-s)
+    builtin_std: 0 failures, 154064.76 worker it/s (0.65 worker-s)
+    std_innov_mean: 0 failures, 75312.88 worker it/s (1.33 worker-s)
 ```
 
 ???+ note "Worker Time vs Wall Time"

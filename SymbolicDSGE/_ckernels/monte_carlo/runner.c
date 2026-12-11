@@ -73,8 +73,7 @@ static int valid_runner(const sdsge_mc_runner_ctx *runner) {
     return 0;
   }
   if (runner->profile_steps && (runner->step_elapsed_s_by_worker == NULL ||
-                                runner->step_counts_by_worker == NULL ||
-                                runner->step_failures_by_worker == NULL)) {
+                                runner->step_counts_by_worker == NULL)) {
     return 0;
   }
 
@@ -295,7 +294,6 @@ static void initialize_run_state(sdsge_mc_runner_ctx *runner) {
       for (i64 step_idx = 0; step_idx < runner->n_steps; ++step_idx) {
         runner->step_elapsed_s_by_worker[offset + step_idx] = 0.0;
         runner->step_counts_by_worker[offset + step_idx] = 0;
-        runner->step_failures_by_worker[offset + step_idx] = 0;
       }
     }
   }
@@ -368,7 +366,6 @@ int sdsge_mc_run(sdsge_mc_runner_ctx *runner) {
           runner->step_elapsed_s_by_worker[off] +=
               omp_get_wtime() - step_started_s;
           runner->step_counts_by_worker[off] += 1;
-          runner->step_failures_by_worker[off] += (status != SDSGE_MC_RUN_OK);
         }
         if (status != SDSGE_MC_RUN_OK && runner->fail_fast) {
           record_halt(runner, rep_idx, step_idx, status);

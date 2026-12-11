@@ -3,10 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from SymbolicDSGE._ckernels.monte_carlo._arenas import (
-    MC_NOT_RUN,
-    allocate_arenas,
-)
+from SymbolicDSGE._ckernels.monte_carlo._arenas import allocate_arenas
 from SymbolicDSGE._ckernels.monte_carlo._runner import (
     payload_step,
     run,
@@ -177,10 +174,8 @@ def test_runner_profiles_step_work_per_worker_and_wall_time() -> None:
     assert result.wall_elapsed_s > 0.0
     assert result.step_elapsed_s_by_worker.shape == (2, 1)
     assert result.step_counts_by_worker.shape == (2, 1)
-    assert result.step_failures_by_worker.shape == (2, 1)
     assert result.step_elapsed_s_by_worker.min() >= 0.0
     assert result.step_counts_by_worker.sum() == 5
-    assert result.step_failures_by_worker.sum() == 0
 
 
 def test_runner_passes_null_for_zero_width_optional_integer_output() -> None:

@@ -118,7 +118,6 @@ typedef struct {
   int profile_steps;
   f64 *step_elapsed_s_by_worker;
   i64 *step_counts_by_worker;
-  i64 *step_failures_by_worker;
 } sdsge_mc_runner_ctx;
 
 int sdsge_mc_run(sdsge_mc_runner_ctx *runner);
