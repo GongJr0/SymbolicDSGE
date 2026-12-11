@@ -120,7 +120,7 @@ class MCEstimationResultMeta(TypedDict):
         Call configuration shared by every replication, in the serialized form
         of a single-run result's.
     n_retained : int
-        Number of replications whose output the step's arena kept.
+        Number of retained replications.
     n_rep : int
         Total number of replications.
     """
@@ -189,7 +189,7 @@ class MCRegressionResultMeta(TypedDict):
     variables : Sequence[str]
         Shared variable ordering across replications.
     n_retained : int
-        Number of replications whose output the step's arena kept.
+        Number of retained replications.
     n_rep : int
         Total number of replications.
     n : int

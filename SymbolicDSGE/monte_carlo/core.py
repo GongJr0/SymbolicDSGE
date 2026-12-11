@@ -24,7 +24,7 @@ from .allocation import (
     resolve_output_specs,
 )
 
-from .defaults import DEFAULT_SIMULATION_OBSERVABLES
+from .defaults import DEFAULT_SIMULATION_OBSERVABLES, DEFAULT_REGRESSION_KIND
 from .memory import MCMemoryProfiler, MCMemoryReport
 from .native_lowering import LoweredMCRun, lower_native_run
 from .native_lowering.estimation import estimation_optimizer_config
@@ -639,7 +639,7 @@ def _compile_regressions(
 
         k = layout["coef"].shape[0]
         summaries[name] = MCRegressionResult(
-            kind=step.kwargs["kind"],
+            kind=step.kwargs.get("kind", DEFAULT_REGRESSION_KIND),
             variables=_regression_variables(step, k),
             coef_trace=coef_trace,
             ssr_trace=ssr_trace,
