@@ -564,22 +564,29 @@ arena_size sdsge_mc_regression_output_arena_size(const i64 kind, const i64 p) {
  * added to the enum without a width here fails the build under -Wswitch. */
 static i64 sdsge_mc_transform_scratch(const sdsge_mc_transform_kind kind,
                                       const i64 p, const i64 order) {
+  i64 n = 0;
   switch (kind) {
   case SDSGE_MC_TRANSFORM_STANDARDIZE:
-    return 2 * p; // mean(p), inv_std(p)
+    n = 2 * p; // mean(p), inv_std(p)
+    break;
   case SDSGE_MC_TRANSFORM_LOG:
-    return 0; // takes none
+    n = 0; // takes none
+    break;
   case SDSGE_MC_TRANSFORM_LOG_DIFF:
-    return p; // previous(p)
+    n = p; // previous(p)
+    break;
   case SDSGE_MC_TRANSFORM_DIFF:
-    return order * p; // one previous level per order
+    n = order * p; // one previous level per order
+    break;
   case SDSGE_MC_TRANSFORM_ROLLING_MEAN:
-    return p; // sum(p)
+    n = p; // sum(p)
+    break;
   case SDSGE_MC_TRANSFORM_ROLLING_VAR:
   case SDSGE_MC_TRANSFORM_ROLLING_STD:
-    return 2 * p; // mean(p), m2(p)
+    n = 2 * p; // mean(p), m2(p)
+    break;
   }
-  return 0;
+  return (n > 0) ? n : 0;
 }
 
 arena_offset sdsge_mc_transform_arena_offset(const i64 kind, const i64 n,

@@ -31,6 +31,7 @@ from SymbolicDSGE.monte_carlo.mc_constructs import (
     report_mc_performance,
     report_mc_step_performance,
 )
+from SymbolicDSGE.regression import RegressionStatus
 from SymbolicDSGE.monte_carlo.step_factories import (
     add_payload_step,
     breusch_godfrey_test_step,
@@ -53,17 +54,7 @@ from SymbolicDSGE.monte_carlo.step_factories import (
 
 
 def _assert_output_plan(plan: StepBufferPlan, name: str, *fields) -> None:
-    """Assert a step's output layout from the fields that belong to it.
-
-    The int lane every native output carries is closed over here, the way
-    ``_with_int_flags`` closes it over in the resolvers, so a call site states
-    only its own fields and the two flags stay stated in one place.
-    """
-    named = [field_name for field_name, _, _ in fields]
-    assert not {"has_failed_sources", "status"}.intersection(
-        named
-    ), "The runner's int lane is supplied here, not named by the call site."
-
+    """Assert a step's output layout from the fields that belong to it."""
     float_offset = 0
     int_offset = 0
     layouts: dict[str, FieldLayout] = {}
@@ -1075,6 +1066,49 @@ def test_regression_step_runs_ols_and_stores_result_payload(
         np.array([[0.0, 2.5]], dtype=np.float64),
         atol=1e-12,
     )
+
+
+def test_rank_deficient_regression_replications_are_failures_not_retained_rows(
+    mc_run, solved_test
+) -> None:
+    x = np.arange(1.0, 7.0, dtype=np.float64)
+    constant = np.full_like(x, 3.0)
+    # The middle replication's regressor is constant, which the intercept
+    # makes collinear.
+    observables = np.stack(
+        [
+            np.column_stack([1.0 + 2.0 * x, x]),
+            np.column_stack([x, constant]),
+            np.column_stack([3.0 - x, x]),
+        ]
+    )
+    pipeline = MCPipeline(
+        raw_model_data_step(observables=observables, observable_names=("y", "x")),
+        regression_step(
+            "ols",
+            y_source="datagen",
+            y_field="observables",
+            X_source="datagen",
+            X_field="observables",
+            y_column=0,
+            X_columns=[1],
+            variables=["x"],
+        ),
+    )
+
+    out = mc_run(pipeline, solved_test, n_rep=3, fail_fast=False)
+
+    summary = out.regression_summaries["ols"]
+    assert not out.succeeded
+    assert summary.n_retained == 2
+    np.testing.assert_array_equal(summary.retained_reps, [0, 2])
+    np.testing.assert_allclose(
+        summary.coef_trace, [[1.0, 2.0], [3.0, -1.0]], atol=1e-10
+    )
+    (failure,) = out.failures
+    assert failure.rep_idx == 1
+    assert set(failure.failures) == {"ols"}
+    assert failure.status_for("ols") == RegressionStatus.RANK_DEFICIENT
 
 
 def test_regression_step_runs_ridge_kind_and_aggregates_summary(

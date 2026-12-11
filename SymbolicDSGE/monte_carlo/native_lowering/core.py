@@ -6,7 +6,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Mapping
 
 from ..._diag_tests.distributions import PvalMethod
-from ..._ckernels.monte_carlo._arenas import ArenaAllocation, allocate_arenas
+from ..._ckernels.monte_carlo._arenas import (
+    ArenaAllocation,
+    allocate_arenas,
+    resolve_n_retain,
+)
 from ..._ckernels.monte_carlo._runner import (
     NativeStep,
     payload_step,
@@ -115,7 +119,7 @@ def lower_native_run(
                 step,
                 native_step,
                 n_rep,
-                allocation.steps[step.name].retained_reps.size,
+                resolve_n_retain(step.n_retain, n_rep),
             )
     return LoweredMCRun(
         plan,

@@ -1123,11 +1123,11 @@ def run(
     cdef int64_t[:, ::1] step_status_by_rep, step_counts_by_worker
     cdef double[:, ::1] step_elapsed_s_by_worker
     cdef int64_t[:, ::1] step_failures_by_worker
+    cdef int64_t[:, ::1] retained_next_row_by_worker
     # These three are validated against their own messages before the buffer is
     # typed, so they keep the array alongside the view that addresses it.
     cdef int64_t[::1] binding_columns
     cdef double[::1] static_values
-    cdef int64_t[::1] retained_next_row_by_worker
     cdef object kept
     cdef int64_t[::1] kept_reps
     cdef dict retained_reps = {}
@@ -1151,9 +1151,7 @@ def run(
         n_bindings += len(step_binding_specs)
 
     step_status_by_rep = allocation.step_status_by_rep
-    retained_next_row_by_worker = np.empty(
-        (allocation.n_workers * n_steps,), dtype=np.int64
-    )
+    retained_next_row_by_worker = allocation.retained_row_cursor
     descs = <sdsge_mc_step_desc *>PyMem_Malloc(
         n_steps * sizeof(sdsge_mc_step_desc)
     )
@@ -1270,7 +1268,7 @@ def run(
         runner.halt_failure.status = 0
         runner.step_status_by_rep = &step_status_by_rep[0, 0]
         runner.profile_steps = profile_steps
-        runner.retained_next_row_by_worker = &retained_next_row_by_worker[0]
+        runner.retained_next_row_by_worker = &retained_next_row_by_worker[0, 0]
         if profile_steps:
             step_elapsed_s_by_worker = np.empty(
                 (allocation.n_workers, n_steps), dtype=np.float64
@@ -1297,7 +1295,7 @@ def run(
             raise RuntimeError("Monte Carlo runner received malformed bindings.")
         for step_idx in range(n_steps):
             n_retain = descs[step_idx].n_retain
-            kept = np.empty(n_retain, dtype=np.int64)
+            kept = allocation.steps[step_names[step_idx]].retained_idx
             kept_reps = kept
             n_kept = 0
             for k in range(n_retain):

@@ -22,7 +22,7 @@ MC_NOT_RUN = SDSGE_MC_NOT_RUN
 
 
 cdef class StepArenas:
-    """Dynamic arenas and retention metadata for one compiled step."""
+    """Dynamic arenas for one compiled step."""
 
     cdef public object float_in_work
     cdef public object int_in_work
@@ -30,8 +30,7 @@ cdef class StepArenas:
     cdef public object int_live_out
     cdef public object float_retained
     cdef public object int_retained
-    cdef public object retained_reps
-    cdef public object retained_row_by_rep
+    cdef public object retained_idx
 
 
 cdef class ArenaAllocation:
@@ -42,35 +41,18 @@ cdef class ArenaAllocation:
     cdef public dict plan
     cdef public dict steps
     cdef public object step_status_by_rep
+    cdef public object retained_row_cursor
 
 
-def resolve_retention(int64_t n_retain, int64_t n_rep):
-    """Return retained replication indices and their compact-row lookup."""
-    cdef int64_t resolved_n_retain
-    cdef int64_t row
-    cdef object retained_reps
-    cdef object retained_row_by_rep
-
+def resolve_n_retain(int64_t n_retain, int64_t n_rep):
+    """Return retained replication count."""
     if n_rep <= 0:
         raise ValueError("n_rep must be positive.")
     if n_retain < -1:
         raise ValueError("n_retain must be -1 (retain all) or non-negative.")
     if n_retain > n_rep:
         raise ValueError("n_retain cannot exceed n_rep.")
-
-    resolved_n_retain = n_rep if n_retain == -1 else n_retain
-    retained_reps = np.empty(resolved_n_retain, dtype=np.int64)
-    retained_row_by_rep = np.full(n_rep, -1, dtype=np.int64)
-
-    if resolved_n_retain == 1:
-        retained_reps[0] = 0
-    elif resolved_n_retain > 1:
-        for row in range(resolved_n_retain):
-            retained_reps[row] = row * (n_rep - 1) // (resolved_n_retain - 1)
-
-    for row in range(resolved_n_retain):
-        retained_row_by_rep[retained_reps[row]] = row
-    return retained_reps, retained_row_by_rep
+    return n_rep if n_retain == -1 else n_retain
 
 
 def resolve_n_workers(object n_jobs=None):
@@ -111,8 +93,6 @@ def allocate_arenas(dict plan, int64_t n_rep, object n_jobs=None):
     cdef StepArenas step_arenas
     cdef object step_name
     cdef object step_plan
-    cdef object retained_reps
-    cdef object retained_row_by_rep
     cdef int64_t n_float_in
     cdef int64_t n_int_in
     cdef int64_t n_float_out
@@ -136,13 +116,15 @@ def allocate_arenas(dict plan, int64_t n_rep, object n_jobs=None):
     allocation.step_status_by_rep = np.full(
         (n_rep, n_steps), MC_NOT_RUN, dtype=np.int64
     )
+    allocation.retained_row_cursor = np.empty(
+        (n_workers, n_steps), dtype=np.int64
+    )
     for step_name, step_plan in allocation.plan.items():
         n_float_in = step_plan.input_size.n_float
         n_int_in = step_plan.input_size.n_int
         n_float_out = step_plan.output_size.n_float
         n_int_out = step_plan.output_size.n_int
-        n_retain = step_plan.n_retain
-        retained_reps, retained_row_by_rep = resolve_retention(n_retain, n_rep)
+        n_retain = resolve_n_retain(step_plan.n_retain, n_rep)
 
         step_arenas = StepArenas()
 
@@ -159,12 +141,11 @@ def allocate_arenas(dict plan, int64_t n_rep, object n_jobs=None):
             (n_workers, n_int_out), dtype=np.int64
         )
         step_arenas.float_retained = np.empty(
-            (retained_reps.shape[0], n_float_out), dtype=np.float64
+            (n_retain, n_float_out), dtype=np.float64
         )
         step_arenas.int_retained = np.empty(
-            (retained_reps.shape[0], n_int_out), dtype=np.int64
+            (n_retain, n_int_out), dtype=np.int64
         )
-        step_arenas.retained_reps = retained_reps
-        step_arenas.retained_row_by_rep = retained_row_by_rep
+        step_arenas.retained_idx = np.empty((n_retain,), dtype=np.int64)
         allocation.steps[step_name] = step_arenas
     return allocation

@@ -8,38 +8,27 @@ import pytest
 from SymbolicDSGE._ckernels.monte_carlo._arenas import (
     MC_NOT_RUN,
     allocate_arenas,
+    resolve_n_retain,
     resolve_n_workers,
-    resolve_retention,
 )
 from SymbolicDSGE.monte_carlo.allocation import ArenaSize, FieldLayout, StepBufferPlan
 
 
 @pytest.mark.parametrize(
-    ("n_retain", "expected_reps"),
-    [
-        (-1, [0, 1, 2, 3, 4]),
-        (0, []),
-        (1, [0]),
-        (3, [0, 2, 4]),
-        (4, [0, 1, 2, 4]),
-    ],
+    ("n_retain", "expected"),
+    [(-1, 5), (0, 0), (1, 1), (3, 3), (4, 4)],
 )
-def test_resolve_retention_selects_exact_deterministic_rows(
+def test_resolve_n_retain_resolves_the_sentinel_against_n_rep(
     n_retain: int,
-    expected_reps: list[int],
+    expected: int,
 ) -> None:
-    retained_reps, row_by_rep = resolve_retention(n_retain, 5)
-
-    assert retained_reps.tolist() == expected_reps
-    assert row_by_rep.tolist() == [
-        expected_reps.index(rep) if rep in expected_reps else -1 for rep in range(5)
-    ]
+    assert resolve_n_retain(n_retain, 5) == expected
 
 
 @pytest.mark.parametrize("n_retain", (-2, 6))
-def test_resolve_retention_rejects_invalid_counts(n_retain: int) -> None:
+def test_resolve_n_retain_rejects_invalid_counts(n_retain: int) -> None:
     with pytest.raises(ValueError):
-        resolve_retention(n_retain, 5)
+        resolve_n_retain(n_retain, 5)
 
 
 @pytest.mark.parametrize(
@@ -89,6 +78,7 @@ def test_allocate_arenas_uses_plan_sizes_and_compact_retained_rows() -> None:
     assert allocation.plan == plan
     assert allocation.step_status_by_rep.shape == (8, len(plan))
     assert (allocation.step_status_by_rep == MC_NOT_RUN).all()
+    assert allocation.retained_row_cursor.shape == (2, len(plan))
     assert transform.float_in_work.shape == (2, 11)
     assert transform.int_in_work.shape == (2, 2)
     assert transform.float_live_out.shape == (2, 6)
@@ -97,9 +87,9 @@ def test_allocate_arenas_uses_plan_sizes_and_compact_retained_rows() -> None:
     assert transform.int_retained.shape == (3, 1)
     assert transform.float_retained.dtype == np.dtype(np.float64)
     assert transform.int_retained.dtype == np.dtype(np.int64)
-    assert transform.retained_reps.tolist() == [0, 3, 7]
-    assert transform.retained_row_by_rep.tolist() == [0, -1, -1, 1, -1, -1, -1, 2]
+    assert transform.retained_idx.shape == (3,)
     assert test.float_in_work.shape == (2, 0)
     assert test.int_in_work.shape == (2, 0)
     assert test.float_retained.shape == (0, 1)
     assert test.int_retained.shape == (0, 1)
+    assert test.retained_idx.shape == (0,)

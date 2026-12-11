@@ -672,7 +672,7 @@ def _compile_estimations(
         meta = metas[name]
         rr = retained_reps[step.name]
         n_retained = int(rr.size)
-        ints = arena.int_retained
+        ints = arena.int_retained[:n_retained]
 
         summaries[name] = MCEstimationResult(
             n_rep=n_rep,

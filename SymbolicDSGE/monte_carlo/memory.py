@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Callable, NamedTuple, Sequence, Mapping
 
 import psutil
 
-from .._ckernels.monte_carlo._arenas import resolve_n_workers
+from .._ckernels.monte_carlo._arenas import resolve_n_retain, resolve_n_workers
 from .allocation import BufferPlan
 from .mc_constructs import MCStep
 
@@ -232,14 +232,15 @@ class MCMemoryProfiler:
         # One status per step per replication, held for every replication
         # whether or not the plan retains it.
         bookkeeping = self._n_rep * len(self._plan) * BYTES_PER_ELEMENT
+        # retained-row cursor allocation per worker per step.
+        bookkeeping += self._n_workers * len(self._plan) * BYTES_PER_ELEMENT
+
         for name, step_plan in self._plan.items():
             output_elements = (
                 step_plan.output_size.n_float + step_plan.output_size.n_int
             )
             input_elements = step_plan.input_size.n_float + step_plan.input_size.n_int
-            retained_reps = (
-                self._n_rep if step_plan.n_retain == -1 else step_plan.n_retain
-            )
+            retained_reps = resolve_n_retain(step_plan.n_retain, self._n_rep)
             per_rep_bytes = output_elements * BYTES_PER_ELEMENT
             steps.append(
                 StepMemory(
@@ -254,8 +255,8 @@ class MCMemoryProfiler:
                     ),
                 )
             )
-            # One index per retained replication, one reverse lookup per rep.
-            bookkeeping += (retained_reps + self._n_rep) * BYTES_PER_ELEMENT
+            # index per retained replication.
+            bookkeeping += retained_reps * BYTES_PER_ELEMENT
 
         return MCMemoryReport(
             steps=tuple(steps),

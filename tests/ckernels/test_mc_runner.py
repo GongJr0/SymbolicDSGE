@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from SymbolicDSGE._ckernels.monte_carlo._arenas import (
     MC_NOT_RUN,
@@ -50,6 +51,40 @@ def _source_and_passthrough_plan(
     }
 
 
+def _payload_and_log_plan(
+    payload_n_retain: int, log_n_retain: int
+) -> dict[str, StepBufferPlan]:
+    return {
+        "payload": StepBufferPlan(
+            name="payload",
+            input_size=ArenaSize(0, 0),
+            output_size=ArenaSize(1, 0),
+            out_fields={},
+            n_retain=payload_n_retain,
+        ),
+        "log": StepBufferPlan(
+            name="log",
+            input_size=ArenaSize(1, 0),
+            output_size=ArenaSize(1, 0),
+            out_fields={},
+            n_retain=log_n_retain,
+        ),
+    }
+
+
+def _log_of_payload() -> FloatInputBinding:
+    return FloatInputBinding(
+        source_step_idx=0,
+        source_offset=0,
+        source_row_stride=1,
+        row_start=0,
+        n_rows=1,
+        columns=np.array([0], dtype=np.int64),
+        target_offset=0,
+        target_row_stride=1,
+    )
+
+
 def _numba_first_difference(sample, output):
     output[:] = sample[1:] - sample[:-1]
     return 0
@@ -68,6 +103,64 @@ def test_runner_lowers_arenas_and_retains_batched_payload_rows() -> None:
         payload.reshape(5, 2),
     )
     assert allocation.step_status_by_rep.tolist() == [[0]] * 5
+
+
+@pytest.mark.parametrize("n_jobs", (1, 3))
+@pytest.mark.parametrize(
+    ("n_retain", "expected_reps"),
+    [
+        (-1, [0, 1, 2, 3, 4]),
+        (0, []),
+        (1, [0]),
+        (3, [0, 2, 4]),
+        (4, [0, 1, 2, 4]),
+    ],
+)
+def test_runner_retains_evenly_spaced_replications_in_order(
+    n_retain: int, expected_reps: list[int], n_jobs: int
+) -> None:
+    # Each replication's payload is its own index, so a retained row names the
+    # replication it came from. Three workers split five replications so that
+    # retained rows start mid-region for every worker past the first.
+    payload = np.arange(5.0).reshape(5, 1, 1)
+    plan = _plan("payload", 0, 1)
+    plan["payload"] = plan["payload"]._replace(n_retain=n_retain)
+    allocation = allocate_arenas(plan, 5, n_jobs=n_jobs)
+
+    result = run(allocation, [payload_step("payload", payload)])
+
+    assert result.status == 0
+    assert result.retained_reps["payload"].tolist() == expected_reps
+    np.testing.assert_array_equal(
+        allocation.steps["payload"].float_retained[: len(expected_reps), 0],
+        expected_reps,
+    )
+
+
+def test_runner_compacts_retained_rows_across_workers_around_failures() -> None:
+    # Two workers' regions each lose a replication to a log of a non-positive
+    # value, so every region after the first has to move down to close the gap.
+    values = np.array([1.0, -1.0, -1.0, 4.0, 5.0, 6.0])
+    allocation = allocate_arenas(_payload_and_log_plan(-1, -1), values.size, n_jobs=3)
+
+    result = run(
+        allocation,
+        [
+            payload_step("payload", values.reshape(-1, 1, 1)),
+            transform_step("log", "log", 1, 1),
+        ],
+        [(), (_log_of_payload(),)],
+    )
+
+    kept = [0, 3, 4, 5]
+    assert result.status == 0
+    assert result.retained_reps["payload"].tolist() == list(range(values.size))
+    assert result.retained_reps["log"].tolist() == kept
+    np.testing.assert_allclose(
+        allocation.steps["log"].float_retained[: len(kept), 0],
+        np.log(values[kept]),
+    )
+    assert (allocation.step_status_by_rep[[1, 2], 1] != 0).all()
 
 
 def test_runner_profiles_step_work_per_worker_and_wall_time() -> None:
