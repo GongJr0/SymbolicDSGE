@@ -5,11 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Mapping
 
-from ..._diag_tests.distributions import PvalMethod
 from ..._ckernels.monte_carlo._arenas import (
     ArenaAllocation,
     allocate_arenas,
-    resolve_n_retain,
 )
 from ..._ckernels.monte_carlo._runner import (
     NativeStep,
@@ -21,16 +19,13 @@ from ..allocation import BufferPlan, _selected_source_shape, resolve_output_spec
 from ..custom_op import NumbaCustomFunc
 from ..mc_constructs import MCStep, OpType
 from ..memory import MCMemoryProfiler
-from ..spec import MCEstimationResultMeta
 from .diagnostics import lower_test_step
 from .filters import lower_filter_step
-from .regressions import lower_regression_step, regression_result_spec
+from .regressions import lower_regression_step
 from .simulation import lower_simulation_step
-from .estimation import estimation_result_meta, lower_estimation_step
+from .estimation import lower_estimation_step
 from .utils import (
     FloatInputBinding,
-    RegressionResultSpec,
-    TestResultSpec,
     _source_binding,
     _supplied,
 )
@@ -48,9 +43,6 @@ class LoweredMCRun:
     allocation: ArenaAllocation
     steps: tuple[NativeStep, ...]
     input_bindings: tuple[tuple[FloatInputBinding, ...], ...]
-    estimation_result_metas: Mapping[str, MCEstimationResultMeta]
-    test_result_specs: Mapping[str, TestResultSpec]
-    regression_result_specs: Mapping[str, RegressionResultSpec]
     models: Mapping[str, SolvedModel] | None
 
 
@@ -78,9 +70,6 @@ def lower_native_run(
     allocation = allocate_arenas(plan, n_rep, n_jobs=n_jobs)
     steps: list[NativeStep] = []
     bindings: list[tuple[FloatInputBinding, ...]] = []
-    estimation_result_metas: dict[str, MCEstimationResultMeta] = {}
-    test_result_specs: dict[str, TestResultSpec] = {}
-    regression_result_specs: dict[str, RegressionResultSpec] = {}
     for step_idx, step in enumerate(pipeline.steps):
         native_step, step_bindings = _lower_step(
             step_idx,
@@ -93,42 +82,11 @@ def lower_native_run(
         )
         steps.append(native_step)
         bindings.append(step_bindings)
-        if step.op_type is OpType.TEST:
-            dist = native_step.test_distribution
-            df = native_step.test_df
-            if dist is None or df is None:
-                raise RuntimeError(
-                    f"Native diagnostic {step.name!r} has no result metadata."
-                )
-            test_result_specs[step.name] = TestResultSpec(
-                name=step.name,
-                dist=dist,
-                df=df,
-                pval_method=PvalMethod.SF,
-                **_supplied(step.kwargs, "alpha"),
-            )
-        elif step.op_type is OpType.REGRESSION:
-            regression_result_specs[step.name] = regression_result_spec(
-                step,
-                pipeline._source_indices[step_idx],
-                pipeline.steps,
-                plan,
-            )
-        elif step.op_type is OpType.ESTIMATION:
-            estimation_result_metas[step.name] = estimation_result_meta(
-                step,
-                native_step,
-                n_rep,
-                resolve_n_retain(step.n_retain, n_rep),
-            )
     return LoweredMCRun(
         plan,
         allocation,
         tuple(steps),
         tuple(bindings),
-        estimation_result_metas,
-        test_result_specs,
-        regression_result_specs,
         models,
     )
 

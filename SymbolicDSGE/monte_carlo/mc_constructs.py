@@ -1051,11 +1051,10 @@ class MCPipelineResult:
             name: summary.pval_trace for name, summary in self.test_summaries.items()
         }
 
-    @property
-    def rejection_traces(self) -> Mapping[str, NDB]:
+    def rejection_traces(self, alpha: float = 0.05) -> Mapping[str, NDB]:
         """Boolean rejection traces of the retained replications' test statistics for each test step, based on the significance level."""
         return {
-            name: np.asarray(summary.pval_trace < summary.alpha, dtype=bool)
+            name: np.asarray(summary.pval_trace < alpha, dtype=bool)
             for name, summary in self.test_summaries.items()
         }
 

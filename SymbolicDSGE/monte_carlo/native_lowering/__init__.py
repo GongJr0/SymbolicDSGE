@@ -5,12 +5,10 @@ native ABI contracts for simulations, filters, regressions, and diagnostics.
 """
 
 from .core import LoweredMCRun, lower_native_run
-from .utils import FloatInputBinding, RegressionResultSpec, TestResultSpec
+from .utils import FloatInputBinding
 
 __all__ = [
     "FloatInputBinding",
     "LoweredMCRun",
-    "RegressionResultSpec",
-    "TestResultSpec",
     "lower_native_run",
 ]

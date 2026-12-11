@@ -11,6 +11,7 @@ from .._ckernels.monte_carlo._status import MCStatus
 from .._ckernels.monte_carlo._arenas import StepArenas
 from .._ckernels.monte_carlo._runner import NativeRunResult, run
 from .._diag_tests.result import MCTestResult
+from .._diag_tests.distributions import PvalMethod
 from ..core.solved_model import SolvedModel
 from ..regression.result import MCRegressionResult
 from ..filters.resolvers import FilterMode
@@ -22,9 +23,12 @@ from .allocation import (
     is_empty,
     resolve_output_specs,
 )
+
 from .defaults import DEFAULT_SIMULATION_OBSERVABLES
 from .memory import MCMemoryProfiler, MCMemoryReport
 from .native_lowering import LoweredMCRun, lower_native_run
+from .native_lowering.estimation import estimation_optimizer_config
+from .native_lowering.regressions import _regression_variables
 from .spec import PipelineSpec
 from .mc_constructs import (
     MCDataGenResult,
@@ -168,9 +172,9 @@ class MCPipeline:
             )
         failures = _resolve_failures(prep)
         rr = native_res.retained_reps
-        by_kind: dict[OpType, list[MCStep]] = {kind: [] for kind in OpType}
-        for step in self.steps:
-            by_kind[step.op_type].append(step)
+        by_kind: dict[OpType, list[tuple[int, MCStep]]] = {kind: [] for kind in OpType}
+        for step in enumerate(self.steps):
+            by_kind[step[1].op_type].append(step)
 
         datagen_result = _compile_datagen(by_kind[OpType.DATAGEN], prep, n_rep, rr)
         test_summaries = _compile_tests(by_kind[OpType.TEST], prep, n_rep, rr)
@@ -359,31 +363,33 @@ def _resolve_source_indices(
 
 
 def _compile_tests(
-    test_steps: Sequence[MCStep],
+    test_steps: Sequence[tuple[int, MCStep]],
     lowered: LoweredMCRun,
     n_rep: int,
     retained_reps: dict[str, NDI],
 ) -> dict[str, MCTestResult]:
     summaries: dict[str, MCTestResult] = {}
     arenas = lowered.allocation.steps
-    metas = lowered.test_result_specs
 
-    for step in test_steps:
+    for s in test_steps:
+        idx, step = s
+        lstep = lowered.steps[idx]
+        assert lstep.test_distribution is not None
+        assert lstep.test_df is not None
+
         name = step.name
         layout = lowered.plan[name].out_fields
         arena = arenas[name]
-        spec = metas[name]
         rr = retained_reps[step.name]
         n_retained = int(rr.size)
 
         statistic = _read_float_field(arena, layout, "statistic", n_retained)
 
         summaries[name] = MCTestResult(
-            test_name=spec.name,
-            dist=spec.dist,
-            df=spec.df,
-            pval_method=spec.pval_method,
-            alpha=spec.alpha,
+            test_name=step.name,
+            dist=lstep.test_distribution,
+            df=lstep.test_df,
+            pval_method=PvalMethod.SF,
             statistic_trace=statistic,
             n_retained=n_retained,
             n_rep=n_rep,
@@ -421,14 +427,15 @@ def _datagen_names(
 
 
 def _compile_datagen(
-    datagen_steps: Sequence[MCStep],
+    datagen_steps: Sequence[tuple[int, MCStep]],
     lowered: LoweredMCRun,
     n_rep: int,
     retained_reps: dict[str, NDI],
 ) -> dict[str, MCDataGenResult]:
     """Read each datagen step's retained fields out of its arena."""
     results: dict[str, MCDataGenResult] = {}
-    for step in datagen_steps:
+    for s in datagen_steps:
+        _, step = s
         layout = lowered.plan[step.name].out_fields
         arena = lowered.allocation.steps[step.name]
         rr = retained_reps[step.name]
@@ -527,7 +534,7 @@ def _build_filter_result(
 
 
 def _compile_filters(
-    filter_steps: Sequence[MCStep],
+    filter_steps: Sequence[tuple[int, MCStep]],
     lowered: LoweredMCRun,
     n_rep: int,
     retained_reps: dict[str, NDI],
@@ -536,7 +543,8 @@ def _compile_filters(
     summaries: dict[str, MCFilterResult] = {}
     arenas = lowered.allocation.steps
 
-    for step in filter_steps:
+    for s in filter_steps:
+        _, step = s
         name = step.name
         layout = lowered.plan[name].out_fields
         arena = arenas[name]
@@ -547,7 +555,7 @@ def _compile_filters(
 
 
 def _compile_smoothers(
-    smoother_steps: Sequence[MCStep],
+    smoother_steps: Sequence[tuple[int, MCStep]],
     lowered: LoweredMCRun,
     n_rep: int,
     retained_reps: dict[str, NDI],
@@ -556,7 +564,8 @@ def _compile_smoothers(
     summaries: dict[str, MCSmootherResult] = {}
     arenas = lowered.allocation.steps
 
-    for step in smoother_steps:
+    for s in smoother_steps:
+        _, step = s
         name = step.name
         mode = _filter_mode(step)
         layout = lowered.plan[name].out_fields
@@ -585,13 +594,14 @@ def _compile_smoothers(
 
 
 def _resolve_payloads(
-    transform_steps: Sequence[MCStep],
+    transform_steps: Sequence[tuple[int, MCStep]],
     lowered: LoweredMCRun,
     retained_reps: dict[str, NDI],
 ) -> dict[str, NDF]:
     payloads: dict[str, NDF] = {}
     arenas = lowered.allocation.steps
-    for step in transform_steps:
+    for s in transform_steps:
+        _, step = s
         name = step.name
         layout = lowered.plan[name].out_fields
         arena = arenas[name]
@@ -602,20 +612,19 @@ def _resolve_payloads(
 
 
 def _compile_regressions(
-    regression_steps: Sequence[MCStep],
+    regression_steps: Sequence[tuple[int, MCStep]],
     lowered: LoweredMCRun,
     n_rep: int,
     retained_reps: dict[str, NDI],
 ) -> dict[str, MCRegressionResult]:
     summaries: dict[str, MCRegressionResult] = {}
     arenas = lowered.allocation.steps
-    metas = lowered.regression_result_specs
 
-    for step in regression_steps:
+    for s in regression_steps:
+        idx, step = s
         name = step.name
         layout = lowered.plan[name].out_fields
         arena = arenas[name]
-        spec = metas[name]
         rr = retained_reps[step.name]
         n_retained = int(rr.size)
 
@@ -628,9 +637,10 @@ def _compile_regressions(
         else:
             se_trace = None
 
+        k = layout["coef"].shape[0]
         summaries[name] = MCRegressionResult(
-            kind=spec.kind,
-            variables=spec.variables,
+            kind=step.kwargs["kind"],
+            variables=_regression_variables(step, k),
             coef_trace=coef_trace,
             ssr_trace=ssr_trace,
             sst_trace=sst_trace,
@@ -638,27 +648,29 @@ def _compile_regressions(
             n_retained=n_retained,
             retained_reps=rr,
             n_rep=n_rep,
-            n=spec.n,
-            k=spec.k,
+            n=lowered.input_bindings[idx][-1].n_rows,
+            k=k,
         )
     return summaries
 
 
 def _compile_estimations(
-    estimation_steps: Sequence[MCStep],
+    estimation_steps: Sequence[tuple[int, MCStep]],
     lowered: LoweredMCRun,
     n_rep: int,
     retained_reps: dict[str, NDI],
 ) -> dict[str, MCEstimationResult]:
     summaries: dict[str, MCEstimationResult] = {}
     arenas = lowered.allocation.steps
-    metas = lowered.estimation_result_metas
 
-    for step in estimation_steps:
+    for s in estimation_steps:
+        idx, step = s
+        lstep = lowered.steps[idx]
+        assert lstep.param_names is not None
+
         name = step.name
         layout = lowered.plan[name].out_fields
         arena = arenas[name]
-        meta = metas[name]
         rr = retained_reps[step.name]
         n_retained = int(rr.size)
         ints = arena.int_retained[:n_retained]
@@ -667,8 +679,8 @@ def _compile_estimations(
             n_rep=n_rep,
             n_retained=n_retained,
             retained_reps=rr,
-            kind=meta["kind"],
-            param_names=meta["param_names"],
+            kind=str(step.step_type),
+            param_names=lstep.param_names,
             theta=_read_float_field(arena, layout, "params", n_retained),
             vcov=_read_float_field(arena, layout, "vcov", n_retained),
             logpost=_read_float_field(arena, layout, "logpost", n_retained),
@@ -677,7 +689,7 @@ def _compile_estimations(
             nit=ints[:, layout["nit"].offset],
             bk_violations=ints[:, layout["bk_violations"].offset],
             _raw_cov_status=ints[:, layout["cov_status"].offset],
-            _optimizer_config=meta["optimizer_config"],
+            _optimizer_config=estimation_optimizer_config(step),
         )
     return summaries
 

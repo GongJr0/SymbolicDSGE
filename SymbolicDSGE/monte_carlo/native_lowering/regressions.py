@@ -20,7 +20,6 @@ from ..defaults import DEFAULT_REGRESSION_KIND
 from ..mc_constructs import MCStep
 from .utils import (
     FloatInputBinding,
-    RegressionResultSpec,
     _fill_binding,
     _source_binding,
     _supplied,
@@ -69,23 +68,6 @@ def lower_regression_step(
     return _native_step(step, n, p, intercept), tuple(bindings)
 
 
-def regression_result_spec(
-    step: MCStep,
-    source_indices: tuple[int, ...],
-    steps: tuple[MCStep, ...],
-    plan: BufferPlan,
-) -> RegressionResultSpec:
-    """Resolve result metadata from the same source layout as the native ABI."""
-    n, p, _, variables = _resolve_regression_shape(step, source_indices, steps, plan)
-    return RegressionResultSpec(
-        name=step.name,
-        kind=str(step.kwargs.get("kind", DEFAULT_REGRESSION_KIND)),
-        variables=variables,
-        n=n,
-        k=p,
-    )
-
-
 def _resolve_regression_shape(
     step: MCStep,
     source_indices: tuple[int, ...],
@@ -102,6 +84,13 @@ def _resolve_regression_shape(
         raise ValueError("Native regression lowering requires a one-column response.")
     intercept = bool(step.kwargs.get("intercept", DEFAULT_INTERCEPT))
     p = x_columns + int(intercept)
+    return n, p, intercept, _regression_variables(step, p)
+
+
+def _regression_variables(step: MCStep, k: int) -> tuple[str, ...]:
+    """Names of a regression's ``k`` coefficients, the intercept first when fitted."""
+    intercept = bool(step.kwargs.get("intercept", DEFAULT_INTERCEPT))
+    x_columns = k - int(intercept)
     raw_variables = step.kwargs.get("variables")
     if raw_variables is None:
         variables = tuple(f"x{index}" for index in range(x_columns))
@@ -113,7 +102,7 @@ def _resolve_regression_shape(
             )
     if intercept:
         variables = ("Intercept", *variables)
-    return n, p, intercept, variables
+    return variables
 
 
 def _native_step(step: MCStep, n: int, p: int, intercept: bool) -> NativeStep:

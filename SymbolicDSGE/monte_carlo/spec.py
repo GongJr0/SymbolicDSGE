@@ -146,10 +146,8 @@ class MCTestResultMeta(TypedDict):
         test reports them.
     pval_method : str
         How the p-value was derived from the statistic.
-    alpha : float
-        Significance level recorded with the run.
     n_retained : int
-        Number of replications whose output the step's arena kept.
+        Number of retained replications.
     n_rep : int
         Total number of replications.
     """
@@ -158,7 +156,6 @@ class MCTestResultMeta(TypedDict):
     dist: str
     df: Any
     pval_method: str
-    alpha: float
     n_retained: int
     n_rep: int
 
