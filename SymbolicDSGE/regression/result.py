@@ -449,22 +449,6 @@ class MCRegressionResult:
         p = self.rejection_rate(alpha)
         return np.asarray(np.sqrt(p * (1 - p) / self.n_retained), dtype=np.float64)
 
-    def _mean_interval(
-        self, mean: NDF, se: NDF, confidence_level: float, t_interval: bool
-    ) -> tuple[NDF, NDF]:
-        if t_interval:
-            crit = t.ppf(1 - (1 - confidence_level) / 2, self.n_retained - 1)
-        else:
-            crit = norm.ppf(1 - (1 - confidence_level) / 2)
-        return mean - crit * se, mean + crit * se
-
-    def _wilson_interval(self, p: NDF, confidence_level: float) -> tuple[NDF, NDF]:
-        z = norm.ppf(1 - (1 - confidence_level) / 2)
-        n = self.n_retained
-        center = (p + (z**2) / (2 * n)) / (1 + (z**2) / n)
-        spread = z * np.sqrt((p * (1 - p)) / n + (z**2) / (4 * n**2)) / (1 + (z**2) / n)
-        return np.maximum(0.0, center - spread), np.minimum(1.0, center + spread)
-
     def summary(self, alpha: float = 0.05) -> DataFrame:
         """One row per coefficient, aggregated over the retained replications.
 
@@ -505,25 +489,38 @@ class MCRegressionResult:
 
         rate = self.rejection_rate(alpha)
         blocks = {
-            "coef": self._mean_interval(
-                self.mean_coef, self.coef_se, confidence_level, t_interval
+            "coef": _mean_interval(
+                self.mean_coef,
+                self.coef_se,
+                confidence_level,
+                self.n_retained,
+                t_interval,
             ),
-            "t_stat": self._mean_interval(
-                self.mean_t_stat, self.t_stat_se, confidence_level, t_interval
+            "t_stat": _mean_interval(
+                self.mean_t_stat,
+                self.t_stat_se,
+                confidence_level,
+                self.n_retained,
+                t_interval,
             ),
             "pval": _clamp_unit(
-                self._mean_interval(
-                    self.mean_pval, self.pval_se, confidence_level, t_interval
+                _mean_interval(
+                    self.mean_pval,
+                    self.pval_se,
+                    confidence_level,
+                    self.n_retained,
+                    t_interval,
                 )
             ),
             "reject_rate": (
-                self._wilson_interval(rate, confidence_level)
+                _wilson_interval(rate, confidence_level, self.n_retained)
                 if wilson
                 else _clamp_unit(
-                    self._mean_interval(
+                    _mean_interval(
                         rate,
                         self.rejection_rate_se(alpha),
                         confidence_level,
+                        self.n_retained,
                         t_interval,
                     )
                 )
@@ -618,3 +615,23 @@ class MCRegressionResult:
             retained_reps=spec.retained_reps,
             _se_trace=spec._se_trace,
         )
+
+
+def _mean_interval(
+    mean: NDF, se: NDF, confidence_level: float, n_retained: int, t_interval: bool
+) -> tuple[NDF, NDF]:
+    if t_interval:
+        crit = t.ppf(1 - (1 - confidence_level) / 2, n_retained - 1)
+    else:
+        crit = norm.ppf(1 - (1 - confidence_level) / 2)
+    return mean - crit * se, mean + crit * se
+
+
+def _wilson_interval(
+    p: NDF, confidence_level: float, n_retained: int
+) -> tuple[NDF, NDF]:
+    z = norm.ppf(1 - (1 - confidence_level) / 2)
+    n = n_retained
+    center = (p + (z**2) / (2 * n)) / (1 + (z**2) / n)
+    spread = z * np.sqrt((p * (1 - p)) / n + (z**2) / (4 * n**2)) / (1 + (z**2) / n)
+    return np.maximum(0.0, center - spread), np.minimum(1.0, center + spread)

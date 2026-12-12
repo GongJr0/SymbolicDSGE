@@ -32,7 +32,7 @@ from ..filters.filter import (
 from ..estimation.optimizers import Optimizer
 from ..estimation.results import MLEResult, MAPResult
 from .._diag_tests.result import MCTestResult
-from ..regression.result import MCRegressionResult
+from ..regression.result import MCRegressionResult, _mean_interval
 from .spec import MCFailureMeta, SourceSpec, StepMeta, StepSpec
 
 NDF = NDArray[float64]
@@ -855,8 +855,9 @@ class MCEstimationResult:
         Number of iterations for each replication, shape ``(n_retained,)``.
     bk_violations : NDI
         Number of Blanchard-Kahn violations for each replication, shape ``(n_retained,)``.
+    se : NDF
+        Standard errors of the estimated parameters, shape ``(n_retained, n_params)``.
     cov_status
-    se
     """
 
     n_rep: int
@@ -914,6 +915,26 @@ class MCEstimationResult:
             },
             index=pd.Index(list(self.param_names), name="parameter"),
         )
+
+    def intervals(
+        self, confidence_level: float = 0.95, t_interval: bool = False
+    ) -> pd.DataFrame:
+        """Interval bounds for the ``mean`` column of :meth:`summary`.
+
+        Bounds come off ``mcse``, normal by default and Student-t under ``t_interval``.
+        """
+        summary = self.summary()
+        low, high = _mean_interval(
+            summary["mean"].to_numpy(),
+            summary["mcse"].to_numpy(),
+            confidence_level,
+            self.n_retained,
+            t_interval,
+        )
+        index = pd.MultiIndex.from_product(
+            [list(self.param_names), ["mean"]], names=["parameter", "quantity"]
+        )
+        return pd.DataFrame({"ci_low": low, "ci_high": high}, index=index)
 
     def replication(self, idx: int) -> MLEResult | MAPResult:
         """Return one retained replication's estimation output as a single-run result.
