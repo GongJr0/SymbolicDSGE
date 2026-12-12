@@ -32,7 +32,7 @@ regression_step(
 ) -> MCStep
 ```
 
-`regression_step` conducts a regression of `y` on `X` in each replication and stores the aggregate summary in `MCPipelineResult.regression_summaries[name]`.
+`regression_step` conducts a regression of `y` on `X` in each replication and stores the aggregate summary in `MCPipelineResult.regressions[name]`.
 
 __Kind Dispatch:__
 

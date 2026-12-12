@@ -15,9 +15,7 @@ NDF = NDArray[float64]
 BAD_SHAPE = int(TestStatus.BAD_SHAPE)
 
 
-def ljung_box(
-    x: NDF, L: int, alpha: float = 0.05, _auto_pval: bool = True
-) -> TestResult:
+def ljung_box(x: NDF, L: int) -> TestResult:
     """Ljung-Box test for x up to lag L."""
     if x.ndim != 1:
         err, stat = (BAD_SHAPE, float64(np.nan))
@@ -35,7 +33,5 @@ def ljung_box(
         dist=ReferenceDistribution.CHI2,
         pval_method=PvalMethod.SF,
         df=df,
-        alpha=float64(alpha),
         status=TestStatus(err),
-        _auto_pval=_auto_pval,
     )

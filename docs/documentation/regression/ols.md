@@ -51,9 +51,9 @@ __Additional Fields and Methods:__
 | t_stat | `#!python ndarray` | Coefficient t-statistics. |
 | partial_r2 | `#!python ndarray` | Partial R-squared values implied by each t-statistic. |
 | p_values | `#!python ndarray` | Two-sided coefficient p-values under the t reference distribution. |
+| F_test | `#!python TestResult` | Regression F-test against the relevant F reference distribution. |
 | `confidence_intervals(alpha=0.05)` | `#!python ndarray` | Lower and upper coefficient bounds. Shape `(k, 2)`. |
 | `summary(alpha=0.05)` | `#!python pandas.DataFrame` | Coefficient, interval, t-statistic, p-value, and partial R-squared table. |
-| `F_test(alpha=0.05)` | `#!python TestResult` | Regression F-test against the relevant F reference distribution. |
 
 ???+ note "Rank-Deficient Designs"
     OLS first attempts a Cholesky solve and falls back to least squares when needed. The `status` field records the solver status used by the result.

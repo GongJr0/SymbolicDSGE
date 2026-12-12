@@ -254,32 +254,13 @@ def _cusum_stat_numba(y: NDF, X: NDF) -> tuple[int, float64]:
     return status, np.max(scaled)
 
 
-def cusum(y: NDF, X: NDF, alpha: float = 0.05, _auto_pval: bool = True) -> TestResult:
-    test_status, stat = cusum_stat(y, X)
-    # _a_from_alpha is only used to validate alpha (in-bounds + convergent);
-    # the p-value itself comes from sf(stat) inside TestResult.
-    newton_status, _ = _a_from_alpha(float64(alpha))
-
-    test_ok = test_status == OK
-    nwt_ok = newton_status == CONVERGED
-
-    if test_ok and nwt_ok:
-        status = TestStatus.OK
-    elif not test_ok:
-        status = TestStatus(test_status)
-    else:
-        if newton_status == ITER_LIM:
-            status = TestStatus.ITERATIVE_ALG_NONCONVERGENCE
-        else:
-            status = TestStatus.BAD_PARAMETER
-
+def cusum(y: NDF, X: NDF) -> TestResult:
+    status, stat = cusum_stat(y, X)
     return TestResult(
         test_name="cusum",
         statistic=stat,
         df=float64(np.nan),
         dist=ReferenceDistribution.CUSUM,
         pval_method=PvalMethod.SF,
-        alpha=float64(alpha),
-        status=status,
-        _auto_pval=_auto_pval,
+        status=TestStatus(status),
     )

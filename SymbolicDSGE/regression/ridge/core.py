@@ -77,7 +77,7 @@ def l2_grid_search(
 def ridge(
     x: NDF,
     y: NDF,
-    alpha: float | float64,
+    alpha: float,
     variables: list[str] | None = None,
     intercept: bool = True,
 ) -> RidgeResult:
@@ -139,8 +139,8 @@ def ridge(
 def ridge_gs(
     x: NDF,
     y: NDF,
-    start: float | float64,
-    stop: float | float64,
+    start: float,
+    stop: float,
     num: int,
     criterion: Literal["aic", "bic", "loss"] = "aic",
     variables: list[str] | None = None,

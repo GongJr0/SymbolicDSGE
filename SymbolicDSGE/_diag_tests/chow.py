@@ -86,9 +86,7 @@ def _chow_stat_numba(y: NDF, X: NDF, t_break: int) -> tuple[int, float64]:
     return OK, stat
 
 
-def chow(
-    y: NDF, X: NDF, t_break: int, alpha: float = 0.05, _auto_pval: bool = True
-) -> TestResult:
+def chow(y: NDF, X: NDF, t_break: int) -> TestResult:
     T, p = X.shape
     df1 = p
     df2 = T - 2 * p
@@ -99,8 +97,6 @@ def chow(
         statistic=stat,
         df=(df1, df2),
         status=TestStatus(status),
-        alpha=float64(alpha),
         dist=ReferenceDistribution.F,
         pval_method=PvalMethod.SF,
-        _auto_pval=_auto_pval,
     )

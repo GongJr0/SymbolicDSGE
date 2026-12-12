@@ -185,12 +185,12 @@ def elastic_net_active_dof(
 def elastic_net(
     X: NDF,
     y: NDF,
-    alpha: float | float64,
-    l1_ratio: float | float64,
+    alpha: float,
+    l1_ratio: float,
     variables: list[str] | None = None,
     intercept: bool = True,
     max_iter: int = 1000,
-    tol: float | float64 = float64(1e-10),
+    tol: float = float64(1e-10),
 ) -> ElasticNetResult:
     """Fit an elastic net regression at a fixed penalty weight and mix.
 
@@ -284,15 +284,15 @@ def elastic_net(
 def elastic_net_gs(
     X: NDF,
     y: NDF,
-    start: float | float64,
-    stop: float | float64,
+    start: float,
+    stop: float,
     num: int,
-    l1_ratio: float | float64,
+    l1_ratio: float,
     criterion: Literal["aic", "bic", "loss"] = "loss",
     variables: list[str] | None = None,
     intercept: bool = True,
     max_iter: int = 1000,
-    tol: float | float64 = float64(1e-10),
+    tol: float = float64(1e-10),
 ) -> ElasticNetResult:
     """Select an elastic net penalty over a logarithmic alpha grid at a fixed mix.
 
@@ -446,10 +446,10 @@ def _normalized_gram(X: NDF, y: NDF) -> tuple[NDF, NDF]:
 
 
 def _validate_elastic_net_params(
-    alpha: float | float64,
-    l1_ratio: float | float64,
+    alpha: float,
+    l1_ratio: float,
     max_iter: int,
-    tol: float | float64,
+    tol: float,
 ) -> None:
     if alpha < 0:
         raise ValueError("alpha must be non-negative.")
@@ -461,7 +461,7 @@ def _validate_elastic_net_params(
         raise ValueError("tol must be positive.")
 
 
-def _wrap_result(result: Any, l1_ratio: float | float64) -> ElasticNetResult:
+def _wrap_result(result: Any, l1_ratio: float) -> ElasticNetResult:
     return ElasticNetResult(
         variables=result.variables,
         coefficients=result.coefficients,

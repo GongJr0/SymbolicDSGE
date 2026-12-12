@@ -204,8 +204,6 @@ def test_run_failures_are_collected_per_replication_when_not_failing_fast(
     )
 
     result = mc_run(pipeline, solved_test, n_rep=3, fail_fast=False)
-
-    assert result.n_successful == 0
     assert len(result.failures) == 3
     assert all("bad" in f.failures for f in result.failures)
     assert [f.rep_idx for f in result.failures] == [0, 1, 2]

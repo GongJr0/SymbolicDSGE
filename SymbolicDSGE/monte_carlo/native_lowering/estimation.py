@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Mapping, cast
+from typing import Mapping, Any
 
 from ..._ckernels.monte_carlo import _offsets as o
 from ..._ckernels.monte_carlo._runner import NativeStep, estimation_step
 from ...core.solved_model import SolvedModel
 from ...estimation import backend as b, resolvers as r
 from ...estimation.optimizers import Optimizer
-from ..spec import MCEstimationResultMeta
 from ..allocation import (
     BufferPlan,
     _estimation_layout_args,
@@ -90,25 +89,14 @@ def lower_estimation_step(
     return native, (y_binding,)
 
 
-def estimation_result_meta(
-    step: MCStep,
-    native: NativeStep,
-    n_rep: int,
-    n_retained: int,
-) -> MCEstimationResultMeta:
-    """Result metadata for an estimation step, all of it resolved before the run."""
+def estimation_optimizer_config(step: MCStep) -> dict[str, Any]:
+    """An estimation step's call configuration in a single-run result's serialized form."""
     theta0 = step.kwargs["theta0"]
-    return MCEstimationResultMeta(
-        kind=cast(str, step.step_type),
-        param_names=list(cast(tuple[str, ...], native.param_names)),
-        optimizer_config={
-            "theta0": dict(theta0) if theta0 is not None else None,
-            "bounds": r.serialize_bounds(step.kwargs["bounds"]),
-            "optimizer": step.kwargs["optimizer"],
-            "cov": True,
-            "cov_fd_step_scale": step.kwargs["cov_fd_step_scale"],
-            "cov_fd_absolute_floor": step.kwargs["cov_fd_absolute_floor"],
-        },
-        n_retained=n_retained,
-        n_rep=n_rep,
-    )
+    return {
+        "theta0": dict(theta0) if theta0 is not None else None,
+        "bounds": r.serialize_bounds(step.kwargs["bounds"]),
+        "optimizer": step.kwargs["optimizer"],
+        "cov": True,
+        "cov_fd_step_scale": step.kwargs["cov_fd_step_scale"],
+        "cov_fd_absolute_floor": step.kwargs["cov_fd_absolute_floor"],
+    }

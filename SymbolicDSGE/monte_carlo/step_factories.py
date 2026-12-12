@@ -1195,7 +1195,6 @@ def wald_test_step(
     target: NDF,
     kernel: Literal["bartlett", "parzen", "qs"] = "bartlett",
     bandwidth: int | Literal["andrews", "wooldridge", "auto"] | None = "auto",
-    alpha: float = 0.05,
 ) -> MCStep:
     """TEST step to perform a Wald test on the specified input sample against a target value.
 
@@ -1224,8 +1223,6 @@ def wald_test_step(
     bandwidth : int | Literal["andrews", "wooldridge", "auto"] | None
         Kernel bandwidth for the long-run covariance estimation.
         ``None`` uses the wooldridge textbook heuristic.
-    alpha : float
-        Significance level for the test.
 
     Returns
     -------
@@ -1245,7 +1242,6 @@ def wald_test_step(
             "target": target,
             "kernel": kernel,
             "bandwidth": bandwidth,
-            "alpha": alpha,
         },
         n_retain=n_retain,
     )
@@ -1260,7 +1256,6 @@ def ljung_box_test_step(
     column: ColumnSelector = None,
     burn_in: int = 0,
     lags: int = 10,
-    alpha: float = 0.05,
 ) -> MCStep:
     """TEST step to perform a Ljung-Box test on the specified input sample.
 
@@ -1282,8 +1277,6 @@ def ljung_box_test_step(
         Number of initial samples to discard from the source step before applying the test.
     lags : int
         Number of lags to include in the test. Must be a positive integer.
-    alpha : float
-        Significance level for the test.
 
     Returns
     -------
@@ -1298,7 +1291,7 @@ def ljung_box_test_step(
         field=field,
         columns=column,
         burn_in=burn_in,
-        kwargs={"lags": lags, "alpha": alpha},
+        kwargs={"lags": lags},
         n_retain=n_retain,
     )
 
@@ -1311,7 +1304,6 @@ def jarque_bera_test_step(
     field: str,
     column: ColumnSelector = None,
     burn_in: int = 0,
-    alpha: float = 0.05,
 ) -> MCStep:
     """TEST step to perform a Jarque-Bera test on the specified input sample.
 
@@ -1331,8 +1323,6 @@ def jarque_bera_test_step(
         ``None`` means all columns.
     burn_in : int
         Number of initial samples to discard from the source step before applying the test.
-    alpha : float
-        Significance level for the test.
 
     Returns
     -------
@@ -1347,7 +1337,7 @@ def jarque_bera_test_step(
         field=field,
         columns=column,
         burn_in=burn_in,
-        kwargs={"alpha": alpha},
+        kwargs={},
         n_retain=n_retain,
     )
 
@@ -1364,7 +1354,6 @@ def breusch_pagan_test_step(
     X_columns: ColumnSelector = None,
     burn_in: int = 0,
     robust: bool = False,
-    alpha: float = 0.05,
 ) -> MCStep:
     """TEST step to perform a Breusch-Pagan test for heteroskedasticity on the specified residuals and regressors.
 
@@ -1392,8 +1381,6 @@ def breusch_pagan_test_step(
         Number of initial samples to discard from the source steps before applying the test.
     robust : bool
         Whether to use a robust version of the Breusch-Pagan test.
-    alpha : float
-        Significance level for the test.
 
     Returns
     -------
@@ -1412,7 +1399,7 @@ def breusch_pagan_test_step(
         second_arg="X",
         second_columns=X_columns,
         burn_in=burn_in,
-        kwargs={"robust": robust, "alpha": alpha},
+        kwargs={"robust": robust},
         n_retain=n_retain,
     )
 
@@ -1429,7 +1416,6 @@ def breusch_godfrey_test_step(
     X_columns: ColumnSelector = None,
     burn_in: int = 0,
     lags: int = 1,
-    alpha: float = 0.05,
 ) -> MCStep:
     """TEST step to perform a Breusch-Godfrey test for autocorrelation on the specified residuals and independent variables.
 
@@ -1457,8 +1443,6 @@ def breusch_godfrey_test_step(
         Number of initial samples to discard from the source steps before applying the test.
     lags : int
         Number of lags to include in the test. Must be a positive integer.
-    alpha : float
-        Significance level for the test.
 
     Returns
     -------
@@ -1477,7 +1461,7 @@ def breusch_godfrey_test_step(
         second_arg="X",
         second_columns=X_columns,
         burn_in=burn_in,
-        kwargs={"lags": lags, "alpha": alpha},
+        kwargs={"lags": lags},
         n_retain=n_retain,
     )
 
@@ -1493,7 +1477,6 @@ def cusum_test_step(
     y_column: ColumnSelector = None,
     X_columns: ColumnSelector = None,
     burn_in: int = 0,
-    alpha: float = 0.05,
 ) -> MCStep:
     """TEST step to perform a CUSUM test on the specified dependent variable and regressors.
 
@@ -1519,8 +1502,6 @@ def cusum_test_step(
         ``None`` means all columns.
     burn_in : int
         Number of initial samples to discard from the source steps before applying the test.
-    alpha : float
-        Significance level for the test.
 
     Returns
     -------
@@ -1539,7 +1520,7 @@ def cusum_test_step(
         second_arg="X",
         second_columns=X_columns,
         burn_in=burn_in,
-        kwargs={"alpha": alpha},
+        kwargs={},
         n_retain=n_retain,
     )
 
@@ -1555,7 +1536,6 @@ def cusumsq_test_step(
     y_column: ColumnSelector = None,
     X_columns: ColumnSelector = None,
     burn_in: int = 0,
-    alpha: float = 0.05,
 ) -> MCStep:
     """TEST step to perform a CUSUM of squares test on the specified dependent variable and regressors.
 
@@ -1581,8 +1561,6 @@ def cusumsq_test_step(
         ``None`` means all columns.
     burn_in : int
         Number of initial samples to discard from the source steps before applying the test.
-    alpha : float
-        Significance level for the test.
 
     Returns
     -------
@@ -1601,7 +1579,7 @@ def cusumsq_test_step(
         second_arg="X",
         second_columns=X_columns,
         burn_in=burn_in,
-        kwargs={"alpha": alpha},
+        kwargs={},
         n_retain=n_retain,
     )
 
@@ -1618,7 +1596,6 @@ def chow_test_step(
     X_columns: ColumnSelector = None,
     burn_in: int = 0,
     t_break: int = 10,
-    alpha: float = 0.05,
 ) -> MCStep:
     """TEST step to perform a Chow test for structural breaks on the specified dependent variable and regressors.
 
@@ -1646,8 +1623,6 @@ def chow_test_step(
         Number of initial samples to discard from the source steps before applying the test.
     t_break : int
         Index of the suspected structural break point in the sample. Must be a positive integer.
-    alpha : float
-        Significance level for the test.
 
     Returns
     -------
@@ -1666,6 +1641,6 @@ def chow_test_step(
         second_arg="X",
         second_columns=X_columns,
         burn_in=burn_in,
-        kwargs={"t_break": t_break, "alpha": alpha},
+        kwargs={"t_break": t_break},
         n_retain=n_retain,
     )

@@ -18,7 +18,6 @@ chow_test_step(
     X_columns: int | Sequence[int] | slice | ndarray | None = None,
     burn_in: int = 0,
     t_break: int = 10,
-    alpha: float = 0.05,
 ) -> MCStep
 ```
 
@@ -42,5 +41,4 @@ __Inputs:__
 | X_columns | `None` | Optional regressor column subset. |
 | burn_in | `0` | Rows dropped from both inputs before the test. |
 | t_break | `10` | Break point row after selection and row trimming. |
-| alpha | `0.05` | Test size. |
 | n_retain | `-1` | Number of replications whose output is retained for this step. `-1` retains all replications. It may not exceed `n_rep`. |

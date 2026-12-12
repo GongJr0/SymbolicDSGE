@@ -82,8 +82,6 @@ def breusch_godfrey(
     eps: NDF,
     X: NDF,
     lags: int,
-    alpha: float = 0.05,
-    _auto_pval: bool = True,
 ) -> TestResult:
     status, stat = bg_stat(eps, X, lags)
     return TestResult(
@@ -93,6 +91,4 @@ def breusch_godfrey(
         df=lags,
         dist=ReferenceDistribution.CHI2,
         pval_method=PvalMethod.SF,
-        alpha=float64(alpha),
-        _auto_pval=_auto_pval,
     )

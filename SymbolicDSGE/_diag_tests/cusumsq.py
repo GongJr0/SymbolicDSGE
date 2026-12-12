@@ -120,9 +120,7 @@ class CusumSq(rv_frozen):
         return cast(NDF, _cusumsq_sf_array(flat, self.n).reshape(values.shape))
 
 
-def cusumsq_test(
-    y: NDF, X: NDF, alpha: float = 0.05, _auto_pval: bool = True
-) -> TestResult:
+def cusumsq_test(y: NDF, X: NDF) -> TestResult:
     status, n, stat = _cusumsq_stat(y, X)
     return TestResult(
         test_name="CUSUMSQ",
@@ -131,6 +129,4 @@ def cusumsq_test(
         df=n,
         dist=ReferenceDistribution.CUSUMSQ,
         pval_method=PvalMethod.SF,
-        alpha=float64(alpha),
-        _auto_pval=_auto_pval,
     )

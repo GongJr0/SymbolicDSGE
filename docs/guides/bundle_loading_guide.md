@@ -123,7 +123,7 @@ assert mc.result
 pipeline = mc.pipeline
 result = mc.result
 
-jb = result.test_summaries["jb_test"]
+jb = result.tests["jb_test"]
 stat_ci = jb.statistic_confidence_interval(0.95)
 pval_ci = jb.pval_confidence_interval(0.95)
 
@@ -152,8 +152,8 @@ Per-step Report:
 
 ```python
 # Compare the runs for strict equality.
-recorded_jb = mc.result.test_summaries["jb_test"].pval_trace
-repro_jb = mc_repro.test_summaries["jb_test"].pval_trace
+recorded_jb = mc.result.tests["jb_test"].pval_trace
+repro_jb = mc_repro.tests["jb_test"].pval_trace
 
 np.array_equal(recorded_jb, repro_jb)
 ```

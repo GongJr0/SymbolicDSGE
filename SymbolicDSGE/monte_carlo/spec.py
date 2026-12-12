@@ -120,7 +120,7 @@ class MCEstimationResultMeta(TypedDict):
         Call configuration shared by every replication, in the serialized form
         of a single-run result's.
     n_retained : int
-        Number of replications whose output the step's arena kept.
+        Number of retained replications.
     n_rep : int
         Total number of replications.
     """
@@ -146,10 +146,8 @@ class MCTestResultMeta(TypedDict):
         test reports them.
     pval_method : str
         How the p-value was derived from the statistic.
-    alpha : float
-        Significance level recorded with the run.
     n_retained : int
-        Number of replications whose output the step's arena kept.
+        Number of retained replications.
     n_rep : int
         Total number of replications.
     """
@@ -158,7 +156,6 @@ class MCTestResultMeta(TypedDict):
     dist: str
     df: Any
     pval_method: str
-    alpha: float
     n_retained: int
     n_rep: int
 
@@ -192,7 +189,7 @@ class MCRegressionResultMeta(TypedDict):
     variables : Sequence[str]
         Shared variable ordering across replications.
     n_retained : int
-        Number of replications whose output the step's arena kept.
+        Number of retained replications.
     n_rep : int
         Total number of replications.
     n : int
@@ -249,7 +246,6 @@ class MCRunMeta(TypedDict):
     """
 
     n_rep: int
-    n_successful: int
     n_retained_by_step: Mapping[str, int]
     elapsed_s: float
     step_elapsed_s: Mapping[str, float]

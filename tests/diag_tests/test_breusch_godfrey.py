@@ -31,7 +31,7 @@ def test_breusch_godfrey_matches_lm_definition(lags: int) -> None:
     X = rng.normal(size=(150, 2))
     eps = rng.normal(size=150)
 
-    out = breusch_godfrey(eps, X, lags=lags, alpha=0.1)
+    out = breusch_godfrey(eps, X, lags=lags)
     expected = _manual_bg_stat(eps, X, lags)
 
     assert out.test_name == "breusch_godfrey"
@@ -39,7 +39,6 @@ def test_breusch_godfrey_matches_lm_definition(lags: int) -> None:
     assert out.dist is ReferenceDistribution.CHI2
     assert out.pval_method is PvalMethod.SF
     assert out.df == lags
-    assert out.alpha == np.float64(0.1)
     assert out.statistic == pytest.approx(expected)
     assert out.pval == pytest.approx(chi2(df=lags).sf(expected))
 

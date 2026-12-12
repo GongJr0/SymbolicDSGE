@@ -39,13 +39,12 @@ def test_chow_matches_ols_partition() -> None:
     assert status == int(TestStatus.OK)
     assert float(stat) == pytest.approx(expected, rel=1e-9)
 
-    out = chow(y, X, t_break, alpha=0.1)
+    out = chow(y, X, t_break)
     assert out.test_name == "chow"
     assert out.status is TestStatus.OK
     assert out.dist is ReferenceDistribution.F
     assert out.pval_method is PvalMethod.SF
     assert out.df == (p, T - 2 * p)
-    assert out.alpha == np.float64(0.1)
     assert out.statistic == pytest.approx(expected, rel=1e-9)
     assert out.pval == pytest.approx(f_dist.sf(expected, p, T - 2 * p))
     assert 0.0 <= out.pval <= 1.0
@@ -53,22 +52,22 @@ def test_chow_matches_ols_partition() -> None:
 
 def test_chow_detects_coefficient_break() -> None:
     rng = np.random.default_rng(0)
-    T, p = 200, 2
+    T = 200
     X = np.column_stack([np.ones(T), rng.normal(size=T)])
     y = X @ np.array([1.0, 0.5]) + rng.normal(size=T)
     t_break = T // 2
 
-    stable = chow(y, X, t_break, alpha=0.05)
+    stable = chow(y, X, t_break)
 
     broken_y = y.copy()
     broken_y[t_break:] = X[t_break:] @ np.array([1.0, 3.0]) + rng.normal(
         size=T - t_break
     )
-    broken = chow(broken_y, X, t_break, alpha=0.05)
+    broken = chow(broken_y, X, t_break)
 
     assert stable.status is TestStatus.OK
     assert broken.status is TestStatus.OK
-    assert not stable.is_significant()
+    assert not stable.is_significant()  # a=0.05
     assert broken.statistic > stable.statistic
     assert broken.pval < stable.pval
     assert broken.is_significant()
@@ -83,14 +82,14 @@ def test_chow_is_correctly_sized_under_stability() -> None:
     for _ in range(reps):
         X = np.column_stack([np.ones(T), rng.normal(size=T)])
         y = X @ np.array([1.0, 0.5]) + rng.normal(size=T)
-        rejections += chow(y, X, t_break, alpha=0.05).is_significant()
+        rejections += chow(y, X, t_break).is_significant()
     # Exact F reference distribution: empirical size should sit near nominal.
     assert 0.02 < rejections / reps < 0.09
 
 
 def test_chow_reports_computation_statuses() -> None:
     rng = np.random.default_rng(1)
-    T, p = 40, 2
+    T = 40
     X = np.column_stack([np.ones(T), rng.normal(size=T)])
     y = X @ np.array([1.0, 0.5]) + rng.normal(size=T)
 

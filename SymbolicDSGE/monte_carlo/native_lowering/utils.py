@@ -8,11 +8,6 @@ from typing import Mapping, Any
 import numpy as np
 from numpy.typing import NDArray
 
-from ..._diag_tests.distributions import (
-    DistributionParameter,
-    PvalMethod,
-    ReferenceDistribution,
-)
 from ...core.solved_model import SolvedModel
 from ..allocation import BufferPlan, FieldLayout, is_empty, source_matrix_shape
 from ..mc_constructs import MCStep, SourceArgs
@@ -40,28 +35,6 @@ class FloatInputBinding:
     static_values: NDF | None = None
     static_rep_stride: int = 0
     static_batched: bool = False
-
-
-@dataclass(frozen=True)
-class TestResultSpec:
-    """Resolved result metadata declared by a native diagnostic step."""
-
-    name: str
-    dist: ReferenceDistribution
-    df: DistributionParameter | tuple[DistributionParameter, ...]
-    pval_method: PvalMethod
-    alpha: np.float64 | float = 0.05
-
-
-@dataclass(frozen=True)
-class RegressionResultSpec:
-    """Resolved semantic metadata for one native regression result."""
-
-    name: str
-    kind: str
-    variables: tuple[str, ...]
-    n: int
-    k: int
 
 
 def _supplied(kwargs: Mapping[str, Any], *names: str) -> dict[str, Any]:

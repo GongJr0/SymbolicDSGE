@@ -21,27 +21,27 @@ class MCDataGenResult(
 )
 ```
 
-`MCDataGenResult` stacks the `SimResult` a datagen step produces on each replication into one container, adding a leading replication axis to every path. A pipeline has exactly one datagen step, so `MCPipelineResult.datagen_outputs` holds the container itself rather than a mapping.
+`MCDataGenResult` stacks the `SimResult` a datagen step produces on each replication into one container, adding a leading replication axis to every path. `MCPipelineResult.datagens` holds the a `MCDataGenResult` for each datagen step name.
 
 __Fields and Properties:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| n_rep | `#!python int` | Total number of replications. |
-| n_retained | `#!python int` | Number of successful replications among those `n_retain` selects. |
-| retained_reps | `#!python ndarray` | Replication indices behind each row of the stacked paths, so a row can be mapped back to its replication. |
-| var_names | `#!python Sequence[str]` | Names of the state-path columns, in compiled canonical order. |
-| X | `#!python ndarray` | Full state paths. Shape `(n_retained, T, n_var)`. |
-| shock_names | `#!python Sequence[str]` | Names of the shock columns, in canonical order. |
-| eps | `#!python ndarray` | Shock paths. Shape `(n_retained, T, n_shock)`. |
-| observable_names | `#!python Sequence[str]` | Names of the observable-path columns, in observable order. Empty when the step produced no observables. |
-| y | `#!python ndarray` | Observable paths. Shape `(n_retained, T, n_obs)`. |
-| states | `#!python dict[str, ndarray]` | State paths keyed by `var_names`. Each value is a `(n_retained, T)` column view of `X`. |
-| shocks | `#!python dict[str, ndarray]` | Shock paths keyed by `shock_names`. Each value is a `(n_retained, T)` column view of `eps`. |
-| observables | `#!python dict[str, ndarray]` | Observable paths keyed by `observable_names`. Each value is a `(n_retained, T)` column view of `y`. |
-| regimes | `#!python ndarray` | Accepted regime guess per period, per replication. Shape `(n_retained, T, H)`, where `H` is the longest check-ahead horizon any period used and column 0 is the regime realized at that date. |
-| diagnostics | `#!python Sequence[OccBinDiagnostics]` | Each replication's per-period convergence record behind `regimes`. |
-| `replication(idx)` | `#!python SimResult` | One retained replication's paths as a single-run result. |
+| n_rep | `int` | Total number of replications. |
+| n_retained | `int` | Number of successful replications in the retained set. |
+| retained_reps | `ndarray` | Replication indices behind each row of the stacked paths, so a row can be mapped back to its replication. |
+| var_names | `Sequence[str]` | Names of the state-path columns, in compiled canonical order. |
+| X | `ndarray` | Full state paths. Shape `(n_retained, T, n_var)`. |
+| shock_names | `Sequence[str]` | Names of the shock columns, in canonical order. |
+| eps | `ndarray` | Shock paths. Shape `(n_retained, T, n_shock)`. |
+| observable_names | `Sequence[str]` | Names of the observable-path columns, in observable order. Empty when the step produced no observables. |
+| y | `ndarray` | Observable paths. Shape `(n_retained, T, n_obs)`. |
+| states | `dict[str, ndarray]` | State paths keyed by `var_names`. Each value is a `(n_retained, T)` column view of `X`. |
+| shocks | `dict[str, ndarray]` | Shock paths keyed by `shock_names`. Each value is a `(n_retained, T)` column view of `eps`. |
+| observables | `dict[str, ndarray]` | Observable paths keyed by `observable_names`. Each value is a `(n_retained, T)` column view of `y`. |
+| regimes | `ndarray` | Accepted regime guess per period, per replication. Shape `(n_retained, T, H)`, where `H` is the longest check-ahead horizon any period used and column 0 is the regime realized at that date. |
+| diagnostics | `Sequence[OccBinDiagnostics]` | Each replication's per-period convergence record behind `regimes`. |
+| `replication(idx)` | `SimResult` | One retained replication's paths as a single-run result. |
 
 ???+ note "Retained indexing"
     `idx` counts the retained replications, which are stored compactly, so it is not the replication's index in the run. `retained_reps[idx]` is that index; the two coincide only when the run retained everything.
@@ -79,37 +79,37 @@ class MCFilterResult(
 )
 ```
 
-`MCFilterResult` stacks the `FilterResult` or `UnscentedFilterResult` a filter step produces on each replication into one container, adding a leading replication axis to every history. `MCPipelineResult.filter_outputs` maps each filter step name to one.
+`MCFilterResult` stacks the `FilterResult` or `UnscentedFilterResult` a filter step produces on each replication into one container, adding a leading replication axis to every history. `MCPipelineResult.filters` maps each filter step name to one.
 
 __Fields and Properties:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| n_rep | `#!python int` | Total number of replications. |
-| n_retained | `#!python int` | Number of successful replications among those `n_retain` selects. |
-| retained_reps | `#!python ndarray` | Replication indices behind each row of the stacked histories. |
-| mode | `#!python FilterMode` | Kernel the step ran: enum of `"linear"`, `"extended"` or `"unscented"`. |
-| x_pred | `#!python ndarray` | Predicted $x$ states over time. Shape `(n_retained, T, n_var)`. |
-| x_filt | `#!python ndarray` | Filtered $x$ states over time. Shape `(n_retained, T, n_var)`. |
-| P_pred | `#!python ndarray` | Predicted state covariance $P$ over time. Shape `(n_retained, T, n_var, n_var)` or `(n_retained, T, 2*n_state, 2*n_state)` for unscented filters. |
-| P_filt | `#!python ndarray` | Filtered state covariance $P$ over time. Shape `(n_retained, T, n_var, n_var)` or `(n_retained, T, 2*n_state, 2*n_state)` for unscented filters. |
-| y_pred | `#!python ndarray` | Predicted observables over time. Shape `(n_retained, T, n_obs)`. |
-| y_filt | `#!python ndarray` | Filtered observables over time. Shape `(n_retained, T, n_obs)`. |
-| S | `#!python ndarray` | Innovation covariance over time. Shape `(n_retained, T, n_obs, n_obs)`. |
-| eps_hat | `#!python ndarray` | Conditional estimates of structural shocks given observed data, shape `(n_retained, T, n_shock)`. |
-| innov | `#!python ndarray` | Observable innovations $y_t - y_{t\mid t-1}$. Shape `(n_retained, T, n_obs)`. |
-| std_innov | `#!python ndarray` | Innovations standardized by their covariance. Shape `(n_retained, T, n_obs)`. |
-| loglik | `#!python ndarray` | Per-replication log likelihood ($\boldsymbol{\ell}$) of measurements. Shape `(n_retained,)`. |
-| `replication(idx)` | `#!python FilterResult \| UnscentedFilterResult` | One retained replication's filter output as a single-run result. |
+| n_rep | `int` | Total number of replications. |
+| n_retained | `int` | Number of successful replications in the retained set. |
+| retained_reps | `ndarray` | Replication indices behind each row of the stacked histories. |
+| mode | `FilterMode` | Kernel the step ran: enum of `"linear"`, `"extended"` or `"unscented"`. |
+| x_pred | `ndarray` | Predicted $x$ states over time. Shape `(n_retained, T, n_var)`. |
+| x_filt | `ndarray` | Filtered $x$ states over time. Shape `(n_retained, T, n_var)`. |
+| P_pred | `ndarray` | Predicted state covariance $P$ over time. Shape `(n_retained, T, n_var, n_var)` or `(n_retained, T, 2*n_state, 2*n_state)` for unscented filters. |
+| P_filt | `ndarray` | Filtered state covariance $P$ over time. Shape `(n_retained, T, n_var, n_var)` or `(n_retained, T, 2*n_state, 2*n_state)` for unscented filters. |
+| y_pred | `ndarray` | Predicted observables over time. Shape `(n_retained, T, n_obs)`. |
+| y_filt | `ndarray` | Filtered observables over time. Shape `(n_retained, T, n_obs)`. |
+| S | `ndarray` | Innovation covariance over time. Shape `(n_retained, T, n_obs, n_obs)`. |
+| eps_hat | `ndarray` | Conditional estimates of structural shocks given observed data, shape `(n_retained, T, n_shock)`. |
+| innov | `ndarray` | Observable innovations $y_t - y_{t\mid t-1}$. Shape `(n_retained, T, n_obs)`. |
+| std_innov | `ndarray` | Innovations standardized by their covariance. Shape `(n_retained, T, n_obs)`. |
+| loglik | `ndarray` | Per-replication log likelihood ($\boldsymbol{\ell}$) of measurements. Shape `(n_retained,)`. |
+| `replication(idx)` | `FilterResult \| UnscentedFilterResult` | One retained replication's filter output as a single-run result. |
 
 __Unscented-Only Fields:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| x1_pred | `#!python ndarray` | First-order component of the predicted state over time. Shape `(n_retained, T, n_state)`. |
-| x2_pred | `#!python ndarray` | Second-order component of the predicted state over time. Shape `(n_retained, T, n_state)`. |
-| x1_filt | `#!python ndarray` | First-order component of the filtered state over time. Shape `(n_retained, T, n_state)`. |
-| x2_filt | `#!python ndarray` | Second-order component of the filtered state over time. Shape `(n_retained, T, n_state)`. |
+| x1_pred | `ndarray` | First-order component of the predicted state over time. Shape `(n_retained, T, n_state)`. |
+| x2_pred | `ndarray` | Second-order component of the predicted state over time. Shape `(n_retained, T, n_state)`. |
+| x1_filt | `ndarray` | First-order component of the filtered state over time. Shape `(n_retained, T, n_state)`. |
+| x2_filt | `ndarray` | Second-order component of the filtered state over time. Shape `(n_retained, T, n_state)`. |
 
 ???+ note "Retained indexing"
     `idx` counts the retained replications, which are stored compactly; it is not the replication's index in the run. `retained_reps[idx]` is that index; the two coincide only when the run retained everything.
@@ -131,28 +131,28 @@ class MCSmootherResult(
 )
 ```
 
-`MCSmootherResult` stacks the `SmootherResult` or `UnscentedSmootherResult` a smoother step produces on each retained replication into one container, adding a leading replication axis to every history. The smoother outputs contain a full filter result and add the smoothed counterparts on top. `MCPipelineResult.smoother_outputs` maps each smoother step name to one.
+`MCSmootherResult` stacks the `SmootherResult` or `UnscentedSmootherResult` a smoother step produces on each retained replication into one container, adding a leading replication axis to every history. The smoother outputs contain a full filter result and add the smoothed counterparts on top. `MCPipelineResult.smoothers` maps each smoother step name to one.
 
 __Fields and Properties:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| n_rep | `#!python int` | Total number of replications. |
-| n_retained | `#!python int` | Number of successful replications among those `n_retain` selects. |
-| retained_reps | `#!python ndarray` | Replication indices behind each row of the stacked histories. |
-| mode | `#!python FilterMode` | Kernel the step ran: enum of `"linear"`, `"extended"` or `"unscented"`. |
-| filter_result | `#!python MCFilterResult` | Filter result the smoother contains. |
-| x_smooth | `#!python ndarray` | Smoothed state estimates over time. Shape `(n_retained, T, n_var)`. |
-| P_smooth | `#!python ndarray` | Smoothed state covariance over time. Shape `(n_retained, T, n_var, n_var)` or `(n_retained, T, 2*n_state, 2*n_state)` for unscented filters. |
-| eps_smooth | `#!python ndarray` | Smoothed shock estimates over time. Shape `(n_retained, T, n_shock)`. |
-| `replication(idx)` | `#!python SmootherResult \| UnscentedSmootherResult` | One retained replication's smoother output as a single-run result. |
+| n_rep | `int` | Total number of replications. |
+| n_retained | `int` | Number of successful replications in the retained set. |
+| retained_reps | `ndarray` | Replication indices behind each row of the stacked histories. |
+| mode | `FilterMode` | Kernel the step ran: enum of `"linear"`, `"extended"` or `"unscented"`. |
+| filter_result | `MCFilterResult` | Filter result the smoother contains. |
+| x_smooth | `ndarray` | Smoothed state estimates over time. Shape `(n_retained, T, n_var)`. |
+| P_smooth | `ndarray` | Smoothed state covariance over time. Shape `(n_retained, T, n_var, n_var)` or `(n_retained, T, 2*n_state, 2*n_state)` for unscented filters. |
+| eps_smooth | `ndarray` | Smoothed shock estimates over time. Shape `(n_retained, T, n_shock)`. |
+| `replication(idx)` | `SmootherResult \| UnscentedSmootherResult` | One retained replication's smoother output as a single-run result. |
 
 __Unscented-Only Fields:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| x1_smooth | `#!python ndarray` | First-order component of the smoothed state over time. Shape `(n_retained, T, n_state)`. |
-| x2_smooth | `#!python ndarray` | Second-order component of the smoothed state over time. Shape `(n_retained, T, n_state)`. |
+| x1_smooth | `ndarray` | First-order component of the smoothed state over time. Shape `(n_retained, T, n_state)`. |
+| x2_smooth | `ndarray` | Second-order component of the smoothed state over time. Shape `(n_retained, T, n_state)`. |
 
 ???+ note "Retained indexing"
     `idx` counts the retained replications, which are stored compactly; it is not the replication's index in the run. `retained_reps[idx]` is that index; the two coincide only when the run retained everything.
@@ -164,12 +164,71 @@ __Unscented-Only Fields:__
 
 ```python
 @dataclass(frozen=True)
+class MCEstimationResult(
+    n_rep: int,
+    n_retained: int,
+    retained_reps: ndarray,
+    kind: str,
+    param_names: Sequence[str],
+    theta: ndarray,
+    vcov: ndarray,
+    logprior: ndarray,
+    logpost: ndarray,
+    nfev: ndarray,
+    nit: ndarray,
+    bk_violations: ndarray,
+    _raw_cov_status: ndarray,
+    _optimizer_config: Mapping[str, Any],
+)
+```
+
+`MCEstimationResult` stacks the `MLEResult` or `MAPResult` an estimation step produces on each replication into one container, adding a leading replication axis to every output. `MCPipelineResult.estimations` maps each estimation step name to one.
+
+__Fields and Properties:__
+
+| __Name__ | __Type__ | __Description__ |
+|:---------|:--------:|----------------:|
+| n_rep | `int` | Total number of replications. |
+| n_retained | `int` | Number of successful replications in the retained set. |
+| retained_reps | `ndarray` | Replication indices behind each row of the stacked outputs. |
+| kind | `str` | Estimation kind, `"mle"` or `"map"`. |
+| param_names | `Sequence[str]` | Names of the estimated parameters, in `theta` column order. |
+| theta | `ndarray` | Estimated parameters. Shape `(n_retained, n_params)`. |
+| vcov | `ndarray` | Covariance matrix of the estimated parameters. Shape `(n_retained, n_params, n_params)`. |
+| se | `ndarray` | Standard errors from the diagonal of `vcov`. Shape `(n_retained, n_params)`. |
+| cov_status | `tuple[EstimStatus, ...]` | Covariance status of each retained replication. |
+| loglik | `ndarray` | Log likelihood at the estimate. Shape `(n_retained,)`. |
+| logprior | `ndarray` | Log prior at the estimate. Shape `(n_retained,)`. |
+| logpost | `ndarray` | Log posterior at the estimate. Shape `(n_retained,)`. |
+| nfev | `ndarray` | Objective evaluations per replication. Shape `(n_retained,)`. |
+| nit | `ndarray` | Optimizer iterations per replication. Shape `(n_retained,)`. |
+| bk_violations | `ndarray` | Blanchard-Kahn violations the optimizer met per replication. Shape `(n_retained,)`. |
+| `summary()` | `pandas.DataFrame` | One row per parameter: `mean`, `std`, `mcse`, `se`. |
+| `intervals(confidence_level=0.95, t_interval=False)` | `pandas.DataFrame` | Bounds for `mean`, indexed by `(parameter, quantity)`. |
+| `replication(idx)` | `MLEResult \| MAPResult` | One retained replication's estimation output as a single-run result. |
+
+???+ note "Retained indexing"
+    `idx` counts the retained replications, which are stored compactly; it is not the replication's index in the run. `retained_reps[idx]` is that index; the two coincide only when the run retained everything.
+
+???+ note "Summary columns"
+    `std` is the spread of `theta` across retained replications and `mcse` the Monte Carlo standard error of `mean`. `se` averages the per-replication standard errors, so it is the column to compare against `std`. `mean` intervals come off `mcse`, normal by default and Student-t under `t_interval`.
+
+???+ note "Failed covariance"
+    A replication whose covariance step fails keeps its estimate and records the failure in `cov_status`. Its `vcov` and `se` rows are `NaN`, and the `se` column of `summary()` averages over the remaining replications.
+
+???+ warning "Measures of spread"
+    All measures of spread reported throughout the result and its methods require at least two retained replications.
+    The measures are reported as `NaN` if the step retained a single replication.
+
+&nbsp;
+
+```python
+@dataclass(frozen=True)
 class MCTestResult(
     test_name: str,
     dist: ReferenceDistribution,
     df: DistributionParameter | Sequence[DistributionParameter],
     pval_method: PvalMethod,
-    alpha: float64 | float,
     statistic_trace: ndarray,
     n_retained: int,
     retained_reps: ndarray,
@@ -177,34 +236,33 @@ class MCTestResult(
 )
 ```
 
-`MCTestResult` aggregates the per-replication statistic a Monte Carlo diagnostic-test step produces. `MCPipelineResult.test_summaries` maps each test step name to one.
+`MCTestResult` aggregates the per-replication statistic a Monte Carlo diagnostic-test step produces. `MCPipelineResult.tests` maps each test step name to one.
 
 __Fields and Properties:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| test_name | `#!python str` | Name of the diagnostic test behind the statistic. |
-| dist | `#!python ReferenceDistribution` | Reference distribution the statistic is read against. |
-| df | `#!python DistributionParameter \| Sequence[DistributionParameter]` | Degrees of freedom parameterizing `dist`. |
-| pval_method | `#!python PvalMethod` | Tail convention turning a statistic into a p-value. |
-| alpha | `#!python float64 \| float` | Test size the rejection rate counts against. |
-| frozen_dist | `#!python FrozenDistribution` | `dist` frozen at `df`, shared by every p-value in the run. |
-| statistic_trace | `#!python ndarray` | Test statistic from each retained replication. Shape `(n_retained,)`. |
-| pval_trace | `#!python ndarray` | Vectorized p-values for `statistic_trace`. |
-| n_rep | `#!python int` | Total number of replications. |
-| n_retained | `#!python int` | Number of successful replications among those `n_retain` selects. |
-| retained_reps | `#!python ndarray` | Replication indices behind each row of the traces, so a trace entry can be mapped back to its replication. |
-| mean_statistic | `#!python float64` | Mean test statistic across retained replications. |
-| statistic_se | `#!python float64` | Monte Carlo standard error of `mean_statistic`. |
-| mean_pval | `#!python float64` | Mean p-value across retained replications. |
-| pval_se | `#!python float64` | Monte Carlo standard error of `mean_pval`. |
-| rejection_rate | `#!python float64` | Share of retained replications rejecting at `alpha`. |
-| rejection_rate_se | `#!python float64` | Binomial standard error of `rejection_rate`. |
-| `summary()` | `#!python pandas.DataFrame` | One row, indexed by `test_name`: `statistic`, `statistic_se`, `pval`, `reject_rate`. |
-| `intervals(confidence_level=0.95, t_interval=False, wilson=True)` | `#!python pandas.DataFrame` | Bounds for every quantity `summary()` reports, indexed by `quantity`. |
-| `statistic_confidence_interval(confidence_level=0.95, t_interval=False)` | `#!python tuple[float64, float64]` | Interval for `mean_statistic`. |
-| `pval_confidence_interval(confidence_level=0.95, t_interval=False)` | `#!python tuple[float64, float64]` | Interval for `mean_pval`. |
-| `rejection_rate_confidence_interval(confidence_level=0.95, wilson=True)` | `#!python tuple[float64, float64]` | Interval for `rejection_rate`. |
+| test_name | `str` | Name of the test being executed. |
+| dist | `ReferenceDistribution` | Reference distribution the statistic is read against. |
+| df | `DistributionParameter \| Sequence[DistributionParameter]` | Degrees of freedom parameterizing `dist`. |
+| pval_method | `PvalMethod` | Tail convention turning a statistic into a p-value. |
+| frozen_dist | `FrozenDistribution` | `dist` frozen at `df`, shared by every p-value in the run. |
+| statistic_trace | `ndarray` | Test statistic from each retained replication. Shape `(n_retained,)`. |
+| pval_trace | `ndarray` | Vectorized p-values for `statistic_trace`. |
+| n_rep | `int` | Total number of replications. |
+| n_retained | `int` | Number of successful replications in the retained set. |
+| retained_reps | `ndarray` | Replication indices behind each row of the traces, so a trace entry can be mapped back to its replication. |
+| mean_statistic | `float64` | Mean test statistic across retained replications. |
+| statistic_se | `float64` | Monte Carlo standard error of `mean_statistic`. |
+| mean_pval | `float64` | Mean p-value across retained replications. |
+| pval_se | `float64` | Monte Carlo standard error of `mean_pval`. |
+| `rejection_rate(alpha=0.05)` | `float64` | Share of retained replications rejecting at `alpha`. |
+| `rejection_rate_se(alpha=0.05)` | `float64` | Binomial standard error of `rejection_rate`. |
+| `summary(alpha=0.05)` | `pandas.DataFrame` | One row, indexed by `test_name`: `statistic`, `statistic_se`, `pval`, `reject_rate`. |
+| `intervals(alpha=0.05, confidence_level=0.95, t_interval=False, wilson=True)` | `pandas.DataFrame` | Bounds for every quantity `summary()` reports, indexed by `quantity`. |
+| `statistic_confidence_interval(confidence_level=0.95, t_interval=False)` | `tuple[float64, float64]` | Interval for `mean_statistic`. |
+| `pval_confidence_interval(confidence_level=0.95, t_interval=False)` | `tuple[float64, float64]` | Interval for `mean_pval`. |
+| `rejection_rate_confidence_interval(alpha=0.05, confidence_level=0.95, wilson=True)` | `tuple[float64, float64]` | Interval for `rejection_rate`. |
 
 ???+ note "Interval kinds"
     `statistic` and `pval` intervals come off the spread of their trace, normal by default and Student-t under `t_interval`. `reject_rate` is a proportion and takes a Wilson interval unless `wilson` is off. `pval` and `reject_rate` bounds clamp to `[0, 1]`.
@@ -231,50 +289,50 @@ class MCRegressionResult(
 )
 ```
 
-`MCRegressionResult` aggregates the per-replication fits a Monte Carlo regression step produces. `MCPipelineResult.regression_summaries` maps each regression step name to one.
+`MCRegressionResult` aggregates the per-replication fits a Monte Carlo regression step produces. `MCPipelineResult.regressions` maps each regression step name to one.
 
 __Fields and Properties:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| kind | `#!python Literal["ols", "ridge", "lasso", "elastic_net"]` | Regression method. |
-| variables | `#!python list[str]` | Shared variable ordering across replications. |
-| coef_trace | `#!python ndarray` | Coefficients stacked by retained replication. Shape `(n_retained, k)`. |
-| coefficients | `#!python ndarray` | Alias for `coef_trace`. |
-| n_rep | `#!python int` | Total number of replications. |
-| n_retained | `#!python int` | Number of successful replications among those `n_retain` selects. |
-| retained_reps | `#!python ndarray` | Indices of retained replications relative to the complete run. |
-| n | `#!python int` | Shared number of observations per replication. |
-| k | `#!python int` | Shared number of design columns. |
-| ssr_trace | `#!python ndarray` | Per-replication SSR values. |
-| sst_trace | `#!python ndarray` | Per-replication SST values. |
-| mse_trace | `#!python ndarray` | Per-replication MSE values. |
-| rmse_trace | `#!python ndarray` | Per-replication RMSE values. |
-| r2_trace | `#!python ndarray` | Per-replication R-squared values. |
-| r2_adj_trace | `#!python ndarray` | Per-replication adjusted R-squared values. |
-| mean_coef | `#!python ndarray` | Mean coefficient across retained replications. Shape `(k,)`. |
-| coef_se | `#!python ndarray` | Monte Carlo standard error of `mean_coef`. Not a per-fit standard error; those are `se_trace`. |
-| `summary(alpha=0.05)` | `#!python pandas.DataFrame` | One row per variable: `coef`, `coef_se`, `t_stat`, `pval`, `reject_rate`. |
-| `intervals(alpha=0.05, confidence_level=0.95, t_interval=False, wilson=True)` | `#!python pandas.DataFrame` | Bounds for every quantity `summary()` reports, indexed by `(variable, quantity)`. |
-| `trace_frame(alpha=0.05)` | `#!python pandas.DataFrame` | The retained replications in long form, one row per replication and variable. |
+| kind | `Literal["ols", "ridge", "lasso", "elastic_net"]` | Regression method. |
+| variables | `list[str]` | Shared variable ordering across replications. |
+| coef_trace | `ndarray` | Coefficients stacked by retained replication. Shape `(n_retained, k)`. |
+| coefficients | `ndarray` | Alias for `coef_trace`. |
+| n_rep | `int` | Total number of replications. |
+| n_retained | `int` | Number of successful replications in the retained set. |
+| retained_reps | `ndarray` | Indices of retained replications relative to the complete run. |
+| n | `int` | Shared number of observations per replication. |
+| k | `int` | Shared number of design columns. |
+| ssr_trace | `ndarray` | Per-replication SSR values. |
+| sst_trace | `ndarray` | Per-replication SST values. |
+| mse_trace | `ndarray` | Per-replication MSE values. |
+| rmse_trace | `ndarray` | Per-replication RMSE values. |
+| r2_trace | `ndarray` | Per-replication R-squared values. |
+| r2_adj_trace | `ndarray` | Per-replication adjusted R-squared values. |
+| mean_coef | `ndarray` | Mean coefficient across retained replications. Shape `(k,)`. |
+| coef_se | `ndarray` | Monte Carlo standard error of `mean_coef`. Not a per-fit standard error; those are `se_trace`. |
+| `summary(alpha=0.05)` | `pandas.DataFrame` | One row per variable: `coef`, `coef_se`, `t_stat`, `pval`, `reject_rate`. |
+| `intervals(alpha=0.05, confidence_level=0.95, t_interval=False, wilson=True)` | `pandas.DataFrame` | Bounds for every quantity `summary()` reports, indexed by `(variable, quantity)`. |
+| `trace_frame(alpha=0.05)` | `pandas.DataFrame` | The retained replications in long form, one row per replication and variable. |
 
 __OLS-Only Aggregate Diagnostics:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| se_trace | `#!python ndarray` | OLS standard-error trace. |
-| t_stat_trace | `#!python ndarray` | OLS t-statistic trace. |
-| partial_r2_trace | `#!python ndarray` | OLS partial R-squared trace. |
-| pval_trace | `#!python ndarray` | OLS coefficient p-value trace. |
-| F_stat_trace | `#!python ndarray` | OLS F-statistic trace. |
-| F_pval_trace | `#!python ndarray` | OLS F-test p-value trace. |
-| mean_t_stat | `#!python ndarray` | Mean t-statistic across retained replications. |
-| t_stat_se | `#!python ndarray` | Monte Carlo standard error of `mean_t_stat`. |
-| mean_pval | `#!python ndarray` | Mean coefficient p-value across retained replications. |
-| pval_se | `#!python ndarray` | Monte Carlo standard error of `mean_pval`. |
-| `rejection_rate(alpha=0.05)` | `#!python ndarray` | Share of retained replications rejecting at `alpha`, per coefficient. |
-| `rejection_rate_se(alpha=0.05)` | `#!python ndarray` | Binomial standard error of `rejection_rate`. |
-| `F_test(alpha=0.05)` | `#!python MCTestResult` | Aggregate F-test result container. |
+| se_trace | `ndarray` | OLS standard-error trace. |
+| t_stat_trace | `ndarray` | OLS t-statistic trace. |
+| partial_r2_trace | `ndarray` | OLS partial R-squared trace. |
+| pval_trace | `ndarray` | OLS coefficient p-value trace. |
+| F_stat_trace | `ndarray` | OLS F-statistic trace. |
+| F_pval_trace | `ndarray` | OLS F-test p-value trace. |
+| mean_t_stat | `ndarray` | Mean t-statistic across retained replications. |
+| t_stat_se | `ndarray` | Monte Carlo standard error of `mean_t_stat`. |
+| mean_pval | `ndarray` | Mean coefficient p-value across retained replications. |
+| pval_se | `ndarray` | Monte Carlo standard error of `mean_pval`. |
+| F_test | `MCTestResult` | Aggregate F-test result container. |
+| `rejection_rate(alpha=0.05)` | `ndarray` | Share of retained replications rejecting at `alpha`, per coefficient. |
+| `rejection_rate_se(alpha=0.05)` | `ndarray` | Binomial standard error of `rejection_rate`. |
 
 ???+ note "OLS-Specific Diagnostics"
     OLS aggregate diagnostics require every stored result to be an `OLSResult`. Ridge, lasso, and elastic-net aggregates have no unbiased standard errors, so `se_trace` warns and every quantity derived from it is `NaN`. `summary()` and `intervals()` keep those columns and fill them with `NaN` rather than dropping them.
@@ -286,7 +344,7 @@ __OLS-Only Aggregate Diagnostics:__
 
 __Transform Output:__
 
-`MCPipelineResult.transform_outputs` maps each transform step name to its output stacked across retained replications, shaped `(n_retained, *output_shape)`. A transform writing `(T, p)` per replication appears as `(n_retained, T, p)`. The mapping is empty (`{}`) when the pipeline has no transform steps. Retention follows the step's `n_retain`.
+`MCPipelineResult.transforms` maps each transform step name to its output stacked across retained replications, shaped `(n_retained, *output_shape)`. A transform writing `(T, p)` per replication appears as `(n_retained, T, p)`. The mapping is empty (`{}`) when the pipeline has no transform steps. Retention follows the step's `n_retain`.
 
 __Performance Reporting:__
 

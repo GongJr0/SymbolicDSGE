@@ -74,7 +74,6 @@ def test_run_meta_records_what_the_run_cannot_recompute() -> None:
     meta = serialize_run_meta(result)
 
     assert meta["n_rep"] == result.n_rep
-    assert meta["n_successful"] == result.n_successful
     assert meta["step_counts"]["jb"] == result.meta.step_counts["jb"]
     assert meta["run_config"] == result.run_config
     # The rates, `succeeded` and the failed-step tallies are all properties over
@@ -87,15 +86,15 @@ def test_traces_are_the_result_arrays_not_copies() -> None:
     # A large run's traces are gigabytes; the serializer hands over the run's own
     # buffers, so nothing here may allocate.
     result = _run()
-    summary = result.test_summaries["jb"]
-    _, traces = serialize_test_results(result.test_summaries)["jb"]
+    summary = result.tests["jb"]
+    _, traces = serialize_test_results(result.tests)["jb"]
 
     assert traces["statistic_trace"] is summary.statistic_trace
 
 
 def test_test_meta_carries_the_fields_from_spec_needs() -> None:
     result = _run(n_rep=5)
-    meta, traces = serialize_test_results(result.test_summaries)["jb"]
+    meta, traces = serialize_test_results(result.tests)["jb"]
 
     assert meta["test_name"] and meta["n_rep"] == 5
     assert set(traces) == {"statistic_trace", "retained_reps"}
@@ -104,12 +103,12 @@ def test_test_meta_carries_the_fields_from_spec_needs() -> None:
 
 def test_regression_omits_absent_standard_errors() -> None:
     result = _run()
-    meta, traces = serialize_regression_results(result.regression_summaries)["ols"]
+    meta, traces = serialize_regression_results(result.regressions)["ols"]
 
     assert traces["coef_trace"].shape[1] == meta["k"]
     assert "se_trace" in traces  # ols carries them
 
-    stripped = result.regression_summaries["ols"]
+    stripped = result.regressions["ols"]
     object.__setattr__(stripped, "_se_trace", None)
     _, without = serialize_regression_results({"ols": stripped})["ols"]
     assert "se_trace" not in without  # absent, never a null column
@@ -117,9 +116,9 @@ def test_regression_omits_absent_standard_errors() -> None:
 
 def test_transform_shape_rides_the_meta_and_carries_only_its_payload() -> None:
     result = _run(n_rep=6)
-    meta, traces = serialize_transform_results(result.transform_outputs)["std"]
+    meta, traces = serialize_transform_results(result.transforms)["std"]
 
-    payload = result.transform_outputs["std"]
+    payload = result.transforms["std"]
     assert meta["shape"] == list(payload.shape)
     assert traces["value"] is payload
     # A transform is a bare array with no container to hold an index map, so the
@@ -144,6 +143,6 @@ def test_json_safe_reaches_into_containers() -> None:
 @pytest.mark.parametrize("n_rep", [1, 3])
 def test_retained_indices_span_the_run(n_rep: int) -> None:
     result = _run(n_rep=n_rep)
-    _, traces = serialize_test_results(result.test_summaries)["jb"]
+    _, traces = serialize_test_results(result.tests)["jb"]
 
     assert traces["retained_reps"].tolist() == list(range(n_rep))

@@ -341,11 +341,11 @@ def _restore_intercept_path(beta_path: NDF, x_mean: NDF, y_mean: float64) -> NDF
 def lasso(
     X: NDF,
     y: NDF,
-    alpha: float | float64,
+    alpha: float,
     variables: list[str] | None = None,
     intercept: bool = True,
     max_iter: int = 1000,
-    tol: float | float64 = float64(1e-10),
+    tol: float = 1e-10,
 ) -> LassoResult:
     """Fit an L1-penalized (lasso) regression at a fixed penalty weight.
 
@@ -417,13 +417,13 @@ def lasso(
 def lasso_gs(
     X: NDF,
     y: NDF,
-    start: float | float64,
-    stop: float | float64,
+    start: float,
+    stop: float,
     num: int,
     variables: list[str] | None = None,
     intercept: bool = True,
     max_iter: int = 1000,
-    tol: float | float64 = float64(1e-10),
+    tol: float = 1e-10,
 ) -> LassoResult:
     """Select a lasso penalty over a logarithmic alpha grid.
 

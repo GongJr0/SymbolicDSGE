@@ -19,7 +19,11 @@ from SymbolicDSGE._diag_tests.cusumsq import cusumsq_test
 from SymbolicDSGE._diag_tests.jarque_bera import jarque_bera
 from SymbolicDSGE._diag_tests.ljung_box import ljung_box
 from SymbolicDSGE._diag_tests.status import TestStatus
-from SymbolicDSGE._diag_tests.wald_test import wald_mean_hac
+from SymbolicDSGE._diag_tests.wald_test import (
+    wald_covariance_hac,
+    wald_mean_hac,
+    wald_second_moment_hac,
+)
 from SymbolicDSGE.monte_carlo import MCPipeline, MCStep, OpType
 from SymbolicDSGE.monte_carlo.allocation import (
     ArenaSize,
@@ -95,44 +99,94 @@ def _quadratic_sample() -> np.ndarray:
     )
 
 
-def _batched_states() -> np.ndarray:
-    return _quadratic_sample()
-
-
-def test_raw_model_data_pipeline_runs_without_dgp_and_aggregates_wald_results(
-    mc_run, solved_test
-) -> None:
-    reference = solved_test
-    states = _batched_states()
-    target = np.zeros(2, dtype=np.float64)
+def test_test_steps_match_their_one_shot_tests(mc_run, solved_test) -> None:
+    rng = np.random.default_rng(7)
+    T, t_break = 60, 30
+    Z = rng.normal(size=(T, 2))
+    X = np.column_stack((np.ones(T), rng.normal(size=T)))
+    y = X @ np.array([0.5, -0.3]) + rng.normal(size=T)
+    eps = rng.normal(scale=np.exp(0.4 * Z[:, 0]))
+    observables = np.column_stack((y, eps, X))
+    residuals = {
+        "residuals_source": "datagen",
+        "residuals_field": "observables",
+        "residual_col": 1,
+        "X_source": "datagen",
+        "X_field": "states",
+    }
+    regression = {
+        "y_source": "datagen",
+        "y_field": "observables",
+        "y_column": 0,
+        "X_source": "datagen",
+        "X_field": "observables",
+        "X_columns": [2, 3],
+    }
     pipeline = MCPipeline(
-        raw_model_data_step(states=states),
+        raw_model_data_step(states=Z, observables=observables),
         wald_test_step(
-            "state_mean",
+            "wald_mean", source="datagen", field="states", target=np.zeros(2)
+        ),
+        wald_test_step(
+            "wald_covariance",
             source="datagen",
             field="states",
-            target=target,
-            bandwidth=0,
+            kind="covariance",
+            target=np.eye(2),
+            kernel="parzen",
+            bandwidth=3,
         ),
+        wald_test_step(
+            "wald_second_moment",
+            source="datagen",
+            field="states",
+            kind="second_moment",
+            target=np.eye(2),
+            kernel="qs",
+            bandwidth="andrews",
+        ),
+        ljung_box_test_step(
+            "lb", source="datagen", field="observables", column=1, lags=4
+        ),
+        jarque_bera_test_step("jb", source="datagen", field="observables", column=0),
+        breusch_pagan_test_step("bp", **residuals),
+        breusch_pagan_test_step("robust_bp", **residuals, robust=True),
+        breusch_godfrey_test_step("bg", **residuals, lags=2),
+        cusum_test_step("cusum", **regression),
+        cusumsq_test_step("cusumsq", **regression),
+        chow_test_step("chow", **regression, t_break=t_break),
     )
 
-    out = mc_run(pipeline, reference, n_rep=2)
+    out = mc_run(pipeline, solved_test, n_rep=1)
 
-    statistic = wald_mean_hac(states, target, bandwidth=0).statistic
-    expected = np.full(2, statistic, dtype=np.float64)
-    np.testing.assert_allclose(out.statistic_traces["state_mean"], expected)
-    assert out.test_summaries["state_mean"].n_retained == 2
-    np.testing.assert_allclose(
-        out.pval_traces["state_mean"],
-        out.test_summaries["state_mean"].pval_trace,
-    )
+    expected = {
+        "wald_mean": wald_mean_hac(Z, np.zeros(2)),
+        "wald_covariance": wald_covariance_hac(
+            Z, np.eye(2), kernel="parzen", bandwidth=3
+        ),
+        "wald_second_moment": wald_second_moment_hac(
+            Z, np.eye(2), kernel="qs", bandwidth="andrews"
+        ),
+        "lb": ljung_box(eps, L=4),
+        "jb": jarque_bera(y),
+        "bp": breusch_pagan(eps, Z),
+        "robust_bp": robust_breusch_pagan(eps, Z),
+        "bg": breusch_godfrey(eps, Z, lags=2),
+        "cusum": cusum(y, X),
+        "cusumsq": cusumsq_test(y, X),
+        "chow": chow(y, X, t_break=t_break),
+    }
+    assert out.succeeded
+    for name, reference in expected.items():
+        np.testing.assert_allclose(out.tests[name].statistic_trace, reference.statistic)
+        np.testing.assert_allclose(out.tests[name].pval_trace, reference.pval)
 
 
 def test_raw_model_data_pipeline_accepts_observables_without_states(
     mc_run, solved_test
 ) -> None:
     reference = solved_test
-    observables = _batched_states()[:, :1]
+    observables = _quadratic_sample()[:, :1]
     target = np.zeros(1, dtype=np.float64)
     pipeline = MCPipeline(
         raw_model_data_step(observables=observables, observable_names=("obs",)),
@@ -145,44 +199,10 @@ def test_raw_model_data_pipeline_accepts_observables_without_states(
         ),
     )
 
-    out = mc_run(pipeline, reference, n_rep=2)
+    out = mc_run(pipeline, reference, n_rep=1)
 
     statistic = wald_mean_hac(observables, target, bandwidth=0).statistic
-    expected = np.full(2, statistic, dtype=np.float64)
-    np.testing.assert_allclose(out.statistic_traces["obs_mean"], expected)
-
-
-def test_ljung_box_pipeline_selects_column_and_aggregates_results(
-    mc_run, solved_test
-) -> None:
-    reference = solved_test
-    first = np.column_stack(
-        [
-            np.array([1.0, 2.0, 0.0, 4.0, 3.0], dtype=np.float64),
-            np.array([0.0, 1.0, 0.5, -1.0, 2.0], dtype=np.float64),
-        ]
-    )
-    observables = first
-    pipeline = MCPipeline(
-        raw_model_data_step(observables=observables, observable_names=("a", "b")),
-        ljung_box_test_step(
-            "lb_b",
-            source="datagen",
-            field="observables",
-            column=[1],
-            lags=2,
-            alpha=0.1,
-        ),
-    )
-
-    out = mc_run(pipeline, reference, n_rep=2)
-
-    statistic = ljung_box(observables[:, 1], L=2, alpha=0.1).statistic
-    expected = np.full(2, statistic, dtype=np.float64)
-    np.testing.assert_allclose(out.statistic_traces["lb_b"], expected)
-    assert out.succeeded
-    assert out.test_summaries["lb_b"].n_retained == 2
-    assert out.test_summaries["lb_b"].df == np.float64(2.0)
+    np.testing.assert_allclose(out.tests["obs_mean"].statistic_trace, statistic)
 
 
 def test_ljung_box_pipeline_rejects_multi_column_inputs(mc_run, solved_test) -> None:
@@ -202,37 +222,6 @@ def test_ljung_box_pipeline_rejects_multi_column_inputs(mc_run, solved_test) -> 
         mc_run(pipeline, reference, n_rep=1)
 
 
-def test_jarque_bera_pipeline_selects_column_and_aggregates_results(
-    mc_run, solved_test
-) -> None:
-    reference = solved_test
-    base = np.column_stack(
-        [
-            np.linspace(-2.0, 3.0, 12, dtype=np.float64) ** 2,
-            np.linspace(1.0, 4.0, 12, dtype=np.float64),
-        ]
-    )
-    observables = base
-    pipeline = MCPipeline(
-        raw_model_data_step(observables=observables, observable_names=("a", "b")),
-        jarque_bera_test_step(
-            "jb_a",
-            source="datagen",
-            field="observables",
-            column=0,
-            alpha=0.1,
-        ),
-    )
-
-    out = mc_run(pipeline, reference, n_rep=2, verbosity=0)
-
-    statistic = jarque_bera(observables[:, 0], alpha=0.1).statistic
-    expected = np.full(2, statistic, dtype=np.float64)
-    np.testing.assert_allclose(out.statistic_traces["jb_a"], expected)
-    assert out.succeeded
-    assert out.test_summaries["jb_a"].df == 12
-
-
 def test_jarque_bera_pipeline_rejects_multi_column_inputs(mc_run, solved_test) -> None:
     reference = solved_test
     observables = np.arange(24.0, dtype=np.float64).reshape(12, 2)
@@ -243,75 +232,6 @@ def test_jarque_bera_pipeline_rejects_multi_column_inputs(mc_run, solved_test) -
 
     with pytest.raises(ValueError, match="single-column source"):
         mc_run(pipeline, reference, n_rep=1, verbosity=0)
-
-
-def test_breusch_pagan_pipeline_selects_columns_and_aggregates_results(
-    mc_run, solved_test
-) -> None:
-    rng = np.random.default_rng(512)
-    X = rng.normal(size=(40, 2))
-    eps = rng.normal(scale=np.exp(0.4 * X[:, 0]))
-    observables = np.column_stack((eps, X))
-    pipeline = MCPipeline(
-        raw_model_data_step(observables=observables),
-        breusch_pagan_test_step(
-            "bp",
-            residuals_source="datagen",
-            residuals_field="observables",
-            X_source="datagen",
-            X_field="observables",
-            residual_col=0,
-            X_columns=[1, 2],
-        ),
-        breusch_pagan_test_step(
-            "robust_bp",
-            residuals_source="datagen",
-            residuals_field="observables",
-            X_source="datagen",
-            X_field="observables",
-            residual_col=0,
-            X_columns=[1, 2],
-            robust=True,
-        ),
-    )
-
-    out = mc_run(pipeline, solved_test, n_rep=2, verbosity=0)
-
-    expected = np.full(2, breusch_pagan(eps, X).statistic, dtype=np.float64)
-    robust_expected = np.full(
-        2, robust_breusch_pagan(eps, X).statistic, dtype=np.float64
-    )
-    np.testing.assert_allclose(out.statistic_traces["bp"], expected)
-    np.testing.assert_allclose(out.statistic_traces["robust_bp"], robust_expected)
-    assert out.succeeded
-    assert out.test_summaries["bp"].df == 2
-    assert out.test_summaries["robust_bp"].df == 2
-
-
-def test_breusch_pagan_pipeline_supports_separate_residual_and_regressor_sources(
-    mc_run, solved_test
-) -> None:
-    rng = np.random.default_rng(128)
-    states = rng.normal(size=(30, 2))
-    residuals = rng.normal(scale=np.exp(0.4 * states[:, 0]))
-    observables = residuals[:, None]
-    pipeline = MCPipeline(
-        raw_model_data_step(states=states, observables=observables),
-        breusch_pagan_test_step(
-            "bp",
-            residuals_source="datagen",
-            residuals_field="observables",
-            X_source="datagen",
-            X_field="states",
-            residual_col=0,
-            X_columns=[0, 1],
-        ),
-    )
-
-    out = mc_run(pipeline, solved_test, n_rep=2, verbosity=0)
-
-    expected = np.full(2, breusch_pagan(residuals, states).statistic, dtype=np.float64)
-    np.testing.assert_allclose(out.statistic_traces["bp"], expected)
 
 
 def test_breusch_pagan_pipeline_supports_separate_payload_sources(
@@ -337,11 +257,10 @@ def test_breusch_pagan_pipeline_supports_separate_payload_sources(
         ),
     )
 
-    out = mc_run(pipeline, solved_test, n_rep=2, verbosity=0)
+    out = mc_run(pipeline, solved_test, n_rep=1)
 
     np.testing.assert_allclose(
-        out.statistic_traces["bp"],
-        np.full(2, breusch_pagan(residuals, X).statistic, dtype=np.float64),
+        out.tests["bp"].statistic_trace, breusch_pagan(residuals, X).statistic
     )
 
 
@@ -362,14 +281,11 @@ def test_add_payload_step_registers_1d_payload_for_downstream_steps(
         ),
     )
 
-    out = mc_run(pipeline, solved_test, n_rep=2)
+    out = mc_run(pipeline, solved_test, n_rep=1)
 
     expected = wald_mean_hac(payload.reshape(-1, 1), target, bandwidth=0).statistic
-    np.testing.assert_allclose(
-        out.statistic_traces["payload_mean"],
-        np.full(2, expected, dtype=np.float64),
-    )
-    got = np.asarray(out.transform_outputs["external"])
+    np.testing.assert_allclose(out.tests["payload_mean"].statistic_trace, expected)
+    got = np.asarray(out.transforms["external"])
     np.testing.assert_allclose(got[0].reshape(-1), payload)
 
 
@@ -393,13 +309,10 @@ def test_add_payload_step_registers_2d_payload_with_column_selection(
         ),
     )
 
-    out = mc_run(pipeline, solved_test, n_rep=2)
+    out = mc_run(pipeline, solved_test, n_rep=1)
 
     expected = jarque_bera(payload[:, 1]).statistic
-    np.testing.assert_allclose(
-        out.statistic_traces["payload_jb"],
-        np.full(2, expected, dtype=np.float64),
-    )
+    np.testing.assert_allclose(out.tests["payload_jb"].statistic_trace, expected)
 
 
 def test_add_payload_step_selects_batched_payload_by_replication(
@@ -413,7 +326,7 @@ def test_add_payload_step_selects_batched_payload_by_replication(
 
     out = mc_run(pipeline, solved_test, n_rep=2)
 
-    np.testing.assert_allclose(out.transform_outputs["cube"], payload)
+    np.testing.assert_allclose(out.transforms["cube"], payload)
 
 
 def test_breusch_pagan_pipeline_validates_residual_and_regressor_inputs(
@@ -484,35 +397,6 @@ def test_breusch_pagan_pipeline_validates_residual_and_regressor_inputs(
         )
 
 
-def test_breusch_godfrey_pipeline_selects_columns_and_aggregates_results(
-    mc_run, solved_test
-) -> None:
-    rng = np.random.default_rng(512)
-    X = rng.normal(size=(40, 2))
-    eps = rng.normal(size=40)
-    observables = np.column_stack((eps, X))
-    pipeline = MCPipeline(
-        raw_model_data_step(observables=observables),
-        breusch_godfrey_test_step(
-            "bg",
-            residuals_source="datagen",
-            residuals_field="observables",
-            X_source="datagen",
-            X_field="observables",
-            residual_col=0,
-            X_columns=[1, 2],
-            lags=2,
-        ),
-    )
-
-    out = mc_run(pipeline, solved_test, n_rep=2, verbosity=0)
-
-    expected = np.full(2, breusch_godfrey(eps, X, lags=2).statistic, dtype=np.float64)
-    np.testing.assert_allclose(out.statistic_traces["bg"], expected)
-    assert out.succeeded
-    assert out.test_summaries["bg"].df == 2
-
-
 def test_breusch_godfrey_pipeline_validates_residual_and_regressor_inputs(
     solved_test,
 ) -> None:
@@ -562,95 +446,6 @@ def test_breusch_godfrey_pipeline_validates_residual_and_regressor_inputs(
         )
 
 
-def test_cusum_pipeline_aggregates_results_with_nan_df(mc_run, solved_test) -> None:
-    rng = np.random.default_rng(7)
-    X = rng.normal(size=(60, 2))
-    X[:, 0] = 1.0  # constant column for a well-posed recursion
-    y = X @ np.array([0.5, -0.3]) + rng.normal(size=60)
-    observables = np.column_stack((y, X))
-    pipeline = MCPipeline(
-        raw_model_data_step(observables=observables),
-        cusum_test_step(
-            "cs",
-            y_source="datagen",
-            y_field="observables",
-            X_source="datagen",
-            X_field="observables",
-            y_column=0,
-            X_columns=[1, 2],
-        ),
-    )
-
-    out = mc_run(pipeline, solved_test, n_rep=2, verbosity=0)
-
-    expected = np.full(2, cusum(y, X).statistic, dtype=np.float64)
-    np.testing.assert_allclose(out.statistic_traces["cs"], expected)
-    assert out.succeeded
-    # CUSUM is parameter-free: the NaN df placeholder must survive aggregation
-    # across replications (the metadata-equality check is NaN-aware).
-    assert np.isnan(out.test_summaries["cs"].df)
-
-
-def test_cusumsq_pipeline_aggregates_results(mc_run, solved_test) -> None:
-    rng = np.random.default_rng(7)
-    X = rng.normal(size=(60, 2))
-    X[:, 0] = 1.0  # constant column for a well-posed recursion
-    y = X @ np.array([0.5, -0.3]) + rng.normal(size=60)
-    observables = np.column_stack((y, X))
-    pipeline = MCPipeline(
-        raw_model_data_step(observables=observables),
-        cusumsq_test_step(
-            "csq",
-            y_source="datagen",
-            y_field="observables",
-            X_source="datagen",
-            X_field="observables",
-            y_column=0,
-            X_columns=[1, 2],
-        ),
-    )
-
-    out = mc_run(pipeline, solved_test, n_rep=2, verbosity=0)
-
-    expected = np.full(2, cusumsq_test(y, X).statistic, dtype=np.float64)
-    np.testing.assert_allclose(out.statistic_traces["csq"], expected)
-    assert out.succeeded
-    # CUSUMSQ is parameterized by the recursive-residual count n = T - p, which
-    # is identical across equal-shape replications and survives aggregation as
-    # the shared df.
-    assert out.test_summaries["csq"].df == 60 - 2
-
-
-def test_chow_pipeline_aggregates_results(mc_run, solved_test) -> None:
-    rng = np.random.default_rng(7)
-    X = rng.normal(size=(60, 2))
-    X[:, 0] = 1.0  # constant column for a well-posed partition
-    y = X @ np.array([0.5, -0.3]) + rng.normal(size=60)
-    observables = np.column_stack((y, X))
-    pipeline = MCPipeline(
-        raw_model_data_step(observables=observables),
-        chow_test_step(
-            "ch",
-            y_source="datagen",
-            y_field="observables",
-            X_source="datagen",
-            X_field="observables",
-            y_column=0,
-            X_columns=[1, 2],
-            t_break=30,
-        ),
-    )
-
-    out = mc_run(pipeline, solved_test, n_rep=2, verbosity=0)
-
-    expected = np.full(2, chow(y, X, t_break=30).statistic, dtype=np.float64)
-    np.testing.assert_allclose(out.statistic_traces["ch"], expected)
-    assert out.succeeded
-    # Chow uses an F reference with df = (p, T - 2p), identical across
-    # equal-shape replications and preserved through aggregation.
-    assert out.test_summaries["ch"].df == (2, 60 - 2 * 2)
-
-
 def test_raw_model_data_pipeline_rejects_empty_raw_model_data(
     mc_run, solved_test
 ) -> None:
@@ -674,7 +469,7 @@ def test_pipeline_result_reports_overall_and_step_performance(
     mc_run, solved_test
 ) -> None:
     reference = solved_test
-    states = _batched_states()
+    states = _quadratic_sample()
     pipeline = MCPipeline(
         raw_model_data_step(states=states),
         wald_test_step(
@@ -719,7 +514,7 @@ def test_pipeline_run_verbosity_controls_performance_output(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     reference = solved_test
-    states = _batched_states()
+    states = _quadratic_sample()
     pipeline = MCPipeline(
         raw_model_data_step(states=states),
         wald_test_step(
@@ -1052,14 +847,14 @@ def test_regression_step_runs_ols_and_stores_result_payload(
 
     out = mc_run(pipeline, reference, n_rep=1)
 
-    summary = out.regression_summaries["ols"]
+    summary = out.regressions["ols"]
     assert out.succeeded
-    assert out.test_summaries == {}
+    assert out.tests == {}
     assert summary.kind == "ols"
     assert summary.variables == ("Intercept", "x")
     assert summary.n == x.size and summary.k == 2
     np.testing.assert_allclose(
-        out.coefficient_traces["ols"],
+        out.regressions["ols"].coef_trace,
         np.array([[0.0, 2.5]], dtype=np.float64),
         atol=1e-12,
     )
@@ -1095,7 +890,7 @@ def test_rank_deficient_regression_replications_are_failures_not_retained_rows(
 
     out = mc_run(pipeline, solved_test, n_rep=3, fail_fast=False)
 
-    summary = out.regression_summaries["ols"]
+    summary = out.regressions["ols"]
     assert not out.succeeded
     assert summary.n_retained == 2
     np.testing.assert_array_equal(summary.retained_reps, [0, 2])
@@ -1141,9 +936,11 @@ def test_regression_step_runs_ridge_kind_and_aggregates_summary(
         G + np.diag([0.0, alpha]),
         g,
     )
-    summary = out.regression_summaries["ridge"]
+    summary = out.regressions["ridge"]
     assert summary.variables == ("Intercept", "x")
-    np.testing.assert_allclose(out.coefficient_traces["ridge"], expected_coef[None, :])
+    np.testing.assert_allclose(
+        out.regressions["ridge"].coef_trace, expected_coef[None, :]
+    )
     # ``r2`` is reported off the same run's residual and total sums.
     np.testing.assert_allclose(
         summary.r2_trace, 1.0 - summary.ssr_trace / summary.sst_trace
@@ -1181,10 +978,10 @@ def test_regression_step_runs_lasso_kind_and_aggregates_summary(
 
     out = mc_run(pipeline, reference, n_rep=1)
 
-    summary = out.regression_summaries["lasso"]
+    summary = out.regressions["lasso"]
     # The soft-threshold solution for this design is sparse in two of three.
     np.testing.assert_allclose(
-        out.coefficient_traces["lasso"],
+        out.regressions["lasso"].coef_trace,
         np.array([[1.5, 0.0, 0.0]], dtype=np.float64),
     )
     np.testing.assert_allclose(
@@ -1220,7 +1017,7 @@ def test_regression_step_runs_elastic_net_kind_and_aggregates_summary(
 
     expected_coef = np.array([9.0 / 7.0, -1.0 / 7.0, 0.0], dtype=np.float64)
     np.testing.assert_allclose(
-        out.coefficient_traces["elastic_net"], expected_coef[None, :]
+        out.regressions["elastic_net"].coef_trace, expected_coef[None, :]
     )
 
 
@@ -1250,7 +1047,7 @@ def test_regression_step_runs_elastic_net_grid_search_kind(mc_run, solved_test) 
 
     out = mc_run(pipeline, reference, n_rep=1)
 
-    assert out.coefficient_traces["elastic_net_gs"].shape == (1, 2)
+    assert out.regressions["elastic_net_gs"].coef_trace.shape == (1, 2)
 
 
 def test_regression_step_requires_single_response_column(mc_run, solved_test) -> None:
@@ -1313,7 +1110,7 @@ def test_pipeline_validates_step_order_and_unique_names() -> None:
 
     with pytest.raises(ValueError, match="unique"):
         MCPipeline(
-            raw_model_data_step(name="dup", states=_batched_states()),
+            raw_model_data_step(name="dup", states=_quadratic_sample()),
             MCStep(
                 name="dup",
                 op_type=OpType.TRANSFORM,

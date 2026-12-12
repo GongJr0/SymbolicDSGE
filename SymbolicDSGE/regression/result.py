@@ -12,7 +12,6 @@ from scipy.stats import norm, t
 
 from .enums import RegressionStatus
 from .._diag_tests.distributions import (
-    FloatScalar,
     PvalMethod,
     ReferenceDistribution,
 )
@@ -409,11 +408,32 @@ class MCRegressionResult:
         """Monte Carlo standard error of ``mean_pval``."""
         return self._mc_se(self.pval_trace)
 
-    def rejection_rate(self, alpha: FloatScalar = 0.05) -> NDF:
+    @cached_property
+    def F_test(self) -> MCTestResult:
+        """Aggregate F-test across the retained replications.
+
+        Returns
+        -------
+        MCTestResult
+            Aggregate test container over the per-replication F-statistics.
+        """
+        dfn, dfd = _f_test_degrees_of_freedom(self.n, self.k, self.variables)
+        return MCTestResult(
+            test_name="F-test",
+            dist=ReferenceDistribution.F,
+            df=(float64(dfn), float64(dfd)),
+            pval_method=PvalMethod.SF,
+            statistic_trace=self.F_stat_trace,
+            n_retained=self.n_retained,
+            retained_reps=self.retained_reps,
+            n_rep=self.n_rep,
+        )
+
+    def rejection_rate(self, alpha: float = 0.05) -> NDF:
         """Share of retained replications rejecting at ``alpha``, per coefficient."""
         return np.asarray((self.pval_trace < alpha).mean(axis=0), dtype=np.float64)
 
-    def rejection_rate_se(self, alpha: FloatScalar = 0.05) -> NDF:
+    def rejection_rate_se(self, alpha: float = 0.05) -> NDF:
         """Binomial standard error of the rejection rate, per coefficient.
 
         Parameters
@@ -429,25 +449,7 @@ class MCRegressionResult:
         p = self.rejection_rate(alpha)
         return np.asarray(np.sqrt(p * (1 - p) / self.n_retained), dtype=np.float64)
 
-    def _mean_interval(
-        self, mean: NDF, se: NDF, confidence_level: float | float64, t_interval: bool
-    ) -> tuple[NDF, NDF]:
-        if t_interval:
-            crit = t.ppf(1 - (1 - confidence_level) / 2, self.n_retained - 1)
-        else:
-            crit = norm.ppf(1 - (1 - confidence_level) / 2)
-        return mean - crit * se, mean + crit * se
-
-    def _wilson_interval(
-        self, p: NDF, confidence_level: float | float64
-    ) -> tuple[NDF, NDF]:
-        z = norm.ppf(1 - (1 - confidence_level) / 2)
-        n = self.n_retained
-        center = (p + (z**2) / (2 * n)) / (1 + (z**2) / n)
-        spread = z * np.sqrt((p * (1 - p)) / n + (z**2) / (4 * n**2)) / (1 + (z**2) / n)
-        return np.maximum(0.0, center - spread), np.minimum(1.0, center + spread)
-
-    def summary(self, alpha: FloatScalar = 0.05) -> DataFrame:
+    def summary(self, alpha: float = 0.05) -> DataFrame:
         """One row per coefficient, aggregated over the retained replications.
 
         ``coef_se`` is the Monte Carlo standard error of ``coef``, and
@@ -470,8 +472,8 @@ class MCRegressionResult:
 
     def intervals(
         self,
-        alpha: FloatScalar = 0.05,
-        confidence_level: float | float64 = 0.95,
+        alpha: float = 0.05,
+        confidence_level: float = 0.95,
         t_interval: bool = False,
         wilson: bool = True,
     ) -> DataFrame:
@@ -487,25 +489,38 @@ class MCRegressionResult:
 
         rate = self.rejection_rate(alpha)
         blocks = {
-            "coef": self._mean_interval(
-                self.mean_coef, self.coef_se, confidence_level, t_interval
+            "coef": _mean_interval(
+                self.mean_coef,
+                self.coef_se,
+                confidence_level,
+                self.n_retained,
+                t_interval,
             ),
-            "t_stat": self._mean_interval(
-                self.mean_t_stat, self.t_stat_se, confidence_level, t_interval
+            "t_stat": _mean_interval(
+                self.mean_t_stat,
+                self.t_stat_se,
+                confidence_level,
+                self.n_retained,
+                t_interval,
             ),
             "pval": _clamp_unit(
-                self._mean_interval(
-                    self.mean_pval, self.pval_se, confidence_level, t_interval
+                _mean_interval(
+                    self.mean_pval,
+                    self.pval_se,
+                    confidence_level,
+                    self.n_retained,
+                    t_interval,
                 )
             ),
             "reject_rate": (
-                self._wilson_interval(rate, confidence_level)
+                _wilson_interval(rate, confidence_level, self.n_retained)
                 if wilson
                 else _clamp_unit(
-                    self._mean_interval(
+                    _mean_interval(
                         rate,
                         self.rejection_rate_se(alpha),
                         confidence_level,
+                        self.n_retained,
                         t_interval,
                     )
                 )
@@ -519,7 +534,7 @@ class MCRegressionResult:
         high = np.stack([blocks[q][1] for q in blocks], axis=1).reshape(-1)
         return pd.DataFrame({"ci_low": low, "ci_high": high}, index=index)
 
-    def trace_frame(self, alpha: FloatScalar = 0.05) -> DataFrame:
+    def trace_frame(self, alpha: float = 0.05) -> DataFrame:
         """The retained replications in long form.
 
         One row per replication and coefficient.
@@ -545,32 +560,6 @@ class MCRegressionResult:
                 "partial_r2": self.partial_r2_trace.reshape(-1),
             },
             index=index,
-        )
-
-    def F_test(self, alpha: FloatScalar = 0.05) -> MCTestResult:
-        """Aggregate F-test across the retained replications.
-
-        Parameters
-        ----------
-        alpha : float
-            Significance level for the rejection decision.
-
-        Returns
-        -------
-        MCTestResult
-            Aggregate test container over the per-replication F-statistics.
-        """
-        dfn, dfd = _f_test_degrees_of_freedom(self.n, self.k, self.variables)
-        return MCTestResult(
-            test_name="F-test",
-            dist=ReferenceDistribution.F,
-            df=(float64(dfn), float64(dfd)),
-            pval_method=PvalMethod.SF,
-            alpha=float64(alpha),
-            statistic_trace=self.F_stat_trace,
-            n_retained=self.n_retained,
-            retained_reps=self.retained_reps,
-            n_rep=self.n_rep,
         )
 
     def to_spec(self) -> MCRegressionResultSpec:
@@ -626,3 +615,23 @@ class MCRegressionResult:
             retained_reps=spec.retained_reps,
             _se_trace=spec._se_trace,
         )
+
+
+def _mean_interval(
+    mean: NDF, se: NDF, confidence_level: float, n_retained: int, t_interval: bool
+) -> tuple[NDF, NDF]:
+    if t_interval:
+        crit = t.ppf(1 - (1 - confidence_level) / 2, n_retained - 1)
+    else:
+        crit = norm.ppf(1 - (1 - confidence_level) / 2)
+    return mean - crit * se, mean + crit * se
+
+
+def _wilson_interval(
+    p: NDF, confidence_level: float, n_retained: int
+) -> tuple[NDF, NDF]:
+    z = norm.ppf(1 - (1 - confidence_level) / 2)
+    n = n_retained
+    center = (p + (z**2) / (2 * n)) / (1 + (z**2) / n)
+    spread = z * np.sqrt((p * (1 - p)) / n + (z**2) / (4 * n**2)) / (1 + (z**2) / n)
+    return np.maximum(0.0, center - spread), np.minimum(1.0, center + spread)

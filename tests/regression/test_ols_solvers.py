@@ -261,7 +261,7 @@ def test_ols_result_exposes_summary_diagnostics_and_f_test() -> None:
         "partial_r2",
     ]
 
-    f_test = out.F_test(alpha=0.1)
+    f_test = out.F_test
     assert f_test.test_name == "F-test"
     assert f_test.dist is ReferenceDistribution.F
     assert f_test.df == (np.float64(out.k), np.float64(out.n - out.k - 1))
@@ -351,11 +351,11 @@ def test_mc_regression_result_computes_vectorized_diagnostics() -> None:
     )
     np.testing.assert_allclose(
         out.F_stat_trace,
-        np.asarray([result.F_test().statistic for result in results]),
+        np.asarray([result.F_test.statistic for result in results]),
     )
     np.testing.assert_allclose(
         out.F_pval_trace,
-        np.asarray([result.F_test().pval for result in results]),
+        np.asarray([result.F_test.pval for result in results]),
     )
 
     trace_frame = out.trace_frame(alpha=0.1)
@@ -376,7 +376,7 @@ def test_mc_regression_result_computes_vectorized_diagnostics() -> None:
         results[0].confidence_intervals(alpha=0.1),
     )
 
-    f_test = out.F_test(alpha=0.1)
+    f_test = out.F_test
     assert f_test.test_name == "F-test"
     assert f_test.dist is ReferenceDistribution.F
     assert f_test.df == (np.float64(out.k), np.float64(out.n - out.k - 1))

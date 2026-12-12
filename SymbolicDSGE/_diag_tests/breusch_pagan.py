@@ -140,9 +140,7 @@ def _prepare_bp_inputs(eps: NDF, X: NDF) -> tuple[NDF, NDF]:
     return residuals, augmented
 
 
-def breusch_pagan(
-    eps: NDF, X: NDF, alpha: float = 0.05, _auto_pval: bool = True
-) -> TestResult:
+def breusch_pagan(eps: NDF, X: NDF) -> TestResult:
     residuals, regressors = _prepare_bp_inputs(eps, X)
     status, stat = bp_stat(residuals, regressors)
     return TestResult(
@@ -152,14 +150,10 @@ def breusch_pagan(
         pval_method=PvalMethod.SF,
         dist=ReferenceDistribution.CHI2,
         df=regressors.shape[1] - 1,
-        alpha=float64(alpha),
-        _auto_pval=_auto_pval,
     )
 
 
-def robust_breusch_pagan(
-    eps: NDF, X: NDF, alpha: float = 0.05, _auto_pval: bool = True
-) -> TestResult:
+def robust_breusch_pagan(eps: NDF, X: NDF) -> TestResult:
     residuals, regressors = _prepare_bp_inputs(eps, X)
     status, stat = robust_bp_stat(residuals, regressors)
     return TestResult(
@@ -169,6 +163,4 @@ def robust_breusch_pagan(
         pval_method=PvalMethod.SF,
         dist=ReferenceDistribution.CHI2,
         df=regressors.shape[1] - 1,
-        alpha=float64(alpha),
-        _auto_pval=_auto_pval,
     )
