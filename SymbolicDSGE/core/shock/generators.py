@@ -285,16 +285,13 @@ class ShockPath:
         /,
         *keys: str,
     ) -> None:
+        if not keys:
+            raise ValueError("ShockPath needs at least one shock variable.")
         self.path = asarray(path, dtype=float64)
         self.target = tuple(keys)
 
-        try:
-            self.path = self.path.reshape(self.path.shape[0], len(self.target))
-        except ValueError:
-            raise ValueError(
-                f"Shock paths do not match the number of variables. "
-                f"Expected {len(keys)} columns, but got {self.path.shape[1]}."
-            )
+        _validate_path(self.path, self.target)
+        self.path = self.path.reshape(self.path.shape[0], len(self.target))
 
     def __repr__(self) -> str:
         return f"ShockPath({','.join(self.target)!r}, T={self.path.shape[0]})"
@@ -339,6 +336,24 @@ class ShockPathParameters(TypedDict):
 
     target: tuple[str, ...]
     path_id: str
+
+
+def _validate_path(path: NDArray[float64], target: tuple[str, ...]) -> None:
+    """Validate a pre-generated shock array before binding."""
+    if path.ndim not in (1, 2):
+        raise ValueError(
+            f"Shock paths must be 1D or 2D arrays. Got {path.ndim}D array with shape {path.shape}."
+        )
+    elif path.ndim == 1 and len(target) != 1:
+        raise ValueError(
+            f"Shock paths do not match the number of variables. "
+            f"Expected {len(target)} columns, but got a 1D array with shape {path.shape}."
+        )
+    elif path.ndim == 2 and path.shape[1] != len(target):
+        raise ValueError(
+            f"Shock paths do not match the number of variables. "
+            f"Expected {len(target)} columns, but got {path.shape[1]}."
+        )
 
 
 def _validate_dist(dist: object, dist_kwargs: Mapping[str, Any]) -> None:
