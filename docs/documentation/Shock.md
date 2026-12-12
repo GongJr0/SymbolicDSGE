@@ -106,7 +106,7 @@ __Inputs:__
 &nbsp;
 
 ```python
-class ShockPath(path: ndarray, *keys: str)
+class ShockPath(path: ndarray, /, *keys: str)
 ```
 
 A pre-materialized `ndarray` path bound to `*keys` specified at the constructor. `path` column count must match the number of `*keys` and keys should be specified in the order the appear in `path`.
