@@ -21,7 +21,7 @@ class MCDataGenResult(
 )
 ```
 
-`MCDataGenResult` stacks the `SimResult` a datagen step produces on each replication into one container, adding a leading replication axis to every path. A pipeline has exactly one datagen step, so `MCPipelineResult.datagen_outputs` holds the container itself rather than a mapping.
+`MCDataGenResult` stacks the `SimResult` a datagen step produces on each replication into one container, adding a leading replication axis to every path. `MCPipelineResult.datagens` holds the a `MCDataGenResult` for each datagen step name.
 
 __Fields and Properties:__
 
@@ -79,7 +79,7 @@ class MCFilterResult(
 )
 ```
 
-`MCFilterResult` stacks the `FilterResult` or `UnscentedFilterResult` a filter step produces on each replication into one container, adding a leading replication axis to every history. `MCPipelineResult.filter_outputs` maps each filter step name to one.
+`MCFilterResult` stacks the `FilterResult` or `UnscentedFilterResult` a filter step produces on each replication into one container, adding a leading replication axis to every history. `MCPipelineResult.filters` maps each filter step name to one.
 
 __Fields and Properties:__
 
@@ -131,7 +131,7 @@ class MCSmootherResult(
 )
 ```
 
-`MCSmootherResult` stacks the `SmootherResult` or `UnscentedSmootherResult` a smoother step produces on each retained replication into one container, adding a leading replication axis to every history. The smoother outputs contain a full filter result and add the smoothed counterparts on top. `MCPipelineResult.smoother_outputs` maps each smoother step name to one.
+`MCSmootherResult` stacks the `SmootherResult` or `UnscentedSmootherResult` a smoother step produces on each retained replication into one container, adding a leading replication axis to every history. The smoother outputs contain a full filter result and add the smoothed counterparts on top. `MCPipelineResult.smoothers` maps each smoother step name to one.
 
 __Fields and Properties:__
 
@@ -177,13 +177,13 @@ class MCTestResult(
 )
 ```
 
-`MCTestResult` aggregates the per-replication statistic a Monte Carlo diagnostic-test step produces. `MCPipelineResult.test_summaries` maps each test step name to one.
+`MCTestResult` aggregates the per-replication statistic a Monte Carlo diagnostic-test step produces. `MCPipelineResult.tests` maps each test step name to one.
 
 __Fields and Properties:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| test_name | `#!python str` | Name of the diagnostic test behind the statistic. |
+| test_name | `#!python str` | Name of the test step. |
 | dist | `#!python ReferenceDistribution` | Reference distribution the statistic is read against. |
 | df | `#!python DistributionParameter \| Sequence[DistributionParameter]` | Degrees of freedom parameterizing `dist`. |
 | pval_method | `#!python PvalMethod` | Tail convention turning a statistic into a p-value. |
@@ -231,7 +231,7 @@ class MCRegressionResult(
 )
 ```
 
-`MCRegressionResult` aggregates the per-replication fits a Monte Carlo regression step produces. `MCPipelineResult.regression_summaries` maps each regression step name to one.
+`MCRegressionResult` aggregates the per-replication fits a Monte Carlo regression step produces. `MCPipelineResult.regressions` maps each regression step name to one.
 
 __Fields and Properties:__
 
@@ -286,7 +286,7 @@ __OLS-Only Aggregate Diagnostics:__
 
 __Transform Output:__
 
-`MCPipelineResult.transform_outputs` maps each transform step name to its output stacked across retained replications, shaped `(n_retained, *output_shape)`. A transform writing `(T, p)` per replication appears as `(n_retained, T, p)`. The mapping is empty (`{}`) when the pipeline has no transform steps. Retention follows the step's `n_retain`.
+`MCPipelineResult.transforms` maps each transform step name to its output stacked across retained replications, shaped `(n_retained, *output_shape)`. A transform writing `(T, p)` per replication appears as `(n_retained, T, p)`. The mapping is empty (`{}`) when the pipeline has no transform steps. Retention follows the step's `n_retain`.
 
 __Performance Reporting:__
 

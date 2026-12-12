@@ -23,7 +23,7 @@ __Fields:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| name | `str` | Unique step name. Test steps use this as the key in `MCPipelineResult.test_summaries`. |
+| name | `str` | Unique step name. |
 | op_type | `OpType` | Operation type: `DATAGEN`, `TRANSFORM`, `FILTER`, `SMOOTHER`, `ESTIMATION`, `TEST`, `REGRESSION`. |
 | func | `Callable | None` | Callable carried by the step. Built-in per-replication steps run as native kernels and leave this `None`; custom transforms carry a `NumbaCustomFunc`. |
 | kwargs | `Mapping[str, Any]` | Keyword arguments stored with the step. Step context builders read them when the run is lowered. |
@@ -140,14 +140,13 @@ __Fields and Properties:__
 class MCPipelineResult(
     meta: MCMeta,
     n_rep: int,
-    n_successful: int,
-    datagen_outputs: MCDataGenResult,
-    filter_outputs: Mapping[str, MCFilterResult] = {},
-    smoother_outputs: Mapping[str, MCSmootherResult] = {},
-    estimation_outputs: Mapping[str, MCEstimationResult] = {},
-    transform_outputs: Mapping[str, ndarray] = {},
-    test_summaries: Mapping[str, MCTestResult] = {},
-    regression_summaries: Mapping[str, MCRegressionResult] = {},
+    datagens: Mapping[str, MCDataGenResult] = {},
+    filters: Mapping[str, MCFilterResult] = {},
+    smoothers: Mapping[str, MCSmootherResult] = {},
+    estimations: Mapping[str, MCEstimationResult] = {},
+    transforms: Mapping[str, ndarray] = {},
+    tests: Mapping[str, MCTestResult] = {},
+    regressions: Mapping[str, MCRegressionResult] = {},
     failures: tuple[MCFailure, ...] = (),
     run_config: Mapping[str, Any] = {},
 )
@@ -161,18 +160,13 @@ __Fields and Properties:__
 |:---------|:--------:|----------------:|
 | meta | `MCMeta` | Run metadata and performance counters. |
 | n_rep | `int` | Requested replication count. |
-| n_successful | `int` | Number of completed replications. |
-| datagen_outputs | `Mapping[str, MCDataGenResult]` | Per-datagen retained states, shocks and observables. A field the step never produced is reported as a `NaN` block rather than omitted. |
-| filter_outputs | `Mapping[str, MCFilterResult]` | Per-filter retained output, keyed by step name. |
-| smoother_outputs | `Mapping[str, MCSmootherResult]` | Per-smoother retained output, keyed by step name. |
-| estimation_outputs | `Mapping[str, MCEstimationResult]` | Per-estimation retained output, keyed by step name. |
-| test_summaries | `Mapping[str, MCTestResult]` | Per-test aggregate result containers. |
-| transform_outputs | `Mapping[str, ndarray]` | Retained transform output stacked across replications, keyed by step name, each shaped `(n_retained, *output_shape)`. |
-| regression_summaries | `Mapping[str, MCRegressionResult]` | Per-regression aggregate result containers. |
+| datagens | `Mapping[str, MCDataGenResult]` | Per-datagen retained states, shocks and observables. A field the step never produced is reported as a `NaN` block rather than omitted. |
+| filters | `Mapping[str, MCFilterResult]` | Per-filter retained output, keyed by step name. |
+| smoothers | `Mapping[str, MCSmootherResult]` | Per-smoother retained output, keyed by step name. |
+| estimations | `Mapping[str, MCEstimationResult]` | Per-estimation retained output, keyed by step name. |
+| tests | `Mapping[str, MCTestResult]` | Per-test aggregate result containers. |
+| transforms | `Mapping[str, ndarray]` | Retained transform output stacked across replications, keyed by step name, each shaped `(n_retained, *output_shape)`. |
+| regressions | `Mapping[str, MCRegressionResult]` | Per-regression aggregate result containers. |
 | failures | `tuple[MCFailure, ...]` | Failures collected when `fail_fast=False`. |
 | succeeded | `bool` | `True` when no failures were collected. |
-| statistic_traces | `Mapping[str, ndarray]` | Shortcut for each test summary's statistic trace. |
-| pval_traces | `Mapping[str, ndarray]` | Shortcut for each test summary's p-value trace. |
-| rejection_traces | `Mapping[str, ndarray]` | Boolean rejection trace for each test summary. |
-| coefficient_traces | `Mapping[str, ndarray]` | Shortcut for each regression summary's coefficient trace. |
 | run_config | `dict[str, Any]` | Run configuration used to produce this result. |

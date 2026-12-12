@@ -270,7 +270,7 @@ Per-step Report:
 This returns a `MCPipelineResult` object containing test summaries for each test step executed in the pipeline.
 We can examine each test via its `MCTestResult` object (see [MC result containers](../documentation/monte_carlo/results.md)):
 ```python
-std_innov_mean_res = mc.test_summaries["std_innov_mean"]
+std_innov_mean_res = mc.tests["std_innov_mean"]
 print(f"Mean statistic: {std_innov_mean_res.mean_statistic:.3f}")
 print(f"Mean p-value: {std_innov_mean_res.mean_pval:.3f}")
 ...
@@ -285,11 +285,11 @@ t_summary = pd.DataFrame(
         name: {
             "mean_statistic": res.mean_statistic,
             "mean_pval": res.mean_pval,
-            "rejection_rate": res.rejection_rate,
+            "rejection_rate": res.rejection_rate(),
             "ci_low": res.pval_confidence_interval()[0],
             "ci_high": res.pval_confidence_interval()[1],
         }
-        for name, res in mc.test_summaries.items()
+        for name, res in mc.tests.items()
     }
 ).T
 print(t_summary.round(3))
@@ -302,7 +302,7 @@ std_innov_mean           4.758      0.372           0.175    0.37    0.374
 
 ```
 
-Regression results are accessed similarly via `MCPipelineResult.regression_summaries`.
+Regression results are accessed similarly via `MCPipelineResult.regressions`.
 
 ???+ tip "Retaining Fewer Replications"
     Large runs can routinely exceed hardware memory in size requirements. It is strongly recommended to set `n_retain=0` for intermediate steps that are not needed for later analysis. This will allow you to retain much more replications for steps you care about before running out of memory. `n_retain=0` will not make the data unavailable to downstream steps, all data makes it through the pipeline, but non-retained replications are discarded after used. `n_retain=-1` is the default and retains all replications.
