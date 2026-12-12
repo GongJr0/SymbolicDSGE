@@ -279,27 +279,13 @@ print(f"Mean p-value: {std_innov_mean_res.mean_pval:.3f}")
 Alternatively, all results can be iterated over to produce a single summary table:
 
 ```python
-
-t_summary = pd.DataFrame(
-    {
-        name: {
-            "mean_statistic": res.mean_statistic,
-            "mean_pval": res.mean_pval,
-            "rejection_rate": res.rejection_rate(),
-            "ci_low": res.pval_confidence_interval()[0],
-            "ci_high": res.pval_confidence_interval()[1],
-        }
-        for name, res in mc.tests.items()
-    }
-).T
-print(t_summary.round(3))
-
+print(mc.test_summary().round(3))
 ```
 
 ```bash
->>>                mean_statistic  mean_pval  rejection_rate  ci_low  ci_high
-std_innov_mean           4.758      0.372           0.175    0.37    0.374
-
+>>>             test  statistic  statistic_se   pval  reject_rate
+step
+std_innov_mean  wald      4.758         0.013  0.372        0.175
 ```
 
 Regression results are accessed similarly via `MCPipelineResult.regressions`.

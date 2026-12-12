@@ -1052,9 +1052,10 @@ class MCPipelineResult:
 
     def test_summary(self, alpha: float = 0.05) -> pd.DataFrame:
         """:meth:`MCTestResult.summary` of every test step, indexed by ``step``."""
-        return _stack_step_summaries(
-            {name: res.summary(alpha) for name, res in self.tests.items()}
-        )
+        frames = {name: res.summary(alpha) for name, res in self.tests.items()}
+        if not frames:
+            return pd.DataFrame()
+        return pd.concat(frames, names=["step"]).reset_index(level="test")
 
     def regression_summary(self, alpha: float = 0.05) -> pd.DataFrame:
         """:meth:`MCRegressionResult.summary` of every regression step, indexed by ``(step, variable)``."""
