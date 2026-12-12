@@ -169,7 +169,6 @@ class MCTestResult(
     dist: ReferenceDistribution,
     df: DistributionParameter | Sequence[DistributionParameter],
     pval_method: PvalMethod,
-    alpha: float64 | float,
     statistic_trace: ndarray,
     n_retained: int,
     retained_reps: ndarray,
@@ -187,7 +186,6 @@ __Fields and Properties:__
 | dist | `#!python ReferenceDistribution` | Reference distribution the statistic is read against. |
 | df | `#!python DistributionParameter \| Sequence[DistributionParameter]` | Degrees of freedom parameterizing `dist`. |
 | pval_method | `#!python PvalMethod` | Tail convention turning a statistic into a p-value. |
-| alpha | `#!python float64 \| float` | Test size the rejection rate counts against. |
 | frozen_dist | `#!python FrozenDistribution` | `dist` frozen at `df`, shared by every p-value in the run. |
 | statistic_trace | `#!python ndarray` | Test statistic from each retained replication. Shape `(n_retained,)`. |
 | pval_trace | `#!python ndarray` | Vectorized p-values for `statistic_trace`. |
@@ -198,13 +196,13 @@ __Fields and Properties:__
 | statistic_se | `#!python float64` | Monte Carlo standard error of `mean_statistic`. |
 | mean_pval | `#!python float64` | Mean p-value across retained replications. |
 | pval_se | `#!python float64` | Monte Carlo standard error of `mean_pval`. |
-| rejection_rate | `#!python float64` | Share of retained replications rejecting at `alpha`. |
-| rejection_rate_se | `#!python float64` | Binomial standard error of `rejection_rate`. |
-| `summary()` | `#!python pandas.DataFrame` | One row, indexed by `test_name`: `statistic`, `statistic_se`, `pval`, `reject_rate`. |
-| `intervals(confidence_level=0.95, t_interval=False, wilson=True)` | `#!python pandas.DataFrame` | Bounds for every quantity `summary()` reports, indexed by `quantity`. |
+| `rejection_rate(alpha=0.05)` | `#!python float64` | Share of retained replications rejecting at `alpha`. |
+| `rejection_rate_se(alpha=0.05)` | `#!python float64` | Binomial standard error of `rejection_rate`. |
+| `summary(alpha=0.05)` | `#!python pandas.DataFrame` | One row, indexed by `test_name`: `statistic`, `statistic_se`, `pval`, `reject_rate`. |
+| `intervals(alpha=0.05, confidence_level=0.95, t_interval=False, wilson=True)` | `#!python pandas.DataFrame` | Bounds for every quantity `summary()` reports, indexed by `quantity`. |
 | `statistic_confidence_interval(confidence_level=0.95, t_interval=False)` | `#!python tuple[float64, float64]` | Interval for `mean_statistic`. |
 | `pval_confidence_interval(confidence_level=0.95, t_interval=False)` | `#!python tuple[float64, float64]` | Interval for `mean_pval`. |
-| `rejection_rate_confidence_interval(confidence_level=0.95, wilson=True)` | `#!python tuple[float64, float64]` | Interval for `rejection_rate`. |
+| `rejection_rate_confidence_interval(alpha=0.05, confidence_level=0.95, wilson=True)` | `#!python tuple[float64, float64]` | Interval for `rejection_rate`. |
 
 ???+ note "Interval kinds"
     `statistic` and `pval` intervals come off the spread of their trace, normal by default and Student-t under `t_interval`. `reject_rate` is a proportion and takes a Wilson interval unless `wilson` is off. `pval` and `reject_rate` bounds clamp to `[0, 1]`.
@@ -272,9 +270,9 @@ __OLS-Only Aggregate Diagnostics:__
 | t_stat_se | `#!python ndarray` | Monte Carlo standard error of `mean_t_stat`. |
 | mean_pval | `#!python ndarray` | Mean coefficient p-value across retained replications. |
 | pval_se | `#!python ndarray` | Monte Carlo standard error of `mean_pval`. |
+| F_test | `#!python MCTestResult` | Aggregate F-test result container. |
 | `rejection_rate(alpha=0.05)` | `#!python ndarray` | Share of retained replications rejecting at `alpha`, per coefficient. |
 | `rejection_rate_se(alpha=0.05)` | `#!python ndarray` | Binomial standard error of `rejection_rate`. |
-| `F_test(alpha=0.05)` | `#!python MCTestResult` | Aggregate F-test result container. |
 
 ???+ note "OLS-Specific Diagnostics"
     OLS aggregate diagnostics require every stored result to be an `OLSResult`. Ridge, lasso, and elastic-net aggregates have no unbiased standard errors, so `se_trace` warns and every quantity derived from it is `NaN`. `summary()` and `intervals()` keep those columns and fill them with `NaN` rather than dropping them.
