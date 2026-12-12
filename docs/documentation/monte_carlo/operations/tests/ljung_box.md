@@ -15,7 +15,6 @@ ljung_box_test_step(
     column: int | Sequence[int] | slice | ndarray | None = None,
     burn_in: int = 0,
     lags: int = 10,
-    alpha: float = 0.05,
 ) -> MCStep
 ```
 
@@ -33,5 +32,4 @@ __Inputs:__
 | column | `None` | Column selector. It must resolve to one series. |
 | burn_in | `0` | Rows dropped before the test. |
 | lags | `10` | Maximum autocorrelation lag. |
-| alpha | `0.05` | Test size. |
 | n_retain | `-1` | Number of replications whose output is retained for this step. `-1` retains all replications. It may not exceed `n_rep`. |

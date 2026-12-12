@@ -17,7 +17,6 @@ wald_test_step(
     target: ndarray,
     kernel: Literal["bartlett", "parzen", "qs"] = "bartlett",
     bandwidth: int | Literal["andrews", "wooldridge", "auto"] | None = "auto",
-    alpha: float = 0.05,
 ) -> MCStep
 ```
 
@@ -35,7 +34,6 @@ __Inputs:__
 | target | required | Hypothesized moment value. |
 | kernel | `"bartlett"` | HAC kernel. |
 | bandwidth | `"auto"` | HAC bandwidth selector or explicit integer. |
-| alpha | `0.05` | Test size. |
 | n_retain | `-1` | Number of replications whose output is retained for this step. `-1` retains all replications. It may not exceed `n_rep`. |
 
 __Kinds:__
