@@ -383,7 +383,7 @@ def _compile_tests(
         statistic = _read_float_field(arena, layout, "statistic", n_retained)
 
         summaries[name] = MCTestResult(
-            test_name=step.name,
+            test_name=str(step.step_type),
             dist=lstep.test_distribution,
             df=lstep.test_df,
             pval_method=PvalMethod.SF,

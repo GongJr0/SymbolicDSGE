@@ -182,7 +182,7 @@ __Fields and Properties:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
-| test_name | `#!python str` | Name of the test step. |
+| test_name | `#!python str` | Name of the test being executed. |
 | dist | `#!python ReferenceDistribution` | Reference distribution the statistic is read against. |
 | df | `#!python DistributionParameter \| Sequence[DistributionParameter]` | Degrees of freedom parameterizing `dist`. |
 | pval_method | `#!python PvalMethod` | Tail convention turning a statistic into a p-value. |

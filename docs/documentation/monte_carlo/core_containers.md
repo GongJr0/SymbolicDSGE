@@ -154,7 +154,7 @@ class MCPipelineResult(
 
 `MCPipelineResult` is the aggregate return object from `MCPipeline.run(...)`.
 
-__Fields and Properties:__
+__Fields, Properties, and Methods:__
 
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
@@ -170,3 +170,6 @@ __Fields and Properties:__
 | failures | `tuple[MCFailure, ...]` | Failures collected when `fail_fast=False`. |
 | succeeded | `bool` | `True` when no failures were collected. |
 | run_config | `dict[str, Any]` | Run configuration used to produce this result. |
+| `test_summary(alpha=0.05)` | `pandas.DataFrame` | Test step summaries indexed by `step`. |
+| `regression_summary(alpha=0.05)` | `pandas.DataFrame` | Regression step summaries indexed by `(step, variable)`. |
+| `estimation_summary()` | `pandas.DataFrame` | Estimation step summaries indexed by `(step, parameter)`. |

@@ -1029,6 +1029,30 @@ class MCPipelineResult:
         """
         report_mc_step_performance(self.meta, print_func=print_func)
 
+    def test_summary(self, alpha: float = 0.05) -> pd.DataFrame:
+        """:meth:`MCTestResult.summary` of every test step, indexed by ``step``."""
+        return _stack_step_summaries(
+            {name: res.summary(alpha) for name, res in self.tests.items()}
+        )
+
+    def regression_summary(self, alpha: float = 0.05) -> pd.DataFrame:
+        """:meth:`MCRegressionResult.summary` of every regression step, indexed by ``(step, variable)``."""
+        return _stack_step_summaries(
+            {name: res.summary(alpha) for name, res in self.regressions.items()}
+        )
+
+    def estimation_summary(self) -> pd.DataFrame:
+        """:meth:`MCEstimationResult.summary` of every estimation step, indexed by ``(step, parameter)``."""
+        return _stack_step_summaries(
+            {name: res.summary() for name, res in self.estimations.items()}
+        )
+
+
+def _stack_step_summaries(frames: Mapping[str, pd.DataFrame]) -> pd.DataFrame:
+    if not frames:
+        return pd.DataFrame()
+    return pd.concat(frames, names=["step"])
+
 
 def _iterations_per_second(n_iter: int, elapsed_s: float) -> float:
     if n_iter == 0:
