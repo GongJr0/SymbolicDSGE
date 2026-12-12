@@ -282,6 +282,7 @@ class ShockPath:
     def __init__(
         self,
         path: NDArray[float64] | Sequence[float] | Sequence[Sequence[float]],
+        /,
         *keys: str,
     ) -> None:
         self.path = asarray(path, dtype=float64)

@@ -144,7 +144,7 @@ __Spec Examples:__
 Shock(...).independent("e_g", "e_z", "e_r")  # Returns a sequence of uncorrelated drawn shocks
 
 # Current Spec (Array Shocks)
-[ShockPath(path=arr1, "e_g", "e_z"), ShockPath(path=arr2, "e_r")]
+[ShockPath(arr1, "e_g", "e_z"), ShockPath(arr2, "e_r")]
 
 # Deprecated Spec (Drawn and Array)
 {("e_g", "e_z"): Shock(...), "e_r": arr2}
