@@ -551,13 +551,13 @@ class BundleBuilder:
             Member(path=_MC_RESULT_META, kind="mc_result_meta"),
             json.dumps(json_safe(serialize_run_meta(result)), indent=2).encode("utf-8"),
         )
-        datagen = serialize_datagen_results(result.datagen_outputs)
-        filters = serialize_filter_results(result.filter_outputs)
-        smoothers = serialize_smoother_results(result.smoother_outputs)
-        estimations = serialize_estimation_results(result.estimation_outputs)
-        tests = serialize_test_results(result.test_summaries)
-        regressions = serialize_regression_results(result.regression_summaries)
-        transforms = serialize_transform_results(result.transform_outputs)
+        datagen = serialize_datagen_results(result.datagens)
+        filters = serialize_filter_results(result.filters)
+        smoothers = serialize_smoother_results(result.smoothers)
+        estimations = serialize_estimation_results(result.estimations)
+        tests = serialize_test_results(result.tests)
+        regressions = serialize_regression_results(result.regressions)
+        transforms = serialize_transform_results(result.transforms)
 
         self._add_step_metas(_MC_DATAGEN_STEPS, "mc_datagen_steps", datagen)
         self._add_step_metas(_MC_FILTER_STEPS, "mc_filter_steps", filters)

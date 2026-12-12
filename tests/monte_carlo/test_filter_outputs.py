@@ -100,15 +100,14 @@ def test_transforms_consume_scalar_loglik_and_vector_payload(
     )
 
     assert not result.failures
-    assert result.n_successful == N_REP
-    loglik = result.filter_outputs["filt"].loglik
+    loglik = result.filters["filt"].loglik
     assert loglik.shape == (N_REP,)
     assert np.isfinite(loglik).all()
     np.testing.assert_allclose(
-        result.transform_outputs["scalar_plus_one"], loglik[:, None, None] + 1
+        result.transforms["scalar_plus_one"], loglik[:, None, None] + 1
     )
     np.testing.assert_array_equal(
-        result.transform_outputs["vector_plus_one"],
+        result.transforms["vector_plus_one"],
         np.broadcast_to((vector + 1)[None, :, None], (N_REP, vector.size, 1)),
     )
 
@@ -152,7 +151,7 @@ def test_the_result_carries_the_mode_that_selected_the_kernel(
     y = _observations(solved_post82)
     result = _run(solved_post82, y, filter=filter)
 
-    assert result.filter_outputs["filt"].mode == filter.mode
+    assert result.filters["filt"].mode == filter.mode
 
 
 def test_the_mode_defaults_the_way_the_planner_defaults_it(
@@ -162,14 +161,14 @@ def test_the_mode_defaults_the_way_the_planner_defaults_it(
     y = _observations(solved_post82)
     result = _run(solved_post82, y)
 
-    assert result.filter_outputs["filt"].mode == "linear"
+    assert result.filters["filt"].mode == "linear"
 
 
 def test_unscented_reports_its_own_mode(solved_rbc_so: SolvedModel) -> None:
     y = _observations(solved_rbc_so)
     result = _run(solved_rbc_so, y, filter=UnscentedKalman())
 
-    assert result.filter_outputs["filt"].mode == "unscented"
+    assert result.filters["filt"].mode == "unscented"
 
 
 # --------------------------------------------------------------------------
@@ -185,7 +184,7 @@ def test_every_field_is_restored_to_its_planned_shape(
     dims = {"T": T, "n_var": comp.n_var, "n_obs": len(comp.observable_names)}
     y = _observations(solved_post82)
 
-    filt = _run(solved_post82, y, filter=filter).filter_outputs["filt"]
+    filt = _run(solved_post82, y, filter=filter).filters["filt"]
 
     for field, axes in _SHARED_FIELDS:
         expected = (N_REP, *(dims[axis] for axis in axes))
@@ -200,7 +199,7 @@ def test_a_scalar_field_lands_on_the_replication_axis_alone(
     """``loglik`` is planned with no axes, so it must not keep a trailing one."""
     y = _observations(solved_post82)
 
-    filt = _run(solved_post82, y).filter_outputs["filt"]
+    filt = _run(solved_post82, y).filters["filt"]
 
     assert filt.loglik.shape == (N_REP,)
 
@@ -213,7 +212,7 @@ def test_unscented_covariances_are_in_the_augmented_frame(
     n_z = 2 * comp.n_state
     y = _observations(solved_rbc_so)
 
-    filt = _run(solved_rbc_so, y, filter=UnscentedKalman()).filter_outputs["filt"]
+    filt = _run(solved_rbc_so, y, filter=UnscentedKalman()).filters["filt"]
 
     assert filt.P_pred.shape == (N_REP, T, n_z, n_z)
     assert filt.P_filt.shape == (N_REP, T, n_z, n_z)
@@ -232,7 +231,7 @@ def test_shocks_come_back_shaped_by_the_exogenous_count(
 ) -> None:
     y = _observations(solved_post82)
 
-    filt = _run(solved_post82, y, filter=LinearKalman()).filter_outputs["filt"]
+    filt = _run(solved_post82, y, filter=LinearKalman()).filters["filt"]
 
     assert filt.eps_hat is not None
     assert filt.eps_hat.shape == (N_REP, T, solved_post82.compiled.n_exog)
@@ -246,7 +245,7 @@ def test_the_pruned_state_is_unavailable_off_the_unscented_path(
     """Those layouts reserve no buffer at all, so the result must not invent one."""
     y = _observations(solved_post82)
 
-    filt = _run(solved_post82, y, filter=filter).filter_outputs["filt"]
+    filt = _run(solved_post82, y, filter=filter).filters["filt"]
 
     with pytest.raises(AttributeError, match="only available for unscented"):
         getattr(filt, field)
@@ -263,7 +262,7 @@ def test_each_replication_matches_the_reference_filter_on_its_own_data(
 ) -> None:
     y = _observations(solved_post82)
 
-    filt = _run(solved_post82, y, filter=filter).filter_outputs["filt"]
+    filt = _run(solved_post82, y, filter=filter).filters["filt"]
 
     for rep in range(N_REP):
         expected = filter.filter(solved_post82, y=y[rep])
@@ -287,7 +286,7 @@ def test_unscented_replications_match_the_reference_filter(
 ) -> None:
     y = _observations(solved_rbc_so)
 
-    filt = _run(solved_rbc_so, y, filter=UnscentedKalman()).filter_outputs["filt"]
+    filt = _run(solved_rbc_so, y, filter=UnscentedKalman()).filters["filt"]
 
     for rep in range(N_REP):
         expected = UnscentedKalman().filter(solved_rbc_so, y=y[rep])
@@ -312,7 +311,7 @@ def test_a_replication_reads_back_as_a_plain_filter_result(
 ) -> None:
     y = _observations(solved_post82)
 
-    filt = _run(solved_post82, y).filter_outputs["filt"]
+    filt = _run(solved_post82, y).filters["filt"]
     one = filt.replication(2)
 
     assert isinstance(one, FilterResult)
@@ -325,7 +324,7 @@ def test_a_replication_of_an_unscented_run_carries_the_pruned_state(
 ) -> None:
     y = _observations(solved_rbc_so)
 
-    filt = _run(solved_rbc_so, y, filter=UnscentedKalman()).filter_outputs["filt"]
+    filt = _run(solved_rbc_so, y, filter=UnscentedKalman()).filters["filt"]
     one = filt.replication(1)
 
     assert isinstance(one, UnscentedFilterResult)
@@ -344,7 +343,7 @@ def test_oob_index_retained_is_refused(solved_post82: SolvedModel, idx: int) -> 
     n_rep, n_retain = PARTIAL_N_REP, PARTIAL_N_RETAIN
     y = _observations(solved_post82, n_rep=n_rep)
 
-    filt = _run(solved_post82, y, n_rep=n_rep, n_retain=n_retain).filter_outputs["filt"]
+    filt = _run(solved_post82, y, n_rep=n_rep, n_retain=n_retain).filters["filt"]
 
     with pytest.raises(IndexError, match="retained replications"):
         filt.replication(idx)
@@ -356,7 +355,7 @@ def test_retention_indices_match_the_run_when_everything_is_kept(
     """Retaining everything makes ``retained_reps`` the identity"""
     y = _observations(solved_post82)
 
-    filt = _run(solved_post82, y).filter_outputs["filt"]
+    filt = _run(solved_post82, y).filters["filt"]
 
     for rep in range(N_REP):
         np.testing.assert_array_equal(filt.replication(rep).x_filt, filt.x_filt[rep])
@@ -375,7 +374,7 @@ def test_partial_retention_reports_only_the_rows_it_kept(
     y = _observations(solved_post82, n_rep=n_rep)
 
     result = _run(solved_post82, y, n_rep=n_rep, n_retain=n_retain)
-    filt = result.filter_outputs["filt"]
+    filt = result.filters["filt"]
 
     assert filt.x_filt.shape[0] == n_retain
     assert filt.loglik.shape == (n_retain,)
@@ -389,7 +388,7 @@ def test_each_retained_entry_holds_the_replication_it_was_sampled_from(
     n_rep, n_retain = PARTIAL_N_REP, PARTIAL_N_RETAIN
     y = _observations(solved_post82, n_rep=n_rep)
 
-    filt = _run(solved_post82, y, n_rep=n_rep, n_retain=n_retain).filter_outputs["filt"]
+    filt = _run(solved_post82, y, n_rep=n_rep, n_retain=n_retain).filters["filt"]
 
     np.testing.assert_array_equal(filt.retained_reps, PARTIAL_RETAINED_REPS)
     for idx, rep in enumerate(PARTIAL_RETAINED_REPS):
@@ -408,7 +407,7 @@ def test_retaining_nothing_still_reports_the_planned_shapes(
     comp = solved_post82.compiled
     y = _observations(solved_post82)
 
-    filt = _run(solved_post82, y, n_retain=0).filter_outputs["filt"]
+    filt = _run(solved_post82, y, n_retain=0).filters["filt"]
 
     assert filt.x_filt.shape == (0, T, comp.n_var)
     assert filt.P_pred.shape == (0, T, comp.n_var, comp.n_var)
@@ -446,9 +445,9 @@ def test_filters_are_keyed_by_step_name(solved_post82: SolvedModel) -> None:
 
     result = pipeline.run({"reference": solved_post82}, n_rep=N_REP, verbosity=0)
 
-    assert set(result.filter_outputs) == {"kf", "ekf"}
-    assert result.filter_outputs["kf"].mode == "linear"
-    assert result.filter_outputs["ekf"].mode == "extended"
+    assert set(result.filters) == {"kf", "ekf"}
+    assert result.filters["kf"].mode == "linear"
+    assert result.filters["ekf"].mode == "extended"
 
 
 def test_a_pipeline_without_filters_reports_no_filter_outputs(
@@ -466,8 +465,8 @@ def test_a_pipeline_without_filters_reports_no_filter_outputs(
 
     result = pipeline.run({"reference": solved_post82}, n_rep=N_REP, verbosity=0)
 
-    assert result.filter_outputs == {}
-    assert result.smoother_outputs == {}
+    assert result.filters == {}
+    assert result.smoothers == {}
 
 
 def test_filter_reads_observations_from_payload(solved_post82: SolvedModel) -> None:
@@ -503,8 +502,8 @@ def test_filter_reads_observations_from_payload(solved_post82: SolvedModel) -> N
         fail_fast=True,
     )
     assert not result.failures
-    assert result.datagen_outputs == {}
-    actual = result.filter_outputs["filt"]
+    assert result.datagens == {}
+    actual = result.filters["filt"]
     for rep in range(2):
         expected = LinearKalman().filter(solved_post82, y=y[rep])
         for field in ("x_pred", "x_filt", "P_pred", "P_filt", "innov", "loglik"):
@@ -527,7 +526,7 @@ _UNSCENTED_SMOOTHED = ("x1_smooth", "x2_smooth")
 
 def _smooth(solved: SolvedModel, y: np.ndarray, **kwargs) -> MCSmootherResult:
     result = _run(solved, y, name="smooth", factory=smoother_step, **kwargs)
-    return result.smoother_outputs["smooth"]
+    return result.smoothers["smooth"]
 
 
 @pytest.mark.parametrize("filter", [LinearKalman(), ExtendedKalman()])
@@ -682,13 +681,13 @@ def test_smoother_outputs_keyed_apart(solved_post82: SolvedModel) -> None:
 
     result = pipeline.run({"reference": solved_post82}, n_rep=N_REP, verbosity=0)
 
-    assert set(result.filter_outputs) == {"kf"}
-    assert set(result.smoother_outputs) == {"ks"}
-    forward = result.smoother_outputs["ks"].filter_result
+    assert set(result.filters) == {"kf"}
+    assert set(result.smoothers) == {"ks"}
+    forward = result.smoothers["ks"].filter_result
     for field, _ in _SHARED_FIELDS:
         np.testing.assert_array_equal(
             getattr(forward, field),
-            getattr(result.filter_outputs["kf"], field),
+            getattr(result.filters["kf"], field),
             err_msg=field,
         )
 
@@ -719,6 +718,6 @@ def test_smoother_field_feeds_downstream(solved_post82: SolvedModel) -> None:
     )
 
     np.testing.assert_array_equal(
-        result.transform_outputs["shifted"],
-        result.smoother_outputs["ks"].x_smooth + 1,
+        result.transforms["shifted"],
+        result.smoothers["ks"].x_smooth + 1,
     )

@@ -95,7 +95,7 @@ def _roundtrip(
     )
     loaded = load_bundle(target)
     assert loaded.mc is not None and loaded.mc.result is not None
-    return dict(result.estimation_outputs), dict(loaded.mc.result.estimation_outputs)
+    return dict(result.estimations), dict(loaded.mc.result.estimations)
 
 
 def _assert_same(before: MCEstimationResult, after: MCEstimationResult) -> None:

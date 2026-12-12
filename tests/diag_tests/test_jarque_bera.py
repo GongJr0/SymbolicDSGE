@@ -1,5 +1,4 @@
 import numpy as np
-from numpy import float64
 from scipy.stats import chi2
 from scipy.stats import jarque_bera as scipy_jarque_bera
 

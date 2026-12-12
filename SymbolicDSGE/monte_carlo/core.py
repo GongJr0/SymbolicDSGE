@@ -131,11 +131,11 @@ class MCPipeline:
         MCPipelineResult
             Result object containing run metadata, retained outputs for all step types, and the record of failures collected during the run.
             Step result accessors:
-            - :attr:`MCPipelineResult.datagen_outputs`
-            - :attr:`MCPipelineResult.filter_outputs`
-            - :attr:`MCPipelineResult.transform_outputs`
-            - :attr:`MCPipelineResult.test_summaries`
-            - :attr:`MCPipelineResult.regression_summaries`
+            - :attr:`MCPipelineResult.datagens`
+            - :attr:`MCPipelineResult.filters`
+            - :attr:`MCPipelineResult.transforms`
+            - :attr:`MCPipelineResult.tests`
+            - :attr:`MCPipelineResult.regressions`
 
         """
         if n_rep <= 0:
@@ -228,17 +228,14 @@ class MCPipeline:
         result = MCPipelineResult(
             n_rep=n_rep,
             meta=meta,
-            datagen_outputs=datagen_result,
-            filter_outputs=filter_outputs,
-            smoother_outputs=smoother_outputs,
-            estimation_outputs=estimation_outputs,
-            n_successful=int(
-                np.count_nonzero((prep.allocation.step_status_by_rep == 0).all(axis=1))
-            ),
-            test_summaries=test_summaries,
-            transform_outputs=payload_columns,
+            datagens=datagen_result,
+            filters=filter_outputs,
+            smoothers=smoother_outputs,
+            estimations=estimation_outputs,
+            tests=test_summaries,
+            regressions=regression_summaries,
+            transforms=payload_columns,
             failures=tuple(failures),
-            regression_summaries=regression_summaries,
             run_config={
                 "n_rep": int(n_rep),
                 "fail_fast": bool(fail_fast),

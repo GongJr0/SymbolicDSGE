@@ -956,26 +956,24 @@ class MCPipelineResult:
         Metadata about the run, including timing and failure counts.
     n_rep : int
         Total number of replications attempted.
-    n_successful : int
-        Successful replications (retained after filtering).
-    datagen_outputs : Mapping[str, MCDataGenResult]
+    datagens : Mapping[str, MCDataGenResult]
         MCDataGenResult per datagen step, containing retained states,
         shocks, and observables.
-    filter_outputs : Mapping[str, MCFilterResult]
+    filters : Mapping[str, MCFilterResult]
         MCFilterResult per filter step, containing the retained replications' filter
         outputs.
-    smoother_outputs : Mapping[str, MCSmootherResult]
+    smoothers : Mapping[str, MCSmootherResult]
         MCSmootherResult per smoother step, containing the retained replications'
         smoother outputs.
-    estimation_outputs : Mapping[str, MCEstimationResult]
+    estimations : Mapping[str, MCEstimationResult]
         MCEstimationResult per estimation step, containing the retained replications'
         estimation outputs.
-    transform_outputs : Mapping[str, NDF]
+    transforms : Mapping[str, NDF]
         Mapping of step name to transformed data (NDF) for each transform step.
-    test_summaries : Mapping[str, MCTestResult]
+    tests : Mapping[str, MCTestResult]
         MCTestResult per test step, containing the retained replications' test
         statistics and p-values.
-    regression_summaries : Mapping[str, MCRegressionResult]
+    regressions : Mapping[str, MCRegressionResult]
         MCRegressionResult per regression step, containing the retained
         replications' regression coefficients and statistics.
     failures : tuple[MCFailure, ...]
@@ -984,28 +982,23 @@ class MCPipelineResult:
         Configuration to reproduce this run, given deterministic steps and the same
         inputs in model/data sources.
     succeeded
-    statistic_traces
-    pval_traces
-    rejection_traces
-    coefficient_traces
     """
 
     meta: MCMeta
     n_rep: int
-    n_successful: int
-    datagen_outputs: Mapping[str, MCDataGenResult]
-    filter_outputs: Mapping[str, MCFilterResult] = dcf(default_factory=dict)
-    transform_outputs: Mapping[str, NDF] = dcf(default_factory=dict)
-    smoother_outputs: Mapping[str, MCSmootherResult] = dcf(default_factory=dict)
-    estimation_outputs: Mapping[str, MCEstimationResult] = dcf(default_factory=dict)
-    test_summaries: Mapping[str, MCTestResult] = dcf(default_factory=dict)
-    regression_summaries: Mapping[str, MCRegressionResult] = dcf(default_factory=dict)
+    datagens: Mapping[str, MCDataGenResult]
+    filters: Mapping[str, MCFilterResult] = dcf(default_factory=dict)
+    transforms: Mapping[str, NDF] = dcf(default_factory=dict)
+    smoothers: Mapping[str, MCSmootherResult] = dcf(default_factory=dict)
+    estimations: Mapping[str, MCEstimationResult] = dcf(default_factory=dict)
+    tests: Mapping[str, MCTestResult] = dcf(default_factory=dict)
+    regressions: Mapping[str, MCRegressionResult] = dcf(default_factory=dict)
     failures: tuple[MCFailure, ...] = ()
     run_config: Mapping[str, Any] = dcf(default_factory=dict)
 
     @property
     def succeeded(self) -> bool:
-        """Whether the run succeeded (no failures steps in any replication)."""
+        """Whether the run succeeded (no failed steps in any replication)."""
         return self.meta.steps_success
 
     def report_performance(
@@ -1035,36 +1028,6 @@ class MCPipelineResult:
             Function to use for printing the report.
         """
         report_mc_step_performance(self.meta, print_func=print_func)
-
-    @property
-    def statistic_traces(self) -> Mapping[str, NDF]:
-        """Traces of the retained replications' test statistics for each test step."""
-        return {
-            name: summary.statistic_trace
-            for name, summary in self.test_summaries.items()
-        }
-
-    @property
-    def pval_traces(self) -> Mapping[str, NDF]:
-        """P-value traces of the retained replications' test statistics for each test step."""
-        return {
-            name: summary.pval_trace for name, summary in self.test_summaries.items()
-        }
-
-    def rejection_traces(self, alpha: float = 0.05) -> Mapping[str, NDB]:
-        """Boolean rejection traces of the retained replications' test statistics for each test step, based on the significance level."""
-        return {
-            name: np.asarray(summary.pval_trace < alpha, dtype=bool)
-            for name, summary in self.test_summaries.items()
-        }
-
-    @property
-    def coefficient_traces(self) -> Mapping[str, NDF]:
-        """Regression coefficient traces of the retained replications' regression results for each regression step."""
-        return {
-            name: summary.coef_trace
-            for name, summary in self.regression_summaries.items()
-        }
 
 
 def _iterations_per_second(n_iter: int, elapsed_s: float) -> float:

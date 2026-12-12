@@ -379,7 +379,7 @@ def test_run_refuses_an_oversized_plan_unless_the_check_is_disabled(
         check_memory_availability=False,
     )
 
-    assert result.n_successful == 64
+    assert not result.failures
 
 
 def test_report_renders_a_table_naming_no_reduction_target(

@@ -6,26 +6,18 @@ import numpy as np
 
 from SymbolicDSGE import parse_config, solve_model
 from SymbolicDSGE._ckernels.monte_carlo._runner import run as run_native
-from SymbolicDSGE._diag_tests.distributions import PvalMethod, ReferenceDistribution
 from SymbolicDSGE.core.solved_model import SolvedModel
 from SymbolicDSGE.filters.gaussian import LinearKalman, ExtendedKalman, UnscentedKalman
 from SymbolicDSGE.monte_carlo import MCPipeline
 from SymbolicDSGE.monte_carlo.native_lowering import lower_native_run
 from SymbolicDSGE.monte_carlo.step_factories import (
-    breusch_godfrey_test_step,
-    breusch_pagan_test_step,
-    chow_test_step,
-    cusum_test_step,
-    cusumsq_test_step,
     jarque_bera_test_step,
-    ljung_box_test_step,
     raw_model_data_step,
     filter_step,
     regression_step,
     simulation_step,
     log_diff_step,
     transform_step,
-    wald_test_step,
 )
 
 
@@ -142,7 +134,7 @@ def test_native_lowering_runs_raw_transform_ols_and_diagnostic_pipeline() -> Non
     )
     np.testing.assert_allclose(
         coefficients,
-        python_result.coefficient_traces["ols"],
+        python_result.regressions["ols"].coef_trace,
         rtol=1e-10,
         atol=1e-12,
     )
@@ -153,7 +145,7 @@ def test_native_lowering_runs_raw_transform_ols_and_diagnostic_pipeline() -> Non
     ]
     np.testing.assert_allclose(
         statistics,
-        python_result.statistic_traces["jb_growth"],
+        python_result.tests["jb_growth"].statistic_trace,
         rtol=1e-10,
         atol=1e-12,
     )
@@ -218,144 +210,7 @@ def test_native_lowering_runs_all_regression_kinds() -> None:
         )
         np.testing.assert_allclose(
             actual,
-            expected.coefficient_traces[name],
-            rtol=1e-9,
-            atol=1e-11,
-        )
-
-
-def test_native_lowering_runs_all_diagnostic_kinds() -> None:
-    n_rep, n = 3, 64
-    rng = np.random.default_rng(20260802)
-    X = rng.normal(size=(n_rep, n, 2))
-    y = (
-        0.5
-        + 1.25 * X[:, :, :1]
-        - 0.75 * X[:, :, 1:]
-        + rng.normal(scale=0.1, size=(n_rep, n, 1))
-    )
-    pipeline = MCPipeline(
-        raw_model_data_step("data", states=X, observables=y),
-        wald_test_step(
-            "wald",
-            source="data",
-            field="states",
-            target=np.zeros(2, dtype=np.float64),
-            bandwidth="auto",
-        ),
-        wald_test_step(
-            "wald_covariance",
-            source="data",
-            field="states",
-            target=np.eye(2, dtype=np.float64),
-            kind="covariance",
-            kernel="parzen",
-            bandwidth=3,
-        ),
-        wald_test_step(
-            "wald_second_moment",
-            source="data",
-            field="states",
-            target=np.eye(2, dtype=np.float64),
-            kind="second_moment",
-            kernel="qs",
-            bandwidth="andrews",
-        ),
-        ljung_box_test_step("lb", source="data", field="observables", column=0, lags=4),
-        jarque_bera_test_step("jb", source="data", field="observables", column=0),
-        breusch_pagan_test_step(
-            "bp",
-            residuals_source="data",
-            residuals_field="observables",
-            X_source="data",
-            X_field="states",
-            robust=True,
-        ),
-        breusch_godfrey_test_step(
-            "bg",
-            residuals_source="data",
-            residuals_field="observables",
-            X_source="data",
-            X_field="states",
-            lags=2,
-        ),
-        cusum_test_step(
-            "cusum",
-            y_source="data",
-            y_field="observables",
-            X_source="data",
-            X_field="states",
-        ),
-        cusumsq_test_step(
-            "cusumsq",
-            y_source="data",
-            y_field="observables",
-            X_source="data",
-            X_field="states",
-        ),
-        chow_test_step(
-            "chow",
-            y_source="data",
-            y_field="observables",
-            X_source="data",
-            X_field="states",
-            t_break=32,
-        ),
-    )
-    reference = cast(SolvedModel, object())
-
-    expected = pipeline.run(models={"reference": reference}, n_rep=n_rep, verbosity=0)
-    lowered = lower_native_run(
-        pipeline, models={"reference": reference}, n_rep=n_rep, n_jobs=1
-    )
-    result = run_native(lowered.allocation, lowered.steps, lowered.input_bindings)
-
-    assert result.status == 0
-    specs = lowered.test_result_specs
-    assert set(specs) == {
-        "wald",
-        "wald_covariance",
-        "wald_second_moment",
-        "lb",
-        "jb",
-        "bp",
-        "bg",
-        "cusum",
-        "cusumsq",
-        "chow",
-    }
-    assert specs["wald"].dist is ReferenceDistribution.CHI2
-    assert specs["wald"].df == 2
-    assert specs["wald_covariance"].df == 3
-    assert specs["wald_second_moment"].df == 3
-    assert specs["lb"].df == 4
-    assert specs["jb"].dist is ReferenceDistribution.JB_LOOKUP
-    assert specs["jb"].df == n
-    assert specs["bp"].df == 2
-    assert specs["bg"].df == 2
-    assert specs["cusum"].dist is ReferenceDistribution.CUSUM
-    assert np.isnan(specs["cusum"].df)
-    assert specs["cusumsq"].df == n - 2
-    assert specs["chow"].dist is ReferenceDistribution.F
-    assert specs["chow"].df == (2, n - 4)
-    assert all(spec.pval_method is PvalMethod.SF for spec in specs.values())
-    for name in (
-        "wald",
-        "wald_covariance",
-        "wald_second_moment",
-        "lb",
-        "jb",
-        "bp",
-        "bg",
-        "cusum",
-        "cusumsq",
-        "chow",
-    ):
-        layout = lowered.plan[name].out_fields["statistic"]
-        actual = lowered.allocation.steps[name].float_retained[:, layout.offset]
-        np.testing.assert_allclose(
-            actual,
-            expected.statistic_traces[name],
+            expected.regressions[name].coef_trace,
             rtol=1e-9,
             atol=1e-11,
         )

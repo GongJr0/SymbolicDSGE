@@ -246,7 +246,6 @@ class MCRunMeta(TypedDict):
     """
 
     n_rep: int
-    n_successful: int
     n_retained_by_step: Mapping[str, int]
     elapsed_s: float
     step_elapsed_s: Mapping[str, float]

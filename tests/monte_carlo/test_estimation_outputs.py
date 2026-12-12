@@ -77,7 +77,7 @@ def test_a_retained_replication_matches_the_single_run_estimator(
     )
 
     out = pipeline.run({"reference": solved_post82}, n_rep=N_REP, verbosity=0)
-    result = out.estimation_outputs["est"]
+    result = out.estimations["est"]
 
     assert result.n_retained == N_RETAIN
     for idx, rep in enumerate(result.retained_reps):

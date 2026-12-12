@@ -115,14 +115,13 @@ def test_ljung_box_builds_chi_square_test_result() -> None:
     x = np.array([1.0, 2.0, 0.0, 4.0, 3.0, -1.0], dtype=np.float64)
     L = 3
 
-    out = ljung_box(x, L=L, alpha=0.1)
+    out = ljung_box(x, L=L)
     expected_stat = _manual_ljung_box(x, L)
 
     assert out.test_name == "Ljung-Box (L=3)"
     assert out.dist is ReferenceDistribution.CHI2
     assert out.pval_method is PvalMethod.SF
     assert out.df == np.float64(3.0)
-    assert out.alpha == np.float64(0.1)
     assert out.status is TestStatus.OK
     assert out.statistic == pytest.approx(expected_stat)
     assert out.pval == pytest.approx(chi2(df=3).sf(expected_stat))

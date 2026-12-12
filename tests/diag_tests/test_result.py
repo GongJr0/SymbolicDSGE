@@ -37,7 +37,6 @@ def test_test_result_computes_p_value_from_reference_distribution() -> None:
         dist=ReferenceDistribution.CHI2,
         df=np.float64(2.0),
         pval_method=PvalMethod.SF,
-        alpha=np.float64(0.05),
         statistic=np.float64(10.0),
         status=TestStatus.OK,
     )
@@ -53,19 +52,13 @@ def test_test_result_can_defer_p_value_until_requested() -> None:
         dist=ReferenceDistribution.CHI2,
         df=np.float64(2.0),
         pval_method=PvalMethod.SF,
-        alpha=np.float64(0.05),
         statistic=np.float64(10.0),
         status=TestStatus.OK,
-        _auto_pval=False,
     )
 
-    assert out._pval is None
     assert "frozen_dist" not in out.__dict__
-
-    assert out.compute_pval() == pytest.approx(chi2(df=2).sf(10.0))
-    assert out._pval == pytest.approx(chi2(df=2).sf(10.0))
-    assert "frozen_dist" in out.__dict__
     assert out.pval == pytest.approx(chi2(df=2).sf(10.0))
+    assert "frozen_dist" in out.__dict__
 
 
 def test_test_result_supports_multi_df_reference_distribution() -> None:
@@ -74,7 +67,6 @@ def test_test_result_supports_multi_df_reference_distribution() -> None:
         dist=ReferenceDistribution.F,
         df=[np.float64(2.0), np.float64(10.0)],
         pval_method=PvalMethod.SF,
-        alpha=np.float64(0.05),
         statistic=np.float64(3.0),
         status=TestStatus.OK,
     )
@@ -89,7 +81,6 @@ def test_test_result_to_dict_excludes_frozen_distribution() -> None:
         dist=ReferenceDistribution.CHI2,
         df=np.float64(2.0),
         pval_method=PvalMethod.SF,
-        alpha=np.float64(0.05),
         statistic=np.float64(10.0),
         status=TestStatus.OK,
     )
@@ -99,7 +90,6 @@ def test_test_result_to_dict_excludes_frozen_distribution() -> None:
         "dist": "chi2",
         "df": np.float64(2.0),
         "pval_method": "sf",
-        "alpha": np.float64(0.05),
         "statistic": np.float64(10.0),
         "status": TestStatus.OK,
         "pval": out.pval,
@@ -114,7 +104,6 @@ def test_mc_result_exposes_retention_metadata() -> None:
         dist=ReferenceDistribution.CHI2,
         df=np.float64(2.0),
         pval_method=PvalMethod.SF,
-        alpha=np.float64(0.05),
         n_rep=10,
         retained_reps=np.array([0, 4, 9], dtype=np.int_),
     )
@@ -123,7 +112,7 @@ def test_mc_result_exposes_retention_metadata() -> None:
     assert out.n_retained == 3
     np.testing.assert_array_equal(out.retained_reps, [0, 4, 9])
     np.testing.assert_allclose(out.pval_trace, chi2(df=2).sf(statistic_trace))
-    assert out.rejection_rate == pytest.approx(2.0 / 3.0)
+    assert out.rejection_rate() == pytest.approx(2.0 / 3.0)
 
 
 def test_mc_result_supports_multi_df_reference_distribution() -> None:
@@ -134,7 +123,6 @@ def test_mc_result_supports_multi_df_reference_distribution() -> None:
         dist=ReferenceDistribution.F,
         df=(np.float64(2.0), np.float64(10.0)),
         pval_method=PvalMethod.SF,
-        alpha=np.float64(0.05),
     )
 
     np.testing.assert_allclose(out.pval_trace, f(dfn=2.0, dfd=10.0).sf(statistic_trace))
@@ -174,7 +162,6 @@ def test_test_and_mc_results_preserve_integer_jb_sample_size() -> None:
         dist=ReferenceDistribution.JB_LOOKUP,
         df=100,
         pval_method=PvalMethod.SF,
-        alpha=np.float64(0.05),
         statistic=statistic,
         status=TestStatus.OK,
     )
@@ -184,7 +171,6 @@ def test_test_and_mc_results_preserve_integer_jb_sample_size() -> None:
         dist=ReferenceDistribution.JB_LOOKUP,
         df=np.int64(100),
         pval_method=PvalMethod.SF,
-        alpha=np.float64(0.05),
     )
 
     assert test_result.df == 100
@@ -196,25 +182,6 @@ def test_test_and_mc_results_preserve_integer_jb_sample_size() -> None:
     )
 
 
-def test_test_result_lazy_distribution_and_repeated_pval_access() -> None:
-    out = DiagTestResult(
-        test_name="wald",
-        dist=ReferenceDistribution.CHI2,
-        df=np.float64(2.0),
-        pval_method=PvalMethod.SF,
-        alpha=np.float64(0.05),
-        statistic=np.float64(1.0),
-        status=TestStatus.OK,
-        _auto_pval=False,
-    )
-
-    assert "frozen_dist" not in out.__dict__
-    frozen_dist = out.frozen_dist
-    assert out.frozen_dist is frozen_dist
-    first = out.compute_pval()
-    assert out.compute_pval() == first
-
-
 def test_mc_result_confidence_intervals_cover_wilson_normal_and_t_paths() -> None:
     out = _mc_result(
         np.array([0.1, 1.0, 3.0, 5.0], dtype=np.float64),
@@ -222,7 +189,6 @@ def test_mc_result_confidence_intervals_cover_wilson_normal_and_t_paths() -> Non
         dist=ReferenceDistribution.CHI2,
         df=np.float64(2.0),
         pval_method=PvalMethod.SF,
-        alpha=np.float64(0.5),
     )
 
     wilson = out.rejection_rate_confidence_interval(wilson=True)
@@ -248,14 +214,15 @@ def test_mc_result_pval_members_describe_the_pval_trace() -> None:
         dist=ReferenceDistribution.CHI2,
         df=np.float64(2.0),
         pval_method=PvalMethod.SF,
-        alpha=np.float64(0.5),
     )
 
     assert out.pval_se == pytest.approx(
         out.pval_trace.std(ddof=1) / np.sqrt(out.n_retained)
     )
-    p = out.rejection_rate
-    assert out.rejection_rate_se == pytest.approx(np.sqrt(p * (1 - p) / out.n_retained))
+    p = out.rejection_rate()
+    assert out.rejection_rate_se() == pytest.approx(
+        np.sqrt(p * (1 - p) / out.n_retained)
+    )
 
 
 def test_mc_result_summary_and_intervals() -> None:
@@ -265,7 +232,6 @@ def test_mc_result_summary_and_intervals() -> None:
         dist=ReferenceDistribution.CHI2,
         df=np.float64(2.0),
         pval_method=PvalMethod.SF,
-        alpha=np.float64(0.5),
     )
 
     summary = out.summary()
@@ -278,7 +244,7 @@ def test_mc_result_summary_and_intervals() -> None:
         "reject_rate",
     ]
     assert summary.loc["demo", "statistic"] == pytest.approx(out.mean_statistic)
-    assert summary.loc["demo", "reject_rate"] == pytest.approx(out.rejection_rate)
+    assert summary.loc["demo", "reject_rate"] == pytest.approx(out.rejection_rate())
 
     intervals = out.intervals()
     assert list(intervals.index) == ["statistic", "pval", "reject_rate"]
@@ -297,7 +263,6 @@ def test_mc_result_mc_se_needs_two_replications() -> None:
         dist=ReferenceDistribution.CHI2,
         df=np.float64(2.0),
         pval_method=PvalMethod.SF,
-        alpha=np.float64(0.5),
     )
 
     assert np.isnan(out.statistic_se)

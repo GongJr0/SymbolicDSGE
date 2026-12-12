@@ -110,11 +110,10 @@ def test_wald_mean_hac_rejects_large_mean_deviation() -> None:
         )
     )
 
-    out = wald_mean_hac(g, np.zeros(2, dtype=np.float64), bandwidth=0, alpha=0.05)
+    out = wald_mean_hac(g, np.zeros(2, dtype=np.float64), bandwidth=0)
 
     assert out.df == 2
     assert out.statistic > 0.0
-    assert out.pval < 0.05
     assert out.is_significant()
 
 

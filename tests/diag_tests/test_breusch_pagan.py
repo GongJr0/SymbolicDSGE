@@ -30,7 +30,7 @@ def test_breusch_pagan_matches_auxiliary_regression_definition(robust: bool) -> 
     eps = rng.normal(scale=np.exp(0.4 * X[:, 0]), size=200)
     func = robust_breusch_pagan if robust else breusch_pagan
 
-    out = func(eps, X, alpha=0.1)
+    out = func(eps, X)
     expected = _manual_bp_stat(eps, X, robust=robust)
 
     assert out.test_name == ("robust_breusch_pagan" if robust else "breusch_pagan")
@@ -38,7 +38,6 @@ def test_breusch_pagan_matches_auxiliary_regression_definition(robust: bool) -> 
     assert out.dist is ReferenceDistribution.CHI2
     assert out.pval_method is PvalMethod.SF
     assert out.df == X.shape[1]
-    assert out.alpha == np.float64(0.1)
     assert out.statistic == pytest.approx(expected)
     assert out.pval == pytest.approx(chi2(df=X.shape[1]).sf(expected))
 

@@ -28,9 +28,8 @@ def test_model_free_pipeline_omits_reference() -> None:
     result = pipeline.run(n_rep=2, n_jobs=1, verbosity=0, fail_fast=True)
 
     assert not result.failures
-    assert result.n_successful == 2
-    assert set(result.datagen_outputs) == {"raw"}
-    assert np.isfinite(result.transform_outputs["scaled"]).all()
+    assert set(result.datagens) == {"raw"}
+    assert np.isfinite(result.transforms["scaled"]).all()
 
 
 def test_dgp_only_simulation_and_filter_omit_reference(
@@ -46,9 +45,8 @@ def test_dgp_only_simulation_and_filter_omit_reference(
     )
 
     assert not result.failures
-    assert result.n_successful == 2
-    assert result.filter_outputs["kf"].x_filt.shape[:2] == (2, 20)
-    assert np.isfinite(result.filter_outputs["kf"].x_filt).all()
+    assert result.filters["kf"].x_filt.shape[:2] == (2, 20)
+    assert np.isfinite(result.filters["kf"].x_filt).all()
 
 
 @pytest.mark.parametrize("target", ["reference", "dgp"])

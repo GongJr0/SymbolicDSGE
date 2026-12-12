@@ -104,8 +104,8 @@ def test_round_tripped_bundle_still_loads(tmp_path: Path, parsed_test) -> None:
     assert loaded.simulation is not None and loaded.simulation["reference"]["T"] == 8
     assert loaded.mc is not None and loaded.mc.result is not None
     np.testing.assert_array_equal(
-        loaded.mc.result.test_summaries["jb"].statistic_trace,
-        original.mc.result.test_summaries["jb"].statistic_trace,
+        loaded.mc.result.tests["jb"].statistic_trace,
+        original.mc.result.tests["jb"].statistic_trace,
     )
 
 
@@ -125,8 +125,8 @@ def test_csv_mode_round_trips_into_a_readable_bundle(
         m.format for m in loaded.manifest.members if m.kind == "mc_test_traces"
     ] == ["csv"]
     np.testing.assert_array_equal(
-        loaded.mc.result.test_summaries["jb"].statistic_trace,
-        load_bundle(bundle).mc.result.test_summaries["jb"].statistic_trace,
+        loaded.mc.result.tests["jb"].statistic_trace,
+        load_bundle(bundle).mc.result.tests["jb"].statistic_trace,
     )
 
 

@@ -38,7 +38,6 @@ def serialize_run_meta(result: MCPipelineResult) -> MCRunMeta:
     meta = result.meta
     return MCRunMeta(
         n_rep=result.n_rep,
-        n_successful=result.n_successful,
         n_retained_by_step=dict(meta.n_retained_by_step),
         elapsed_s=meta.elapsed_s,
         step_elapsed_s=dict(meta.step_elapsed_s),

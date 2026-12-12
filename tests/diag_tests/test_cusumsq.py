@@ -43,13 +43,12 @@ def test_cusumsq_matches_recursive_residual_definition() -> None:
     assert n == expected_n == T - p
     assert float(stat) == pytest.approx(expected_stat, rel=1e-6)
 
-    out = cusumsq_test(y, X, alpha=0.1)
+    out = cusumsq_test(y, X)
     assert out.test_name == "CUSUMSQ"
     assert out.status is TestStatus.OK
     assert out.dist is ReferenceDistribution.CUSUMSQ
     assert out.pval_method is PvalMethod.SF
     assert out.df == T - p
-    assert out.alpha == np.float64(0.1)
     assert out.statistic == pytest.approx(expected_stat, rel=1e-6)
     assert out.pval == pytest.approx(
         min(1.0, _cusumsq_sf(np.float64(out.statistic), T - p))
@@ -90,15 +89,15 @@ def test_cusumsq_freeze_requires_integer_sample_size() -> None:
 
 def test_cusumsq_detects_variance_break() -> None:
     rng = np.random.default_rng(1)
-    T, p = 200, 2
+    T = 200
     X = np.column_stack([np.ones(T), rng.normal(size=T)])
     y = X @ np.array([1.0, 0.5]) + rng.normal(size=T)
 
-    stable = cusumsq_test(y, X, alpha=0.05)
+    stable = cusumsq_test(y, X)
 
     broken_y = y.copy()
     broken_y[T // 2 :] += rng.normal(scale=5.0, size=T - T // 2)
-    broken = cusumsq_test(broken_y, X, alpha=0.05)
+    broken = cusumsq_test(broken_y, X)
 
     assert stable.status is TestStatus.OK
     assert broken.status is TestStatus.OK
@@ -116,7 +115,7 @@ def test_cusumsq_is_correctly_sized_under_stability() -> None:
     for _ in range(reps):
         X = np.column_stack([np.ones(T), rng.normal(size=T)])
         y = X @ np.array([1.0, 0.5]) + rng.normal(size=T)
-        rejections += cusumsq_test(y, X, alpha=0.05).is_significant()
+        rejections += cusumsq_test(y, X).is_significant()
     # Nominal size is 0.05; the chi^2(1) variance standardization keeps the
     # empirical rejection rate near it rather than the ~0.28 of the unscaled
     # statistic.

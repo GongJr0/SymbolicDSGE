@@ -78,7 +78,7 @@ def test_datagen_counts_roundtrip(
     expected_names = {f"sim_{i}" for i in range(n_simulations)} | {
         f"raw_{i}" for i in range(n_raw)
     }
-    assert set(result.datagen_outputs) == expected_names
+    assert set(result.datagens) == expected_names
 
     target = (
         BundleBuilder()
@@ -89,16 +89,15 @@ def test_datagen_counts_roundtrip(
     assert loaded.mc is not None
     restored = loaded.mc.result
     assert restored is not None
-    assert set(restored.datagen_outputs) == expected_names
+    assert set(restored.datagens) == expected_names
     assert restored.n_rep == result.n_rep
-    assert restored.n_successful == result.n_successful
     assert restored.failures == result.failures
     assert [s.name for s in loaded.mc.pipeline.steps] == [s.name for s in steps]
     assert [s.step_type for s in loaded.mc.pipeline.steps] == [
         s.step_type for s in steps
     ]
-    for name, original in result.datagen_outputs.items():
-        rebuilt = restored.datagen_outputs[name]
+    for name, original in result.datagens.items():
+        rebuilt = restored.datagens[name]
         for field in fields(original):
             before, after = getattr(original, field.name), getattr(rebuilt, field.name)
             if isinstance(before, np.ndarray):
@@ -108,5 +107,5 @@ def test_datagen_counts_roundtrip(
             else:
                 assert after == before
     np.testing.assert_array_equal(
-        restored.transform_outputs["payload"], result.transform_outputs["payload"]
+        restored.transforms["payload"], result.transforms["payload"]
     )

@@ -115,7 +115,7 @@ def transform_run(solved_test, mc_run) -> TransformRun:
     # assertion. Frozen because the mapping is shared and an in-place operation
     # in one test would otherwise reach the others.
     out: dict[str, np.ndarray] = {}
-    for name, payload in result.transform_outputs.items():
+    for name, payload in result.transforms.items():
         arr = np.asarray(payload)[0]
         arr.flags.writeable = False
         out[name] = arr

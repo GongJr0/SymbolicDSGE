@@ -89,7 +89,7 @@ def _roundtrip(
 ) -> tuple[dict[str, MCFilterResult], dict[str, MCFilterResult]]:
     """Run, bundle, reload; return the run's filters beside the reloaded ones."""
     before, after = _reload(solved, pipeline, tmp_path, as_parquet=as_parquet)
-    return dict(before.filter_outputs), dict(after.filter_outputs)
+    return dict(before.filters), dict(after.filters)
 
 
 def _smoother_roundtrip(
@@ -101,7 +101,7 @@ def _smoother_roundtrip(
 ) -> tuple[dict[str, MCSmootherResult], dict[str, MCSmootherResult]]:
     """Run, bundle, reload; return the run's smoothers beside the reloaded ones."""
     before, after = _reload(solved, pipeline, tmp_path, as_parquet=as_parquet)
-    return dict(before.smoother_outputs), dict(after.smoother_outputs)
+    return dict(before.smoothers), dict(after.smoothers)
 
 
 def _assert_value(name: str, original, restored) -> None:
@@ -551,10 +551,10 @@ def test_kalman_steps_roundtrip_apart(solved_post82: SolvedModel, tmp_path) -> N
 
     before, after = _reload(solved_post82, pipeline, tmp_path)
 
-    assert set(after.filter_outputs) == {"kf"}
-    assert set(after.smoother_outputs) == {"ks"}
-    _assert_same(before.filter_outputs["kf"], after.filter_outputs["kf"])
-    _assert_same_smoother(before.smoother_outputs["ks"], after.smoother_outputs["ks"])
+    assert set(after.filters) == {"kf"}
+    assert set(after.smoothers) == {"ks"}
+    _assert_same(before.filters["kf"], after.filters["kf"])
+    _assert_same_smoother(before.smoothers["ks"], after.smoothers["ks"])
 
 
 def test_no_smoothers_reload_empty(solved_post82: SolvedModel, tmp_path) -> None:

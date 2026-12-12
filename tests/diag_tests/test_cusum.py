@@ -50,7 +50,7 @@ def test_cusum_matches_recursive_residual_definition() -> None:
     assert series.size == T - p
     np.testing.assert_allclose(series, expected_series, rtol=1e-6, atol=1e-9)
 
-    out = cusum(y, X, alpha=0.1)
+    out = cusum(y, X)
     expected_stat = _reference_statistic(expected_series, T, p)
 
     assert out.test_name == "cusum"
@@ -58,7 +58,6 @@ def test_cusum_matches_recursive_residual_definition() -> None:
     assert out.dist is ReferenceDistribution.CUSUM
     assert out.pval_method is PvalMethod.SF
     assert np.isnan(out.df)
-    assert out.alpha == np.float64(0.1)
     assert out.statistic == pytest.approx(expected_stat, rel=1e-6)
     assert out.pval == pytest.approx(min(1.0, _alpha_from_a(np.float64(out.statistic))))
     assert 0.0 <= out.pval <= 1.0
@@ -104,15 +103,15 @@ def test_cusum_inverse_converges_for_common_alphas(alpha: float) -> None:
 
 def test_cusum_detects_structural_break() -> None:
     rng = np.random.default_rng(0)
-    T, p = 200, 2
+    T = 200
     X = np.column_stack([np.ones(T), rng.normal(size=T)])
     y = X @ np.array([1.0, 0.5]) + rng.normal(size=T)
 
-    stable = cusum(y, X, alpha=0.05)
+    stable = cusum(y, X)
 
     broken_y = y.copy()
     broken_y[T // 2 :] += 5.0
-    broken = cusum(broken_y, X, alpha=0.05)
+    broken = cusum(broken_y, X)
 
     assert stable.status is TestStatus.OK
     assert broken.status is TestStatus.OK

@@ -408,6 +408,27 @@ class MCRegressionResult:
         """Monte Carlo standard error of ``mean_pval``."""
         return self._mc_se(self.pval_trace)
 
+    @cached_property
+    def F_test(self) -> MCTestResult:
+        """Aggregate F-test across the retained replications.
+
+        Returns
+        -------
+        MCTestResult
+            Aggregate test container over the per-replication F-statistics.
+        """
+        dfn, dfd = _f_test_degrees_of_freedom(self.n, self.k, self.variables)
+        return MCTestResult(
+            test_name="F-test",
+            dist=ReferenceDistribution.F,
+            df=(float64(dfn), float64(dfd)),
+            pval_method=PvalMethod.SF,
+            statistic_trace=self.F_stat_trace,
+            n_retained=self.n_retained,
+            retained_reps=self.retained_reps,
+            n_rep=self.n_rep,
+        )
+
     def rejection_rate(self, alpha: float = 0.05) -> NDF:
         """Share of retained replications rejecting at ``alpha``, per coefficient."""
         return np.asarray((self.pval_trace < alpha).mean(axis=0), dtype=np.float64)
@@ -542,26 +563,6 @@ class MCRegressionResult:
                 "partial_r2": self.partial_r2_trace.reshape(-1),
             },
             index=index,
-        )
-
-    def F_test(self) -> MCTestResult:
-        """Aggregate F-test across the retained replications.
-
-        Returns
-        -------
-        MCTestResult
-            Aggregate test container over the per-replication F-statistics.
-        """
-        dfn, dfd = _f_test_degrees_of_freedom(self.n, self.k, self.variables)
-        return MCTestResult(
-            test_name="F-test",
-            dist=ReferenceDistribution.F,
-            df=(float64(dfn), float64(dfd)),
-            pval_method=PvalMethod.SF,
-            statistic_trace=self.F_stat_trace,
-            n_retained=self.n_retained,
-            retained_reps=self.retained_reps,
-            n_rep=self.n_rep,
         )
 
     def to_spec(self) -> MCRegressionResultSpec:
