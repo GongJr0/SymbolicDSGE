@@ -30,6 +30,7 @@ __Properties:__
 | __Name__ | __Type__ | __Description__ |
 |:---------|:--------:|----------------:|
 | is_determinate | `bool` | Whether the model solution is unique and stable. Reports for the reference regime in piecewise models. |
+| stab | `BKStatus` | The Blanchard-Kahn stability status of the model solution. `stab.message` explains any failure. Reports for the reference regime in piecewise models. |
 | config | `ModelConfig` | Parsed model configuration object. |
 
 
