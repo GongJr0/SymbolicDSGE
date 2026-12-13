@@ -46,7 +46,7 @@ calibration:
     varphi: 5.0
     phi_pi: 1.5
     phi_y: 0.125
-    eta: 3.77
+    eta: 4.0
     epsilon: 9.0
     theta: 0.75
     # Model-local (#) coefficients from gali_2015.mod. Dynare's `lambda` is a
