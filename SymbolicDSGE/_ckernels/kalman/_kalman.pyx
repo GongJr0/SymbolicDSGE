@@ -6,6 +6,7 @@ import numpy as np
 from libc.stdint cimport int64_t
 
 cdef extern from "sdsge_common.h":
+    double SDSGE_CLASSIFICATION_TOL
     ctypedef struct arena_size:
         int64_t n_float
         int64_t n_int
@@ -246,6 +247,8 @@ cdef extern from "unscented.h":
         double *arena,
         ukf_smooth_outputs *outp,
     ) nogil
+
+CLASSIFICATION_TOL = SDSGE_CLASSIFICATION_TOL
 
 KF_OK = c_KF_OK
 KF_ERR_SHAPE_MISMATCH = c_KF_ERR_SHAPE_MISMATCH

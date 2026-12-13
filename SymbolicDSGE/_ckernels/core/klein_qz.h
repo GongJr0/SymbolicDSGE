@@ -6,7 +6,7 @@
 
 /* Klein 'outside unit circle' selctg for zgges: LOGICAL FUNCTION SELCTG(ALPHA,
  * BETA), receiving two complex*16 by pointer and returning a Fortran LOGICAL
- * (int). Matches the pyx `_klein_ouc`. */
+ * (int). */
 typedef int (*klein_zselect2_fn)(const c128 *alpha, const c128 *beta);
 
 /* LAPACK zgges, reached through a runtime function-pointer address (pulled from

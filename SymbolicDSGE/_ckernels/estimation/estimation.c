@@ -1,4 +1,6 @@
 #include "estimation.h"
+#include "../_common/sdsge_common.h"
+#include "../_common/sdsge_complex.h"
 #include "../core/klein_classify.h"
 #include "../core/klein_solve.h"
 #include "../kalman/extended.h"
@@ -196,6 +198,20 @@ static inline int sdsge_solve2_run(sgu_klein_spec *sp, sdsge_solve1 *out1,
   return sdsge_classify(rc, out1->stab);
 }
 
+/* Whether a stationary covariance exists: every state root, the leading
+ * n_pred + n_both slots of `eig`, lies below 1 - tol. */
+static inline int sdsge_states_stationary(const sdsge_solve1 *out,
+                                          const i64 n_state) {
+  const f64 r = 1.0 - SDSGE_CLASSIFICATION_TOL;
+  const f64 rr = r * r;
+  for (i64 i = 0; i < n_state; ++i) {
+    if (c128_abs2(out->eig[i]) >= rr) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
 /* Fold the log-prior into a computed loglik. Non-finite loglik or logprior ->
  * the -inf sentinel; has_priors == 0 returns loglik as-is. */
 static inline f64 sdsge_add_lp(const sdsge_obj_common *b,
@@ -291,6 +307,9 @@ f64 sdsge_obj_linear(sdsge_linear_ctx *ctx, const f64 *SDSGE_RESTRICT theta,
   sdsge_build_measurement(ctx);
 
   if (b->derive_P0) {
+    if (!sdsge_states_stationary(out, s->n_state)) {
+      return -INFINITY;
+    }
     if (kf_stationary_covariance(out->A, out->B, kfin->Q, 1e-12, 64, b->arena,
                                  (f64 *)kfin->P0, s->n_var, s->n_exog,
                                  s->n_var) != KF_OK) {
@@ -325,6 +344,9 @@ f64 sdsge_obj_extended(sdsge_extended_ctx *ctx, const f64 *SDSGE_RESTRICT theta,
   }
 
   if (b->derive_P0) {
+    if (!sdsge_states_stationary(out, s->n_state)) {
+      return -INFINITY;
+    }
     if (kf_stationary_covariance(out->A, out->B, ekfin->Q, 1e-12, 64, b->arena,
                                  (f64 *)ekfin->P0, s->n_var, s->n_exog,
                                  s->n_var) != KF_OK) {
@@ -360,6 +382,9 @@ f64 sdsge_obj_unscented(sdsge_unscented_ctx *ctx,
   }
 
   if (b->derive_P0) {
+    if (!sdsge_states_stationary(out1, s->first.n_state)) {
+      return -INFINITY;
+    }
     if (kf_stationary_covariance(
             out1->p, out1->B, ukfin->Q, 1e-12, 64, b->arena, (f64 *)ukfin->P0,
             s->first.n_state, s->first.n_exog, 2 * s->first.n_state) != KF_OK) {
@@ -376,7 +401,8 @@ f64 sdsge_obj_unscented(sdsge_unscented_ctx *ctx,
   return sdsge_add_lp(b, theta, ll, has_priors);
 }
 
-/* --- Driver-facing closures (see estimation.h for the sign convention) --- */
+/* --- Driver-facing closures (see estimation.h for the sign convention) ---
+ */
 
 f64 sdsge_min_linear_ll(const f64 *SDSGE_RESTRICT x, void *ctx) {
   return -sdsge_obj_linear((sdsge_linear_ctx *)ctx, x, 0);
@@ -418,9 +444,9 @@ static const sdsge_objective_fn obj_table[2][3] = {
     {sdsge_min_linear_ll, sdsge_min_extended_ll, sdsge_min_unscented_ll},
     {sdsge_min_linear_lp, sdsge_min_extended_lp, sdsge_min_unscented_lp}};
 
-/* The likelihood alone, unnegated. sdsge_post_* already covers the with-priors
- * row; these three complete the table the covariance needs, which is the +value
- * objective rather than the one the optimizer minimizes. */
+/* The likelihood alone, unnegated. sdsge_post_* already covers the
+ * with-priors row; these three complete the table the covariance needs, which
+ * is the +value objective rather than the one the optimizer minimizes. */
 static f64 sdsge_pos_linear_ll(const f64 *SDSGE_RESTRICT x, void *ctx) {
   return sdsge_obj_linear((sdsge_linear_ctx *)ctx, x, 0);
 }
@@ -439,8 +465,9 @@ static const sdsge_objective_fn pos_table[2][3] = {
 
 /* The tables as one lookup. `negate` pick the minimized form a driver wants
  * over the +value form a reported density wants. Callers outside this file go
- * through here rather than re-spelling which symbol belongs to which mode, and
- * it is what reaches the likelihood row, whose entries are file-static. */
+ * through here rather than re-spelling which symbol belongs to which mode,
+ * and it is what reaches the likelihood row, whose entries are file-static.
+ */
 sdsge_objective_fn sdsge_select_objective(int negate, int has_priors,
                                           int filter_mode) {
   return negate ? obj_table[has_priors][filter_mode]
@@ -448,16 +475,16 @@ sdsge_objective_fn sdsge_select_objective(int negate, int has_priors,
 }
 
 /* Covariance of an estimate at `theta`, in factored form. Separate from every
- * driver that wants it: the optimizer takes it as the asymptotic covariance of
- * the point it just found, and the sampler takes it as the proposal it starts
- * from, at a mode either found here or supplied. The objective returns
- * +logpost, so every finite-difference expression below is written directly for
- * H = -d^2 logpost.
+ * driver that wants it: the optimizer takes it as the asymptotic covariance
+ * of the point it just found, and the sampler takes it as the proposal it
+ * starts from, at a mode either found here or supplied. The objective returns
+ * +logpost, so every finite-difference expression below is written directly
+ * for H = -d^2 logpost.
  *
  * The off-diagonal stencil matches Dynare's hessian.m: it reuses the two
- * coordinate-direction evaluations and needs only the (++), (--) pair for each
- * i < j. After H = U U^T, solving U^T X = I gives a lower-triangular X with
- * X X^T = H^-1. */
+ * coordinate-direction evaluations and needs only the (++), (--) pair for
+ * each i < j. After H = U U^T, solving U^T X = I gives a lower-triangular X
+ * with X X^T = H^-1. */
 i64 sdsge_estimation_cov_factor(sdsge_objective_fn logpost, void *obj_ctx,
                                 const f64 *SDSGE_RESTRICT theta, i64 d,
                                 f64 fd_step_scale, f64 fd_absolute_floor,

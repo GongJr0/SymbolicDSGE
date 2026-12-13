@@ -1,14 +1,16 @@
 #include "klein_qz.h"
+#include "../_common/sdsge_common.h"
+#include "../_common/sdsge_complex.h"
 
-/* Klein 'ouc' selection: select |alpha/beta| > 1, i.e. the generalized
- * eigenvalue lies outside the unit circle. Division-safe magnitude compare
- * (|alpha|^2 > |beta|^2); beta == 0 (infinite eigenvalue) selects true, as it
- * must. Fortran LOGICAL return: nonzero (true) / zero (false). Ported verbatim
- * from `_klein_ouc` in _core.pyx. */
+/* Klein 'ouc' selection: selects the stable roots, |beta/alpha| < 1 + tol, as
+ * the leading block; sdim counts them. Division-safe squared compare
+ * (c^2 |alpha|^2 > |beta|^2, c = 1 + tol); beta == 0 (a zero root) selects
+ * true, alpha == 0 (an infinite root) false. Fortran LOGICAL return. */
 static int klein_ouc(const c128 *alpha, const c128 *beta) {
-  const f64 aa = alpha->re * alpha->re + alpha->im * alpha->im;
-  const f64 bb = beta->re * beta->re + beta->im * beta->im;
-  return aa > bb;
+  const f64 aa = c128_abs2(*alpha);
+  const f64 bb = c128_abs2(*beta);
+  const f64 c = 1 + SDSGE_CLASSIFICATION_TOL;
+  return c * c * aa > bb; // tolerance mapped to squared magnitude.
 }
 
 arena_size klein_qz_arena_size(const i64 n) {

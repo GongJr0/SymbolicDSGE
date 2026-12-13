@@ -1,7 +1,6 @@
 """Native passthroughs for the Kalman filter recursions, including linear, extended, and unscented implementations."""
 
 from .._ckernels.kalman import (
-    stationary_covariance,
     kf_forward,
     kf_smooth,
     ekf_forward,
@@ -14,6 +13,7 @@ from .errors import (
     ShapeMismatchError,
     get_error_constructor,
 )
+from .resolvers import _stationary_P0
 from dataclasses import dataclass
 import numpy as np
 from numpy import float64
@@ -235,19 +235,14 @@ def _initialize_P0(
     """Initialize the state covariance matrix P0.
 
     If P0 is provided, it is used as given, symmetrized when requested. If not,
-    the stationary covariance is computed from A, B, and Q. If that fails, the
-    identity is returned.
+    the stationary covariance is computed from A, B, and Q.
     """
     if P0 is not None:
         P0 = P0.reshape(n, n)
         if symmetrize:
             return _sym(P0)
         return P0
-    else:
-        err, P0 = stationary_covariance(A, B, Q)
-        if err != 0:
-            P0 = np.eye(n, dtype=float64)
-        return P0
+    return _stationary_P0(A, B, Q)
 
 
 def _initialize_P0_unscented(
@@ -263,8 +258,7 @@ def _initialize_P0_unscented(
     A provided P0 is either the pruned covariance, shape ``(2 * n_state, 2 * n_state)``,
     or the state block, shape ``(n_state, n_state)``, embedded over a zero
     second-order block; it is symmetrized when requested. If not provided, the
-    stationary covariance of the state block is embedded the same way, or the
-    identity when there is none.
+    stationary covariance of the state block is embedded the same way.
     """
     n_z = 2 * n_state
     out = np.zeros((n_z, n_z), dtype=float64)
@@ -282,10 +276,7 @@ def _initialize_P0_unscented(
         if symmetrize:
             out = _sym(out)
     else:
-        err, P = stationary_covariance(A, B, Q)
-        if err != 0:
-            P = np.eye(n_state, dtype=float64)
-        out[:n_state, :n_state] = P
+        out[:n_state, :n_state] = _stationary_P0(A, B, Q)
     return out
 
 
