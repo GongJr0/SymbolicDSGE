@@ -1,14 +1,14 @@
 #include "klein_qz.h"
 
-/* Klein 'ouc' selection: select |alpha/beta| > 1, i.e. the generalized
+/* Klein 'ouc' selection: select |alpha/beta| > 1 + tol, i.e. the generalized
  * eigenvalue lies outside the unit circle. Division-safe magnitude compare
  * (|alpha|^2 > |beta|^2); beta == 0 (infinite eigenvalue) selects true, as it
- * must. Fortran LOGICAL return: nonzero (true) / zero (false). Ported verbatim
- * from `_klein_ouc` in _core.pyx. */
+ * must. Fortran LOGICAL return: nonzero (true) / zero (false). */
 static int klein_ouc(const c128 *alpha, const c128 *beta) {
   const f64 aa = alpha->re * alpha->re + alpha->im * alpha->im;
   const f64 bb = beta->re * beta->re + beta->im * beta->im;
-  return aa > bb;
+  const f64 c = 1 + SDSGE_CLASSIFICATION_TOL;
+  return c * c * aa > bb; // tolerance mapped to squared magnitude.
 }
 
 arena_size klein_qz_arena_size(const i64 n) {
