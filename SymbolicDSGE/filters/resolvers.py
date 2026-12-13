@@ -20,6 +20,7 @@ from numpy.typing import NDArray
 
 from ..core.resolvers import shock_covariance, measurement_covariance
 from .._ckernels.kalman import stationary_covariance
+from .._ckernels.kalman._kalman import CLASSIFICATION_TOL
 
 if TYPE_CHECKING:
     from ..core.solved_model import SolvedModel
@@ -359,27 +360,38 @@ def _build_R(model: SolvedModel, R: NDF | None, observables: Sequence[str]) -> N
     return measurement_covariance(model.config, observables=observables)
 
 
+def _stationary_P0(A: NDF, B: NDF, Q: NDF) -> NDF:
+    """Stationary covariance of ``x' = A x + B e``, ``e ~ N(0, Q)``, the default P0."""
+    err, P0 = stationary_covariance(A, B, Q)
+    if err != 0:
+        raise ValueError(
+            "Stationary state covariance did not converge. Pass P0 explicitly."
+        )
+    return P0
+
+
 def _build_default_P0(model: SolvedModel, filter_mode: FilterMode) -> NDF:
+    eig = model.policy.eig
+    n_state = model.compiled.n_state
+    if np.abs(eig[:n_state]).max() >= 1.0 - CLASSIFICATION_TOL:
+        raise ValueError(
+            "Stationary state covariance is not defined for non-stationary models. "
+            "Pass P0 explicitly."
+        )
+
     if filter_mode == FilterMode.UNSCENTED:
-        n_state = model.compiled.n_state
-        err, state_P0 = stationary_covariance(
+        state_P0 = _stationary_P0(
             model.policy.p,
             model.policy.B[:n_state, :],
             shock_covariance(model.config),
         )
-        if err != 0:
-            state_P0 = np.eye(n_state, dtype=float64)
         P0 = np.zeros((2 * n_state, 2 * n_state), dtype=float64)
         P0[:n_state, :n_state] = state_P0
         return P0
 
-    n_var = model.compiled.n_var
-    err, P0 = stationary_covariance(
+    return _stationary_P0(
         model.policy.A, model.policy.B, shock_covariance(model.config)
     )
-    if err != 0:
-        return np.eye(n_var, dtype=float64)
-    return P0
 
 
 def _build_P0(model: SolvedModel, filter_mode: FilterMode | str, P0: NDF | None) -> NDF:

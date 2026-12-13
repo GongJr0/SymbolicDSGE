@@ -4,7 +4,6 @@
 #include "../_common/sdsge_common.h"
 #include "../_common/sdsge_complex.h"
 
-#define SDSGE_CLASSIFICATION_TOL 1e-6
 /* Klein 'outside unit circle' selctg for zgges: LOGICAL FUNCTION SELCTG(ALPHA,
  * BETA), receiving two complex*16 by pointer and returning a Fortran LOGICAL
  * (int). */

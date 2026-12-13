@@ -27,6 +27,10 @@ typedef double f64;
 #define SQRT2 1.4142135623730951
 #define SDSGE_INV_SQRT_2PI 0.3989422804014327
 
+/* Unit-circle tolerance on root moduli. The Klein solve counts a root as stable
+ * below 1 + tol; a stationary covariance needs every state root below 1 - tol. */
+#define SDSGE_CLASSIFICATION_TOL 1e-6
+
 /* Status conventions, shared by every kernel in the tree.
  *
  * Zero is success, and it is the only success. Positive is a non-error outcome
