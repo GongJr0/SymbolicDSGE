@@ -260,7 +260,7 @@ def solve_model(
         )
 
     if not sol.is_determinate:
-        stab = sol.policy.stab
+        stab = sol.stab
         warnings.warn(
             f"Blanchard-Kahn condition violated. {stab.name} ({stab.value}): {stab.message}",
             UserWarning,

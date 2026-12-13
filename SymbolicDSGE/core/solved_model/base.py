@@ -22,7 +22,7 @@ import matplotlib.pyplot as plt
 from . import measurement
 from ..shock.generators import Shock, ShockPath
 from ..shock.spec import ShockSpec
-from ..solver_backend import BaseSolution
+from ..solver_backend import BKStatus, BaseSolution
 from ..sim_result import StatePath, SimResult
 from ..compiled_model import CompiledModel
 from ..config import ModelConfig
@@ -469,6 +469,11 @@ class SolvedModel(ABC, Generic[Policy]):
     def is_determinate(self) -> bool:
         """Whether the model's policy solution is determinate (stable and unique)."""
         return self.policy.is_determinate
+
+    @property
+    def stab(self) -> BKStatus:
+        """The model's policy solution's Blanchard-Kahn status."""
+        return self.policy.stab
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}({self.config.name})"

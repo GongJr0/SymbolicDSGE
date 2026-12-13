@@ -8,8 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from SymbolicDSGE.core import parse_config, compile_model, solve_model
-from SymbolicDSGE.core.solver_backend import BKStatus
+from SymbolicDSGE.core import BKStatus, parse_config, compile_model, solve_model
 
 MODELS = Path(__file__).resolve().parents[1] / "fixtures" / "models"
 
@@ -40,9 +39,9 @@ def test_determinate_solve_is_silent(gali, order):
         solved = solve_model(
             config, compiled=compiled, parameters=_params(config), order=order
         )
-    assert solved.policy.stab is BKStatus.DETERMINATE
+    assert solved.stab is BKStatus.DETERMINATE
     assert solved.is_determinate is True
-    assert "unique and stable" in solved.policy.stab.message
+    assert "unique and stable" in solved.stab.message
 
 
 # Gali (2015) is determinate as calibrated. A passive Taylor rule leaves a
@@ -58,5 +57,5 @@ def test_indeterminacy_warns_and_returns(gali, order):
             order=order,
         )
     assert BKStatus.INDETERMINATE.message in str(record[0].message)
-    assert solved.policy.stab is BKStatus.INDETERMINATE
+    assert solved.stab is BKStatus.INDETERMINATE
     assert solved.is_determinate is False

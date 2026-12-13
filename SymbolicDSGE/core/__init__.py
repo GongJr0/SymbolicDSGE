@@ -7,11 +7,13 @@ from .compiled_model import CompiledModel
 from .solved_model import SolvedModel
 from .shock.generators import Shock, ShockPath
 from .shock.table import DistributionTable
+from .solver_backend import BKStatus
 
 __all__ = [
     "ModelConfig",
     "CompiledModel",
     "SolvedModel",
+    "BKStatus",
     "Shock",
     "ShockPath",
     "DistributionTable",

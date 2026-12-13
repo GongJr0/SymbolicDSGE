@@ -13,6 +13,7 @@ from .core import (
     ShockPath,
     SolvedModel,
     CompiledModel,
+    BKStatus,
     parse_config,
     compile_model,
     solve_model,
@@ -27,6 +28,8 @@ __all__ = [
     "ModelConfig",
     "CompiledModel",
     "SolvedModel",
+    # BK error enum
+    "BKStatus",
     # Core parse/solve API
     "parse_config",
     "compile_model",
