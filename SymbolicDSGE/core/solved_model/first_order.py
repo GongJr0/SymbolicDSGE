@@ -1,11 +1,14 @@
 """First-order (Klein) solved model."""
 
 from __future__ import annotations
-from typing import Mapping
+from typing import Mapping, Sequence
 
 from numpy import float64, ndarray
 import numpy as np
 
+import pandas as pd
+
+from . import moments as m
 from .base import SolvedModel
 from ..shock.spec import ShockSpec, simulation_shock_matrix
 from ..solver_backend import FirstOrderSolution
@@ -57,3 +60,37 @@ class FirstOrderSolvedModel(SolvedModel[FirstOrderSolution]):
             self.policy.steady_state,
         )
         return StatePath(X, shocks=shock_mat)
+
+    def mean(self) -> pd.Series:
+        return m.fo_mean(self.policy, self.config, self.compiled)
+
+    def std(self, measurement_noise: bool = False) -> pd.Series:
+        return m.fo_std(self.policy, self.config, self.compiled, measurement_noise)
+
+    def cov(self, measurement_noise: bool = False) -> pd.DataFrame:
+        return m.fo_cov(self.policy, self.config, self.compiled, measurement_noise)
+
+    def corr(self, measurement_noise: bool = False) -> pd.DataFrame:
+        return m.fo_corr(self.policy, self.config, self.compiled, measurement_noise)
+
+    def autocov(self, n_lags: int) -> pd.DataFrame:
+        return m.fo_autocov(self.policy, self.config, self.compiled, n_lags)
+
+    def autocorr(self, n_lags: int, measurement_noise: bool = False) -> pd.DataFrame:
+        return m.fo_autocorr(
+            self.policy, self.config, self.compiled, n_lags, measurement_noise
+        )
+
+    def var_decomp(self, measurement_noise: bool = False) -> pd.DataFrame:
+        return m.fo_variance_decomposition(
+            self.policy, self.config, self.compiled, measurement_noise=measurement_noise
+        )
+
+    def fevd(
+        self,
+        horizon: int | Sequence[int],
+        measurement_noise: bool = False,
+    ) -> pd.DataFrame:
+        return m.fo_fevd(
+            self.policy, self.config, self.compiled, horizon, measurement_noise
+        )

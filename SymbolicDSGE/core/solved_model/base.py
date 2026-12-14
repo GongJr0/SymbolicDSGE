@@ -16,7 +16,7 @@ from typing import (
 import numpy as np
 from numpy import ndarray, float64
 from numpy.typing import NDArray
-
+import pandas as pd
 import matplotlib.pyplot as plt
 
 from . import measurement
@@ -71,6 +71,141 @@ class SolvedModel(ABC, Generic[Policy]):
         shock_scale: float = 1.0,
         x0: Mapping[str, float] | list[float] | ndarray | None = None,
     ) -> StatePath: ...
+
+    @abstractmethod
+    def mean(self) -> pd.Series:
+        """Means of the model variables and observables.
+
+        Non-stationary variables and observables report NaN.
+
+        Returns
+        -------
+        pd.Series
+            Mean series indexed by variable/observable names.
+        """
+
+    @abstractmethod
+    def std(self, measurement_noise: bool = False) -> pd.Series:
+        """Stationary standard deviations of the model variables and observables.
+
+        Non-stationary variables and observables report NaN.
+
+        Parameters
+        ----------
+        measurement_noise : bool
+            Whether to include measurement noise for observables.
+
+        Returns
+        -------
+        pd.Series
+            Standard deviations indexed by variable/observable names.
+        """
+
+    @abstractmethod
+    def cov(self, measurement_noise: bool = False) -> pd.DataFrame:
+        """Stationary covariance matrix of the model variables and observables.
+
+        Non-stationary variables and observables report NaN.
+
+        Parameters
+        ----------
+        measurement_noise : bool
+            Whether to include measurement noise for observables.
+
+        Returns
+        -------
+        pd.DataFrame
+            The covariance matrix indexed by variable/observable names.
+        """
+
+    @abstractmethod
+    def corr(self, measurement_noise: bool = False) -> pd.DataFrame:
+        """Stationary correlation matrix of the model variables and observables.
+
+        Non-stationary variables and observables report NaN.
+
+        Parameters
+        ----------
+        measurement_noise : bool
+            Whether to include measurement noise for observables.
+
+        Returns
+        -------
+        pd.DataFrame
+            Correlation matrix indexed by variable/observable names.
+        """
+
+    @abstractmethod
+    def autocov(self, n_lags: int) -> pd.DataFrame:
+        """Autocovariance matrix of the model variables and observables up to ``n_lags``.
+
+        Non-stationary variables and observables report NaN.
+
+        Parameters
+        ----------
+        n_lags : int
+            Number of lags to compute the autocovariance for.
+
+        Returns
+        -------
+        pd.DataFrame
+            Autocovariance matrices indexed by (lag, variable/observable) MultiIndex.
+        """
+
+    @abstractmethod
+    def autocorr(self, n_lags: int, measurement_noise: bool = False) -> pd.DataFrame:
+        """Autocorrelations of the model variables and observables up to ``n_lags``.
+
+        Parameters
+        ----------
+        n_lags : int
+            Number of lags to compute the autocorrelation for.
+        measurement_noise : bool
+            Whether to include measurement noise for observables.
+
+        Returns
+        -------
+        pd.DataFrame
+            Autocorrelations with variables/observables as rows and lags as columns.
+        """
+
+    @abstractmethod
+    def var_decomp(self, measurement_noise: bool = False) -> pd.DataFrame:
+        """Unconditional variance decomposition of the model variables and observables.
+
+        Parameters
+        ----------
+        measurement_noise : bool
+            Whether to include measurement noise for observables.
+
+        Returns
+        -------
+        pd.DataFrame
+            Variance decompositions as fractions of total variance,
+            with variables/observables as rows.
+        """
+
+    @abstractmethod
+    def fevd(
+        self,
+        horizon: int | Sequence[int],
+        measurement_noise: bool = False,
+    ) -> pd.DataFrame:
+        """Variance decomposition of the model variables and observables over specified horizons.
+
+        Parameters
+        ----------
+        horizon : int | Sequence[int]
+            The horizon(s) over which to compute the variance decomposition.
+        measurement_noise : bool
+            Whether to include measurement noise for observables.
+
+        Returns
+        -------
+        pd.DataFrame
+            Variance decompositions as fractions of total variance per horizon.
+            A (horizon, variable/observable) MultiIndex is returned.
+        """
 
     def sim(
         self,

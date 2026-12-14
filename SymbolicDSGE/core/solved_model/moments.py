@@ -151,14 +151,31 @@ def fo_variance_decomposition(
     policy: FirstOrderSolution,
     config: ModelConfig,
     compiled: CompiledModel,
-    horizon: int | Sequence[int] | None,
+    measurement_noise: bool,
+) -> pd.DataFrame:
+    """Unconditional variance decomposition."""
+    args = _fo_args(policy, config, compiled, measurement_noise)
+    names = _labels(compiled)
+    columns = [
+        *compiled.shock_names,
+        *(["measurement_noise"] if measurement_noise else []),
+    ]
+    out = m.fo_variance_decomposition(*args)
+    return pd.DataFrame(out, index=names, columns=columns)
+
+
+def fo_fevd(
+    policy: FirstOrderSolution,
+    config: ModelConfig,
+    compiled: CompiledModel,
+    horizon: int | Sequence[int],
     measurement_noise: bool,
 ) -> pd.DataFrame:
     """
     Variance decomposition over ``horizon``.
 
-    Unconditional shares for ``horizon=None``; otherwise long form over
-    ``(horizon, variable)`` rows, a single horizon included.
+    Long form over ``(horizon, variable)`` rows,
+    a single horizon included.
     """
     args = _fo_args(policy, config, compiled, measurement_noise)
     names = _labels(compiled)
@@ -166,11 +183,6 @@ def fo_variance_decomposition(
         *compiled.shock_names,
         *(["measurement_noise"] if measurement_noise else []),
     ]
-    if horizon is None:
-        out = m.fo_variance_decomposition(
-            *args,
-        )
-        return pd.DataFrame(out, index=names, columns=columns)
 
     horizons = np.atleast_1d(np.asarray(horizon, dtype=np.int64))
     out = m.fo_conditional_variance_decomposition(*args, horizons)

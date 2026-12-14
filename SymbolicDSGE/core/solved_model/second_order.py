@@ -1,9 +1,11 @@
 """Second-order solved model."""
 
 from __future__ import annotations
-from typing import Mapping
+from typing import Mapping, Sequence
 
 from numpy import ndarray
+
+import pandas as pd
 
 from .base import SolvedModel
 from ..shock.spec import ShockSpec, simulation_shock_matrix
@@ -67,3 +69,47 @@ class SecondOrderSolvedModel(SolvedModel[SecondOrderSolution]):
             policy.steady_state,
         )
         return StatePath(X, shocks=shock_mat)
+
+    def mean(self) -> pd.Series:
+        raise NotImplementedError(
+            "Theoretical moments for second-order models are not implemented."
+        )
+
+    def std(self, measurement_noise: bool = False) -> pd.Series:
+        raise NotImplementedError(
+            "Theoretical moments for second-order models are not implemented."
+        )
+
+    def cov(self, measurement_noise: bool = False) -> pd.DataFrame:
+        raise NotImplementedError(
+            "Theoretical moments for second-order models are not implemented."
+        )
+
+    def corr(self, measurement_noise: bool = False) -> pd.DataFrame:
+        raise NotImplementedError(
+            "Theoretical moments for second-order models are not implemented."
+        )
+
+    def autocov(self, n_lags: int) -> pd.DataFrame:
+        raise NotImplementedError(
+            "Theoretical moments for second-order models are not implemented."
+        )
+
+    def autocorr(self, n_lags: int, measurement_noise: bool = False) -> pd.DataFrame:
+        raise NotImplementedError(
+            "Theoretical moments for second-order models are not implemented."
+        )
+
+    def var_decomp(self, measurement_noise: bool = False) -> pd.DataFrame:
+        raise NotImplementedError(
+            "Variance decomposition for second-order models is not implemented."
+        )
+
+    def fevd(
+        self,
+        horizon: int | Sequence[int],
+        measurement_noise: bool = False,
+    ) -> pd.DataFrame:
+        raise NotImplementedError(
+            "Variance decomposition for second-order models is not implemented."
+        )
