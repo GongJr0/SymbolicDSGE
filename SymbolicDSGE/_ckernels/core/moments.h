@@ -65,7 +65,7 @@ i64 sdsge_moments_fo_vardec(sdsge_dgees_fn dgees,
                             const sdsge_moments_fo_spec *spec, f64 *out,
                             f64 *arena, i64 *iarena);
 
-/* out (n_o, n_h, n_e [+ 1]): shares of the h-step forecast error variance at
+/* out (n_h, n_o, n_e [+ 1]): shares of the h-step forecast error variance at
  * each of `horizons`, which are positive and strictly increasing. */
 arena_size sdsge_moments_fo_cond_vardec_arena_size(i64 n_s, i64 n_e, i64 n_o);
 i64 sdsge_moments_fo_cond_vardec(const sdsge_moments_fo_spec *spec,

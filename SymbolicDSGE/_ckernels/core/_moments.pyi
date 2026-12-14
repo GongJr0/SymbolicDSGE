@@ -9,6 +9,8 @@ from numpy.typing import NDArray
 
 _F64 = NDArray[float64]
 
+CLASSIFICATION_TOL: float = ...
+
 def lyapunov(A: _F64, W: _F64) -> tuple[int, _F64, _F64]:
     """Lyapunov solve.
 
@@ -69,4 +71,4 @@ def fo_conditional_variance_decomposition(
     R: _F64 | None,
     horizons: NDArray[int64],
 ) -> _F64:
-    """(n_o, n_h, n_e [+ 1]) h-step forecast error variance shares."""
+    """(n_h, n_o, n_e [+ 1]) h-step forecast error variance shares."""

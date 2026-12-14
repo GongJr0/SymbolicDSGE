@@ -7,7 +7,8 @@ from scipy.linalg cimport cython_lapack
 import numpy as np
 
 cdef extern from "../_common/sdsge_common.h":
-    int64_t SDSGE_NOT_PD
+    double SDSGE_CLASSIFICATION_TOL
+    int SDSGE_NOT_PD
     ctypedef struct arena_size:
         int64_t n_float
         int64_t n_int
@@ -71,6 +72,7 @@ cdef object _dgees_capsule = cython_lapack.__pyx_capi__["dgees"]
 cdef sdsge_dgees_fn _dgees = <sdsge_dgees_fn>PyCapsule_GetPointer(
     _dgees_capsule, PyCapsule_GetName(_dgees_capsule)
 )
+CLASSIFICATION_TOL = SDSGE_CLASSIFICATION_TOL
 
 
 def lyapunov(A, W):
@@ -292,7 +294,7 @@ def fo_variance_decomposition(p, Bs, Q, H, J, R):
 
 def fo_conditional_variance_decomposition(p, Bs, Q, H, J, R, horizons):
     """Shares of the h-step forecast error variance at each of ``horizons``,
-    shaped ``(n_o, n_h, n_e [+ 1])``."""
+    shaped ``(n_h, n_o, n_e [+ 1])``."""
     h = np.ascontiguousarray(horizons, dtype=np.int64)
     if h.ndim != 1 or h.shape[0] == 0:
         raise ValueError("horizons must be a non-empty sequence.")
@@ -302,7 +304,7 @@ def fo_conditional_variance_decomposition(p, Bs, Q, H, J, R, horizons):
     _ = _fill_fo_spec(&spec, p, Bs, Q, H, J, R)
     cdef int64_t n_h = h.shape[0]
     cdef int64_t n_c = spec.n_e + (R is not None)
-    out = np.empty((spec.n_o, n_h, n_c), dtype=np.float64)
+    out = np.empty((n_h, spec.n_o, n_c), dtype=np.float64)
     cdef arena_size sz = sdsge_moments_fo_cond_vardec_arena_size(
         spec.n_s, spec.n_e, spec.n_o)
     arena = np.empty(sz.n_float, dtype=np.float64)

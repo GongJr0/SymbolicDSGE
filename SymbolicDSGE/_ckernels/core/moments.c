@@ -491,7 +491,7 @@ i64 sdsge_moments_fo_cond_vardec(const sdsge_moments_fo_spec *spec,
     if (spec->Q[i * ne + i] == 0.0) {
       for (i64 o = 0; o < no; ++o) {
         for (i64 m = 0; m < n_h; ++m) {
-          out[(o * n_h + m) * nc + i] = 0.0;
+          out[(m * no + o) * nc + i] = 0.0;
         }
       }
       continue;
@@ -502,7 +502,7 @@ i64 sdsge_moments_fo_cond_vardec(const sdsge_moments_fo_spec *spec,
     for (i64 h = 1; m < n_h; ++h) {
       if (h == horizons[m]) {
         for (i64 o = 0; o < no; ++o) {
-          out[(o * n_h + m) * nc + i] =
+          out[(m * no + o) * nc + i] =
               moments_quad(spec->H + o * ns, W, ns) + j[o] * j[o];
         }
         ++m;
@@ -519,7 +519,7 @@ i64 sdsge_moments_fo_cond_vardec(const sdsge_moments_fo_spec *spec,
 
   for (i64 o = 0; o < no; ++o) {
     for (i64 m = 0; m < n_h; ++m) {
-      moments_shares(spec, o, out + (o * n_h + m) * nc);
+      moments_shares(spec, o, out + (m * no + o) * nc);
     }
   }
   return SDSGE_OK;
