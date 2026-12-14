@@ -4,8 +4,6 @@ Signatures only, for the LSP and mypy; they must stay in sync with
 ``_moments.pyx`` / ``moments.c`` / ``lyapunov.c``.
 """
 
-from typing import Sequence
-
 from numpy import float64, int64
 from numpy.typing import NDArray
 
@@ -17,42 +15,55 @@ def lyapunov(A: _F64, W: _F64) -> tuple[int, _F64, _F64]:
     ``X = A X A.T + W`` on the stable subspace of ``A`` and return ``(status, X, U1)``.
     """
 
-def autocov(
+def fo_cov(
     p: _F64,
     Bs: _F64,
     Q: _F64,
-    G: _F64,
+    H: _F64,
+    J: _F64,
     R: _F64 | None,
-    lag: int,
     normalize: bool,
 ) -> _F64:
-    """(n_o, n_o) ``Cov(x_t, x_{t-lag})``, or the correlation with ``normalize``."""
+    """(n_o, n_o) ``Cov(y_t)``, or the correlation with ``normalize``."""
 
-def autocorr(
+def fo_autocov(
     p: _F64,
     Bs: _F64,
     Q: _F64,
-    G: _F64,
+    H: _F64,
+    J: _F64,
+    n_lags: int,
+) -> _F64:
+    """(n_lags, n_o, n_o) ``Cov(y_t, y_{t-k})`` for ``k = 1..n_lags``."""
+
+def fo_autocorr(
+    p: _F64,
+    Bs: _F64,
+    Q: _F64,
+    H: _F64,
+    J: _F64,
     R: _F64 | None,
     n_lags: int,
 ) -> _F64:
-    """(n_o, n_lags) ``Corr(x_t, x_{t-k})`` of each output with itself."""
+    """(n_o, n_lags) ``Corr(y_t, y_{t-k})`` of each output with itself."""
 
-def variance_decomposition(
+def fo_variance_decomposition(
     p: _F64,
     Bs: _F64,
     Q: _F64,
-    G: _F64,
+    H: _F64,
+    J: _F64,
     R: _F64 | None,
 ) -> _F64:
     """(n_o, n_e [+ 1]) unconditional variance shares."""
 
-def conditional_variance_decomposition(
+def fo_conditional_variance_decomposition(
     p: _F64,
     Bs: _F64,
     Q: _F64,
-    G: _F64,
+    H: _F64,
+    J: _F64,
     R: _F64 | None,
-    horizons: Sequence[int] | NDArray[int64],
+    horizons: NDArray[int64],
 ) -> _F64:
     """(n_o, n_h, n_e [+ 1]) h-step forecast error variance shares."""

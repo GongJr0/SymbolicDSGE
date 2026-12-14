@@ -27,31 +27,40 @@ cdef extern from "lyapunov.h" nogil:
                                 double *arena, int64_t *iarena)
 
 cdef extern from "moments.h" nogil:
-    ctypedef struct sdsge_moments_spec:
+    ctypedef struct sdsge_moments_fo_spec:
         const double *p
         const double *Bs
         const double *Q
-        const double *G
+        const double *H
+        const double *J
         const double *R
         int64_t n_s
         int64_t n_e
         int64_t n_o
         int64_t n_r
-    arena_size sdsge_moments_autocov_arena_size(int64_t n_s, int64_t n_e, int64_t n_o)
-    int64_t sdsge_moments_autocov(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
-                                  int64_t lag, int normalize, double *out,
-                                  double *arena, int64_t *iarena)
-    arena_size sdsge_moments_autocorr_arena_size(int64_t n_s, int64_t n_e, int64_t n_o)
-    int64_t sdsge_moments_autocorr(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
-                                   int64_t n_lags, double *out, double *arena,
-                                   int64_t *iarena)
-    arena_size sdsge_moments_vardec_arena_size(int64_t n_s, int64_t n_e, int64_t n_o)
-    int64_t sdsge_moments_vardec(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
+    arena_size sdsge_moments_fo_cov_arena_size(int64_t n_s, int64_t n_e, int64_t n_o)
+    int64_t sdsge_moments_fo_cov(sdsge_dgees_fn dgees,
+                                 const sdsge_moments_fo_spec *spec, int normalize,
                                  double *out, double *arena, int64_t *iarena)
-    arena_size sdsge_moments_cond_vardec_arena_size(int64_t n_s, int64_t n_e)
-    int64_t sdsge_moments_cond_vardec(const sdsge_moments_spec *spec,
-                                      const int64_t *horizons, int64_t n_h,
+    arena_size sdsge_moments_fo_autocov_arena_size(int64_t n_s, int64_t n_e,
+                                                   int64_t n_o)
+    int64_t sdsge_moments_fo_autocov(sdsge_dgees_fn dgees,
+                                     const sdsge_moments_fo_spec *spec, int64_t n_lags,
+                                     double *out, double *arena, int64_t *iarena)
+    arena_size sdsge_moments_fo_autocorr_arena_size(int64_t n_s, int64_t n_e,
+                                                    int64_t n_o)
+    int64_t sdsge_moments_fo_autocorr(sdsge_dgees_fn dgees,
+                                      const sdsge_moments_fo_spec *spec, int64_t n_lags,
                                       double *out, double *arena, int64_t *iarena)
+    arena_size sdsge_moments_fo_vardec_arena_size(int64_t n_s, int64_t n_e, int64_t n_o)
+    int64_t sdsge_moments_fo_vardec(sdsge_dgees_fn dgees,
+                                    const sdsge_moments_fo_spec *spec, double *out,
+                                    double *arena, int64_t *iarena)
+    arena_size sdsge_moments_fo_cond_vardec_arena_size(int64_t n_s, int64_t n_e,
+                                                       int64_t n_o)
+    int64_t sdsge_moments_fo_cond_vardec(const sdsge_moments_fo_spec *spec,
+                                         const int64_t *horizons, int64_t n_h,
+                                         double *out, double *arena, int64_t *iarena)
 
 cdef object _dgees_capsule = cython_lapack.__pyx_capi__["dgees"]
 cdef sdsge_dgees_fn _dgees = <sdsge_dgees_fn>PyCapsule_GetPointer(
@@ -94,13 +103,14 @@ def lyapunov(A, W):
     return status, X, u[:, :n_unit]
 
 
-cdef tuple _fill_spec(sdsge_moments_spec *spec, p, Bs, Q, G, R):
+cdef tuple _fill_fo_spec(sdsge_moments_fo_spec *spec, p, Bs, Q, H, J, R):
     """Point ``spec`` at C-contiguous copies of the inputs. The returned tuple
     owns them and must outlive every kernel call reading ``spec``."""
     pa = np.ascontiguousarray(p, dtype=np.float64)
     Ba = np.ascontiguousarray(Bs, dtype=np.float64)
     Qa = np.ascontiguousarray(Q, dtype=np.float64)
-    Ga = np.ascontiguousarray(G, dtype=np.float64)
+    Ha = np.ascontiguousarray(H, dtype=np.float64)
+    Ja = np.ascontiguousarray(J, dtype=np.float64)
     if pa.ndim != 2 or pa.shape[0] != pa.shape[1] or pa.shape[0] == 0:
         raise ValueError("p must be square with at least one state.")
     cdef int64_t n_s = pa.shape[0]
@@ -109,19 +119,23 @@ cdef tuple _fill_spec(sdsge_moments_spec *spec, p, Bs, Q, G, R):
     cdef int64_t n_e = Ba.shape[1]
     if Qa.ndim != 2 or Qa.shape[0] != n_e or Qa.shape[1] != n_e:
         raise ValueError("Q must be square with one row per shock.")
-    if Ga.ndim != 2 or Ga.shape[1] != n_s or Ga.shape[0] == 0:
-        raise ValueError("G must have one column per state and at least one row.")
-    cdef int64_t n_o = Ga.shape[0]
+    if Ha.ndim != 2 or Ha.shape[1] != n_s or Ha.shape[0] == 0:
+        raise ValueError("H must have one column per state and at least one row.")
+    cdef int64_t n_o = Ha.shape[0]
+    if Ja.ndim != 2 or Ja.shape[0] != n_o or Ja.shape[1] != n_e:
+        raise ValueError("J must have one row per output and one column per shock.")
 
     cdef double[:, ::1] pv = pa
     cdef double[:, ::1] Bv = Ba
     cdef double[:, ::1] Qv = Qa
-    cdef double[:, ::1] Gv = Ga
+    cdef double[:, ::1] Hv = Ha
+    cdef double[:, ::1] Jv = Ja
     cdef double[:, ::1] Rv
     spec.p = &pv[0, 0]
     spec.Bs = &Bv[0, 0]
     spec.Q = &Qv[0, 0]
-    spec.G = &Gv[0, 0]
+    spec.H = &Hv[0, 0]
+    spec.J = &Jv[0, 0]
     spec.n_s = n_s
     spec.n_e = n_e
     spec.n_o = n_o
@@ -135,7 +149,7 @@ cdef tuple _fill_spec(sdsge_moments_spec *spec, p, Bs, Q, G, R):
         Rv = Ra
         spec.R = &Rv[0, 0]
         spec.n_r = Ra.shape[0]
-    return (pa, Ba, Qa, Ga, Ra)
+    return (pa, Ba, Qa, Ha, Ja, Ra)
 
 
 cdef _check(int64_t status):
@@ -153,15 +167,15 @@ cdef _check(int64_t status):
     raise RuntimeError(f"Moment kernel failed with status {status}.")
 
 
-def autocov(p, Bs, Q, G, R, int64_t lag, bint normalize):
-    """``Cov(x_t, x_{t-lag})`` of the outputs ``x_t = G s_t``, or their
-    correlation with ``normalize``. Nonstationary outputs are NaN."""
-    if lag < 0:
-        raise ValueError("lag must be non-negative.")
-    cdef sdsge_moments_spec spec
-    _ = _fill_spec(&spec, p, Bs, Q, G, R)
+def fo_cov(p, Bs, Q, H, J, R, bint normalize):
+    """``Cov(y_t)`` of the outputs ``y_t = H s_{t-1} + J e_t``, noise included,
+    or their correlation with ``normalize``. Nonstationary outputs are NaN."""
+    cdef sdsge_moments_fo_spec spec
+    _ = _fill_fo_spec(&spec, p, Bs, Q, H, J, R)
     out = np.empty((spec.n_o, spec.n_o), dtype=np.float64)
-    cdef arena_size sz = sdsge_moments_autocov_arena_size(spec.n_s, spec.n_e, spec.n_o)
+    cdef arena_size sz = sdsge_moments_fo_cov_arena_size(
+        spec.n_s, spec.n_e, spec.n_o
+    )
     arena = np.empty(sz.n_float, dtype=np.float64)
     iarena = np.empty(sz.n_int, dtype=np.int64)
     cdef double[:, ::1] ov = out
@@ -169,20 +183,46 @@ def autocov(p, Bs, Q, G, R, int64_t lag, bint normalize):
     cdef int64_t[::1] iarv = iarena
     cdef int64_t status
     with nogil:
-        status = sdsge_moments_autocov(
-            _dgees, &spec, lag, normalize, &ov[0, 0], &arv[0], &iarv[0])
+        status = sdsge_moments_fo_cov(
+            _dgees, &spec, normalize, &ov[0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
 
 
-def autocorr(p, Bs, Q, G, R, int64_t n_lags):
-    """``Corr(x_t, x_{t-k})`` of each output with itself, ``k = 1..n_lags``."""
+def fo_autocov(p, Bs, Q, H, J, int64_t n_lags):
+    """``Cov(y_t, y_{t-k})`` for ``k = 1..n_lags``, shaped ``(n_lags, n_o, n_o)``.
+    Nonstationary outputs are NaN."""
     if n_lags < 1:
         raise ValueError("n_lags must be at least 1.")
-    cdef sdsge_moments_spec spec
-    _ = _fill_spec(&spec, p, Bs, Q, G, R)
+    cdef sdsge_moments_fo_spec spec
+    _ = _fill_fo_spec(&spec, p, Bs, Q, H, J, None)
+    out = np.empty((n_lags, spec.n_o, spec.n_o), dtype=np.float64)
+    cdef arena_size sz = sdsge_moments_fo_autocov_arena_size(
+        spec.n_s, spec.n_e, spec.n_o
+    )
+    arena = np.empty(sz.n_float, dtype=np.float64)
+    iarena = np.empty(sz.n_int, dtype=np.int64)
+    cdef double[:, :, ::1] ov = out
+    cdef double[::1] arv = arena
+    cdef int64_t[::1] iarv = iarena
+    cdef int64_t status
+    with nogil:
+        status = sdsge_moments_fo_autocov(
+            _dgees, &spec, n_lags, &ov[0, 0, 0], &arv[0], &iarv[0])
+    _check(status)
+    return out
+
+
+def fo_autocorr(p, Bs, Q, H, J, R, int64_t n_lags):
+    """``Corr(y_t, y_{t-k})`` of each output with itself, ``k = 1..n_lags``."""
+    if n_lags < 1:
+        raise ValueError("n_lags must be at least 1.")
+    cdef sdsge_moments_fo_spec spec
+    _ = _fill_fo_spec(&spec, p, Bs, Q, H, J, R)
     out = np.empty((spec.n_o, n_lags), dtype=np.float64)
-    cdef arena_size sz = sdsge_moments_autocorr_arena_size(spec.n_s, spec.n_e, spec.n_o)
+    cdef arena_size sz = sdsge_moments_fo_autocorr_arena_size(
+        spec.n_s, spec.n_e, spec.n_o
+    )
     arena = np.empty(sz.n_float, dtype=np.float64)
     iarena = np.empty(sz.n_int, dtype=np.int64)
     cdef double[:, ::1] ov = out
@@ -190,20 +230,22 @@ def autocorr(p, Bs, Q, G, R, int64_t n_lags):
     cdef int64_t[::1] iarv = iarena
     cdef int64_t status
     with nogil:
-        status = sdsge_moments_autocorr(
+        status = sdsge_moments_fo_autocorr(
             _dgees, &spec, n_lags, &ov[0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
 
 
-def variance_decomposition(p, Bs, Q, G, R):
+def fo_variance_decomposition(p, Bs, Q, H, J, R):
     """Unconditional variance shares by orthogonalized shock, with a trailing
     noise column when ``R`` is given."""
-    cdef sdsge_moments_spec spec
-    _ = _fill_spec(&spec, p, Bs, Q, G, R)
+    cdef sdsge_moments_fo_spec spec
+    _ = _fill_fo_spec(&spec, p, Bs, Q, H, J, R)
     cdef int64_t n_c = spec.n_e + (R is not None)
     out = np.empty((spec.n_o, n_c), dtype=np.float64)
-    cdef arena_size sz = sdsge_moments_vardec_arena_size(spec.n_s, spec.n_e, spec.n_o)
+    cdef arena_size sz = sdsge_moments_fo_vardec_arena_size(
+        spec.n_s, spec.n_e, spec.n_o
+    )
     arena = np.empty(sz.n_float, dtype=np.float64)
     iarena = np.empty(sz.n_int, dtype=np.int64)
     cdef double[:, ::1] ov = out
@@ -211,13 +253,13 @@ def variance_decomposition(p, Bs, Q, G, R):
     cdef int64_t[::1] iarv = iarena
     cdef int64_t status
     with nogil:
-        status = sdsge_moments_vardec(
+        status = sdsge_moments_fo_vardec(
             _dgees, &spec, &ov[0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
 
 
-def conditional_variance_decomposition(p, Bs, Q, G, R, horizons):
+def fo_conditional_variance_decomposition(p, Bs, Q, H, J, R, horizons):
     """Shares of the h-step forecast error variance at each of ``horizons``,
     shaped ``(n_o, n_h, n_e [+ 1])``."""
     h = np.ascontiguousarray(horizons, dtype=np.int64)
@@ -225,12 +267,13 @@ def conditional_variance_decomposition(p, Bs, Q, G, R, horizons):
         raise ValueError("horizons must be a non-empty sequence.")
     if h[0] < 1 or np.any(np.diff(h) <= 0):
         raise ValueError("horizons must be positive and strictly increasing.")
-    cdef sdsge_moments_spec spec
-    _ = _fill_spec(&spec, p, Bs, Q, G, R)
+    cdef sdsge_moments_fo_spec spec
+    _ = _fill_fo_spec(&spec, p, Bs, Q, H, J, R)
     cdef int64_t n_h = h.shape[0]
     cdef int64_t n_c = spec.n_e + (R is not None)
     out = np.empty((spec.n_o, n_h, n_c), dtype=np.float64)
-    cdef arena_size sz = sdsge_moments_cond_vardec_arena_size(spec.n_s, spec.n_e)
+    cdef arena_size sz = sdsge_moments_fo_cond_vardec_arena_size(
+        spec.n_s, spec.n_e, spec.n_o)
     arena = np.empty(sz.n_float, dtype=np.float64)
     iarena = np.empty(sz.n_int, dtype=np.int64)
     cdef int64_t[::1] hv = h
@@ -239,7 +282,7 @@ def conditional_variance_decomposition(p, Bs, Q, G, R, horizons):
     cdef int64_t[::1] iarv = iarena
     cdef int64_t status
     with nogil:
-        status = sdsge_moments_cond_vardec(
+        status = sdsge_moments_fo_cond_vardec(
             &spec, &hv[0], n_h, &ov[0, 0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
