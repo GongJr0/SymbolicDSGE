@@ -24,6 +24,13 @@ typedef struct {
   i64 n_r;
 } sdsge_moments_fo_spec;
 
+/* nonstat (n_o): 1 where output o of y_t = H s_{t-1} + ... loads on a unit
+ * root of p, else 0. */
+arena_size sdsge_moments_fo_nonstationary_arena_size(i64 n_s);
+i64 sdsge_moments_fo_nonstationary(sdsge_dgees_fn dgees, const f64 *p,
+                                   const f64 *H, i64 n_s, i64 n_o, i64 *nonstat,
+                                   f64 *arena, i64 *iarena);
+
 /* out (n_o, n_o): Cov(y_t), noise included. With normalize, the correlation
  * matrix; correlations of a zero-variance output are NaN. Rows and columns of
  * nonstationary outputs are NaN. */

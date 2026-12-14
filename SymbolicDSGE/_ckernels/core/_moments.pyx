@@ -38,6 +38,11 @@ cdef extern from "moments.h" nogil:
         int64_t n_e
         int64_t n_o
         int64_t n_r
+    arena_size sdsge_moments_fo_nonstationary_arena_size(int64_t n_s)
+    int64_t sdsge_moments_fo_nonstationary(sdsge_dgees_fn dgees, const double *p,
+                                           const double *H, int64_t n_s, int64_t n_o,
+                                           int64_t *nonstat, double *arena,
+                                           int64_t *iarena)
     arena_size sdsge_moments_fo_cov_arena_size(int64_t n_s, int64_t n_e, int64_t n_o)
     int64_t sdsge_moments_fo_cov(sdsge_dgees_fn dgees,
                                  const sdsge_moments_fo_spec *spec, int normalize,
@@ -165,6 +170,32 @@ cdef _check(int64_t status):
             "nonzero-variance shocks."
         )
     raise RuntimeError(f"Moment kernel failed with status {status}.")
+
+
+def fo_nonstationary(p, H):
+    """Boolean mask over the rows of ``H``: True where the output loads on a
+    unit root of ``p``."""
+    cdef double[:, ::1] pv = np.ascontiguousarray(p, dtype=np.float64)
+    cdef double[:, ::1] Hv = np.ascontiguousarray(H, dtype=np.float64)
+    cdef int64_t n_s = pv.shape[0]
+    if pv.shape[1] != n_s or n_s == 0:
+        raise ValueError("p must be square with at least one state.")
+    if Hv.shape[1] != n_s or Hv.shape[0] == 0:
+        raise ValueError("H must have one column per state and at least one row.")
+    cdef int64_t n_o = Hv.shape[0]
+    out = np.empty(n_o, dtype=np.int64)
+    cdef arena_size sz = sdsge_moments_fo_nonstationary_arena_size(n_s)
+    arena = np.empty(sz.n_float, dtype=np.float64)
+    iarena = np.empty(sz.n_int, dtype=np.int64)
+    cdef int64_t[::1] ov = out
+    cdef double[::1] arv = arena
+    cdef int64_t[::1] iarv = iarena
+    cdef int64_t status
+    with nogil:
+        status = sdsge_moments_fo_nonstationary(
+            _dgees, &pv[0, 0], &Hv[0, 0], n_s, n_o, &ov[0], &arv[0], &iarv[0])
+    _check(status)
+    return out.astype(np.bool_)
 
 
 def fo_cov(p, Bs, Q, H, J, R, bint normalize):

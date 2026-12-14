@@ -23,12 +23,11 @@ static f64 moments_noise_var(const sdsge_moments_fo_spec *spec, const i64 o) {
   return (spec->R != NULL && r >= 0) ? spec->R[r * spec->n_r + r] : 0.0;
 }
 
-static void moments_mask(const sdsge_moments_fo_spec *spec,
-                         const f64 *SDSGE_RESTRICT u, const i64 n_unit,
-                         i64 *SDSGE_RESTRICT nonstat) {
-  const i64 ns = spec->n_s;
-  for (i64 o = 0; o < spec->n_o; ++o) {
-    const f64 *h = spec->H + o * ns;
+static void moments_mask(const f64 *SDSGE_RESTRICT H, const i64 ns,
+                         const i64 no, const f64 *SDSGE_RESTRICT u,
+                         const i64 n_unit, i64 *SDSGE_RESTRICT nonstat) {
+  for (i64 o = 0; o < no; ++o) {
+    const f64 *h = H + o * ns;
     nonstat[o] = 0;
     for (i64 j = 0; j < n_unit && !nonstat[o]; ++j) {
       f64 s = 0.0;
@@ -186,6 +185,30 @@ static void moments_lag1_seed(const sdsge_moments_fo_spec *spec,
   }
 }
 
+arena_size sdsge_moments_fo_nonstationary_arena_size(const i64 n_s) {
+  return add_arena(make_sizer(2 * n_s * n_s, 0),
+                   sdsge_lyapunov_schur_arena_size(n_s));
+}
+
+i64 sdsge_moments_fo_nonstationary(sdsge_dgees_fn dgees,
+                                   const f64 *SDSGE_RESTRICT p,
+                                   const f64 *SDSGE_RESTRICT H, const i64 n_s,
+                                   const i64 n_o, i64 *SDSGE_RESTRICT nonstat,
+                                   f64 *SDSGE_RESTRICT arena,
+                                   i64 *SDSGE_RESTRICT iarena) {
+  f64 *t = arena;
+  f64 *u = t + n_s * n_s;
+  f64 *scratch = u + n_s * n_s;
+  i64 n_unit = 0;
+  const i64 status =
+      sdsge_lyapunov_schur(dgees, p, n_s, t, u, &n_unit, scratch, iarena);
+  if (status != SDSGE_LYAPUNOV_OK) {
+    return status;
+  }
+  moments_mask(H, n_s, n_o, u, n_unit, nonstat);
+  return SDSGE_OK;
+}
+
 arena_size sdsge_moments_fo_cov_arena_size(const i64 n_s, const i64 n_e,
                                            const i64 n_o) {
   return add_arena(make_sizer(2 * n_s * n_s + n_o * n_s + n_o * n_e + n_o, n_o),
@@ -214,7 +237,7 @@ i64 sdsge_moments_fo_cov(sdsge_dgees_fn dgees,
   if (status != SDSGE_OK) {
     return status;
   }
-  moments_mask(spec, u, n_unit, nonstat);
+  moments_mask(spec->H, ns, no, u, n_unit, nonstat);
   moments_lag0(spec, gamma, HS, JQ, sd);
 
   const i64 r0 = no - spec->n_r;
@@ -270,7 +293,7 @@ i64 sdsge_moments_fo_autocov(sdsge_dgees_fn dgees,
   if (status != SDSGE_OK) {
     return status;
   }
-  moments_mask(spec, u, n_unit, nonstat);
+  moments_mask(spec->H, ns, no, u, n_unit, nonstat);
   moments_lag1_seed(spec, gamma, PS, BQ, V);
 
   f64 *cur = V;
@@ -330,7 +353,7 @@ i64 sdsge_moments_fo_autocorr(sdsge_dgees_fn dgees,
   if (status != SDSGE_OK) {
     return status;
   }
-  moments_mask(spec, u, n_unit, nonstat);
+  moments_mask(spec->H, ns, no, u, n_unit, nonstat);
   moments_lag0(spec, gamma, HS, JQ, sd);
   moments_lag1_seed(spec, gamma, PS, BQ, V);
 
@@ -397,7 +420,7 @@ i64 sdsge_moments_fo_vardec(sdsge_dgees_fn dgees,
   if (status != SDSGE_LYAPUNOV_OK) {
     return status;
   }
-  moments_mask(spec, u, n_unit, nonstat);
+  moments_mask(spec->H, ns, no, u, n_unit, nonstat);
 
   for (i64 i = 0; i < ne; ++i) {
     if (spec->Q[i * ne + i] == 0.0) {

@@ -4,7 +4,7 @@ Signatures only, for the LSP and mypy; they must stay in sync with
 ``_moments.pyx`` / ``moments.c`` / ``lyapunov.c``.
 """
 
-from numpy import float64, int64
+from numpy import bool_, float64, int64
 from numpy.typing import NDArray
 
 _F64 = NDArray[float64]
@@ -14,6 +14,9 @@ def lyapunov(A: _F64, W: _F64) -> tuple[int, _F64, _F64]:
 
     ``X = A X A.T + W`` on the stable subspace of ``A`` and return ``(status, X, U1)``.
     """
+
+def fo_nonstationary(p: _F64, H: _F64) -> NDArray[bool_]:
+    """(n_o,) True where the output loads on a unit root of ``p``."""
 
 def fo_cov(
     p: _F64,
