@@ -1,8 +1,7 @@
 # cython: language_level=3, boundscheck=False, wraparound=False, cdivision=True
 """Theoretical moment and variance decomposition kernels."""
 from libc.stdint cimport int64_t
-from cpython.pycapsule cimport PyCapsule_GetName, PyCapsule_GetPointer
-from scipy.linalg cimport cython_lapack
+from scipy.linalg.cython_lapack cimport dgees
 
 import numpy as np
 
@@ -16,12 +15,12 @@ cdef extern from "../_common/sdsge_common.h":
 cdef extern from "lyapunov.h" nogil:
     int64_t SDSGE_LYAPUNOV_SCHUR_FAIL
     int64_t SDSGE_LYAPUNOV_SINGULAR
-    ctypedef int (*sdsge_dselect2_fn)(double *wr, double *wi)
+    ctypedef int (*sdsge_dselect2_fn)(double *wr, double *wi) noexcept nogil
     ctypedef void (*sdsge_dgees_fn)(char *jobvs, char *sort,
                                     sdsge_dselect2_fn select, int *n,
                                     double *a, int *lda, int *sdim, double *wr,
                                     double *wi, double *vs, int *ldvs, double *work,
-                                    int *lwork, int *bwork, int *info)
+                                    int *lwork, int *bwork, int *info) noexcept nogil
     cdef arena_size sdsge_lyapunov_arena_size(int64_t n)
     cdef int64_t sdsge_lyapunov(sdsge_dgees_fn dgees, const double *A, const double *W,
                                 int64_t n, double *X, double *u, int64_t *n_unit,
@@ -68,10 +67,7 @@ cdef extern from "moments.h" nogil:
                                          const int64_t *horizons, int64_t n_h,
                                          double *out, double *arena, int64_t *iarena)
 
-cdef object _dgees_capsule = cython_lapack.__pyx_capi__["dgees"]
-cdef sdsge_dgees_fn _dgees = <sdsge_dgees_fn>PyCapsule_GetPointer(
-    _dgees_capsule, PyCapsule_GetName(_dgees_capsule)
-)
+cdef sdsge_dgees_fn _dgees = <sdsge_dgees_fn>dgees
 CLASSIFICATION_TOL = SDSGE_CLASSIFICATION_TOL
 
 
