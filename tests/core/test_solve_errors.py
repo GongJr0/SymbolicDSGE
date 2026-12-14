@@ -19,8 +19,8 @@ from SymbolicDSGE.core.solver_backend import (
 MODELS = Path(__file__).resolve().parents[1] / "fixtures" / "models"
 
 # `_classify` walks `compiled.var_names`, the canonical layout, which leads with
-# the lagged variables. Gali (2015) lags y, i, nu, a, and z, and leads pi and y_gap.
-_GALI_STATES = ("y", "i", "nu", "a", "z")
+# the lagged variables. Gali (2015) lags y, i, nu, a, z, and p; and leads pi and y_gap.
+_GALI_STATES = ("y", "i", "nu", "a", "z", "p")
 _GALI_JUMPS = ("pi", "y_gap")
 
 
@@ -117,7 +117,10 @@ def test_no_stable_solution_carries_the_partition_and_the_eigenvalues(gali):
 
     message = str(err)
     assert "Code: NO_STABLE_SOLUTION" in message
-    assert f"State space: 5 state(s) {_GALI_STATES}, 2 jump(s) {_GALI_JUMPS}" in message
+    assert (
+        f"State space: {len(_GALI_STATES)} state(s) {_GALI_STATES}, {len(_GALI_JUMPS)} jump(s) {_GALI_JUMPS}"
+        in message
+    )
     assert "Generalized eigenvalues:" in message
     assert "occurring at both dates" not in message
 

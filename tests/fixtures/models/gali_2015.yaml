@@ -1,8 +1,8 @@
 name: Gali2015
 
 variables: [pi, y_gap, y_nat, y, yhat, r_nat, r_real, i, n, m_real,
-            m_growth_ann, nu, a, r_real_ann, r_nat_ann, z, c,
-            w_real, mu, mu_hat]
+            m_growth_ann, m_nominal, nu, a, r_real_ann, r_nat_ann, z, p, w,
+            c, w_real, mu, mu_hat]
 
 shocks: [eps_a, eps_nu, eps_z]
 
@@ -25,7 +25,10 @@ equations:
     annual_natural_rate: r_nat_ann(t) = 4*r_nat(t)
     output_deviation: yhat(t) = y(t)
     resource_constraint: y(t) = c(t)
-    real_wage: w_real(t) = siggma*c(t) + varphi*n(t)
+    price_level: pi(t) = p(t)-p(t-1)
+    labor_supply: w(t)-p(t) = siggma*c(t) + varphi*n(t)
+    real_wage: w_real(t) = w(t)-p(t)
+    nominal_money: m_nominal(t) = m_real(t)+p(t)
     markup: mu(t) = -(siggma+(varphi+alppha)/(1-alppha))*y(t) + (1+varphi)/(1-alppha)*a(t)
     markup_gap: mu_hat(t) = -(siggma+(varphi+alppha)/(1-alppha))*y_gap(t)
 
