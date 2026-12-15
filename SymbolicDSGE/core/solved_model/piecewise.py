@@ -5,6 +5,9 @@ from typing import Mapping, Sequence
 from numpy import float64, int64, ndarray, fromiter
 from numpy.typing import NDArray
 
+import pandas as pd
+
+from . import moments as m
 from .base import SolvedModel, NDF
 from .first_order import FirstOrderSolvedModel
 from ..shock.generators import Shock, ShockPath
@@ -95,6 +98,43 @@ class PiecewiseSolvedModel(SolvedModel[PiecewiseSolution]):
         X += pol.steady_state
 
         return StatePath(X, shocks=shock_mat, regimes=regimes, diagnostics=diagnostics)
+
+    def mean(self) -> pd.Series:
+        return m.fo_mean(self.policy.ref, self.config, self.compiled)
+
+    def std(self, measurement_noise: bool = False) -> pd.Series:
+        return m.fo_std(self.policy.ref, self.config, self.compiled, measurement_noise)
+
+    def cov(self, measurement_noise: bool = False) -> pd.DataFrame:
+        return m.fo_cov(self.policy.ref, self.config, self.compiled, measurement_noise)
+
+    def corr(self, measurement_noise: bool = False) -> pd.DataFrame:
+        return m.fo_corr(self.policy.ref, self.config, self.compiled, measurement_noise)
+
+    def autocov(self, n_lags: int) -> pd.DataFrame:
+        return m.fo_autocov(self.policy.ref, self.config, self.compiled, n_lags)
+
+    def autocorr(self, n_lags: int, measurement_noise: bool = False) -> pd.DataFrame:
+        return m.fo_autocorr(
+            self.policy.ref, self.config, self.compiled, n_lags, measurement_noise
+        )
+
+    def var_decomp(self, measurement_noise: bool = False) -> pd.DataFrame:
+        return m.fo_variance_decomposition(
+            self.policy.ref,
+            self.config,
+            self.compiled,
+            measurement_noise=measurement_noise,
+        )
+
+    def fevd(
+        self,
+        horizon: int | Sequence[int],
+        measurement_noise: bool = False,
+    ) -> pd.DataFrame:
+        return m.fo_fevd(
+            self.policy.ref, self.config, self.compiled, horizon, measurement_noise
+        )
 
     def sim(
         self,

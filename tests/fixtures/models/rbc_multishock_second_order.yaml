@@ -11,13 +11,15 @@
 # Three processes, each entering through a different nonlinearity so that no
 # cross term is zero by construction:
 #   z  TFP, multiplies the production function
-#   d  discount factor, multiplies the Euler right-hand side
+#   d  discount factor, multiplies the Euler right-hand side; AR(2) with a
+#      complex root pair, transition's real Schur form gains a 2x2 block.
 #   g  government absorption, subtracted from output through its own exp
 # All three are zero in steady state, so the deterministic steady state is the
 # textbook RBC one with gbar taken out of consumption.
 #
 # Mirrors rbc_multishock_second_order.mod equation for equation in natural time,
-# as rbc_second_order.yaml mirrors rbc_second_order.mod.
+# as rbc_second_order.yaml mirrors rbc_second_order.mod. The .mod also carries
+# g_obs as an endogenous variable, since Dynare reports moments only for those.
 
 name: "RBC_MULTISHOCK_SECOND_ORDER"
 
@@ -36,7 +38,7 @@ equations:
     euler: "c(t)**(-gamma) = beta * exp(d(t)) * c(t+1)**(-gamma) * (alpha * exp(z(t+1)) * k(t)**(alpha - 1) + 1 - delta)"
     capital: "c(t) + k(t) + gbar * exp(g(t)) = exp(z(t)) * k(t-1)**alpha + (1 - delta) * k(t-1)"
     z_process: "z(t) = rho_z * z(t-1) + e_z"
-    d_process: "d(t) = rho_d * d(t-1) + e_d"
+    d_process: "d(t) = rho_d1 * d(t-1) + rho_d2 * d(t-2) + e_d"
     g_process: "g(t) = rho_g * g(t-1) + e_g"
 
   observables:
@@ -52,7 +54,8 @@ calibration:
     delta: 0.025
     gbar: 0.5
     rho_z: 0.95
-    rho_d: 0.80
+    rho_d1: 1.2
+    rho_d2: -0.5
     rho_g: 0.90
     sig_z: 0.010
     sig_d: 0.008

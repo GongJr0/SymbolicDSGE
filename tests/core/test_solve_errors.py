@@ -19,8 +19,8 @@ from SymbolicDSGE.core.solver_backend import (
 MODELS = Path(__file__).resolve().parents[1] / "fixtures" / "models"
 
 # `_classify` walks `compiled.var_names`, the canonical layout, which leads with
-# the lagged variables. Gali (2015) lags y, i, nu, a, and z, and leads pi and y_gap.
-_GALI_STATES = ("y", "i", "nu", "a", "z")
+# the lagged variables. Gali (2015) lags y, i, nu, a, z, and p; and leads pi and y_gap.
+_GALI_STATES = ("y", "i", "nu", "a", "z", "p")
 _GALI_JUMPS = ("pi", "y_gap")
 
 
@@ -117,7 +117,10 @@ def test_no_stable_solution_carries_the_partition_and_the_eigenvalues(gali):
 
     message = str(err)
     assert "Code: NO_STABLE_SOLUTION" in message
-    assert f"State space: 5 state(s) {_GALI_STATES}, 2 jump(s) {_GALI_JUMPS}" in message
+    assert (
+        f"State space: {len(_GALI_STATES)} state(s) {_GALI_STATES}, {len(_GALI_JUMPS)} jump(s) {_GALI_JUMPS}"
+        in message
+    )
     assert "Generalized eigenvalues:" in message
     assert "occurring at both dates" not in message
 
@@ -166,6 +169,17 @@ def test_non_finite_steady_state_residual_does_not_converge(tmp_path):
 
     assert exc.value.status is SolveStatus.NEWTON_NO_CONVERGE
     assert "State space:" not in str(exc.value)
+
+
+def test_nan_steady_state_residual_does_not_converge(rbc_multishock_test_model_path):
+    # #708: from c = k = 0 the residual turns NaN, which a max-norm skipping NaN
+    # measured as zero, reporting a NaN steady state as converged and failing
+    # later in QZ.
+    model = parse_config(rbc_multishock_test_model_path)
+    with pytest.raises(SteadyStateError) as exc:
+        solve_model(model, ss_seed={"c": 0.0, "k": 0.0})
+
+    assert exc.value.status is SolveStatus.NEWTON_NO_CONVERGE
 
 
 def test_every_status_has_a_failure_row():

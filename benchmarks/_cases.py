@@ -54,7 +54,7 @@ CASES = {
     "sw2007": Case("SW2007", "sw2007", seed=2007),
     "g2015": Case(
         "Gali 2015",
-        "gali_2015",
+        "gali_2015_stationary",
         seed=2015,
         observable_map=(("obs_pi_ann", "pi_ann"), ("obs_i_ann", "i_ann")),
     ),

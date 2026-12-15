@@ -17,6 +17,7 @@ var pi ${\pi}$
     n ${n}$
     m_real ${m-p}$
     m_growth_ann ${\Delta m}$
+    m_nominal ${m}$
     nu ${\nu}$
     a ${a}$
     r_real_ann ${r^{r,ann}}$
@@ -24,6 +25,8 @@ var pi ${\pi}$
     r_nat_ann ${r^{nat,ann}}$
     pi_ann ${\pi^{ann}}$
     z ${z}$
+    p ${p}$
+    w ${w}$
     c ${c}$
     w_real ${\frac{w}{p}}$
     mu ${\mu}$
@@ -87,7 +90,10 @@ model(linear);
   pi_ann = 4*pi;
   yhat = y-steady_state(y);
   y = c;
-  w_real = siggma*c + varphi*n;
+  pi = p-p(-1);
+  w-p = siggma*c + varphi*n;
+  w_real = w-p;
+  m_nominal = m_real+p;
   mu = -(siggma+(varphi+alppha)/(1-alppha))*y
        + (1+varphi)/(1-alppha)*a;
   mu_hat = -(siggma+(varphi+alppha)/(1-alppha))*y_gap;

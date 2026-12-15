@@ -27,6 +27,7 @@ from ._core import (
     simulate_second_order_pruned,
     steady_state_newton,
 )
+from . import _moments as moments
 
 __all__ = [
     "INC_CUR",
@@ -49,4 +50,5 @@ __all__ = [
     "simulate_linear_states_into",
     "simulate_second_order_pruned",
     "steady_state_newton",
+    "moments",
 ]

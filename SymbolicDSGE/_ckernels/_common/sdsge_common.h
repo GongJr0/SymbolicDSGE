@@ -28,7 +28,8 @@ typedef double f64;
 #define SDSGE_INV_SQRT_2PI 0.3989422804014327
 
 /* Unit-circle tolerance on root moduli. The Klein solve counts a root as stable
- * below 1 + tol; a stationary covariance needs every state root below 1 - tol. */
+ * below 1 + tol; a stationary covariance needs every state root below 1 - tol.
+ */
 #define SDSGE_CLASSIFICATION_TOL 1e-6
 
 /* Status conventions, shared by every kernel in the tree.
@@ -49,7 +50,7 @@ typedef double f64;
  *   5 klein_solve    6 pencil        7 ess              8 second_order
  *   9 steady_state   10 diag        11 kalman          12 mc_runner
  *  13 mc_transforms  14 occbin      15 regression      16 mcmc
- *  17 optim          18 estimation
+ *  17 optim          18 estimation  19 lyapunov
  *
  * Codes are only for failures. A positive status (an iteration cap, a fallback,
  * a halt, occbin's Dynare-mapped outcomes) stays outside the scheme, as does

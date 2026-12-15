@@ -76,7 +76,7 @@ i64 sdsge_steady_state_newton(sdsge_residual_fn residual,
     for (i64 k = 0; k < n; ++k) {
       r[k] = c128_real(out_c[k]);
       f64 ak = fabs(r[k]);
-      if (ak > nrm) {
+      if (!(ak <= nrm)) {
         nrm = ak;
       }
     }

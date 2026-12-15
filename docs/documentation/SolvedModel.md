@@ -195,6 +195,94 @@ __Returns:__
 | `None` | Displays a plot of the paths created by a given config. |
 
 &nbsp;
+<a id="solvedModelMoments"></a>
+
+## Theoretical Moments
+
+```python
+SolvedModel.mean() -> pd.Series
+SolvedModel.std(measurement_noise: bool = False) -> pd.Series
+SolvedModel.cov(measurement_noise: bool = False) -> pd.DataFrame
+SolvedModel.corr(measurement_noise: bool = False) -> pd.DataFrame
+SolvedModel.autocov(n_lags: int) -> pd.DataFrame
+SolvedModel.autocorr(n_lags: int, measurement_noise: bool = False) -> pd.DataFrame
+```
+
+Unconditional moments of the solved policy, computed in closed form. Every result is labeled by variable and observable name, in canonical order.
+
+__Inputs:__
+
+| __Name__ | __Description__ |
+|:---------|----------------:|
+| measurement_noise | Include measurement noise in the observables if `True`. |
+| n_lags | Number of lags $K$, at least 1. |
+
+__Returns:__
+
+| __Method__ | __Return__ |
+|:-----------|-----------:|
+| `mean` | `pd.Series` of means in levels; at second order, these include the risk correction. |
+| `std` | `pd.Series` of standard deviations. |
+| `cov` | `pd.DataFrame` $\mathrm{Cov}(y_t)$, with variables and observables as rows and columns. |
+| `corr` | `pd.DataFrame` $\mathrm{Corr}(y_t)$, with variables and observables as rows and columns; `NaN` for a zero-variance output. |
+| `autocov` | `pd.DataFrame` with a `(lag, variable)` MultiIndex; row $(k, i)$, column $j$ is $\mathrm{Cov}(y_{i,t}, y_{j,t-k})$ for $k = 1, \dots, K$. |
+| `autocorr` | `pd.DataFrame` with variables and observables as rows and one `lag` column per lag; entry $(i, k)$ is $\mathrm{Corr}(y_{i,t}, y_{i,t-k})$. |
+
+???+ info "Solution Order"
+    - First-order models report the moments of the linear solution.
+    - Second-order models report the moments of the pruned state space under Gaussian innovations.
+    - Piecewise models report the moments of the reference regime, the same policy `SolvedModel.sim_reference` simulates.
+
+???+ warning "Unit Roots"
+    At first order, outputs that load on a unit root of the state transition have `NaN` moments and unconditional decompositions.
+    Forecast error variances stay finite at every horizon.
+    At second order, a unit root raises a `ValueError`.
+
+???+ info "Non-Affine Measurements"
+    Observables enter at the solution's order: linearized at the steady state for first-order models, and expanded to second order for second-order models.
+    Simulated observables apply the exact measurement and the resulting empirical moments differ from theoretical ones through the measurement's higher-order curvature.
+
+???+ info "Measurement Noise"
+    With `measurement_noise=True`, the measurement noise covariance $R$ is added to the observables' contemporaneous covariance.
+    Note that (i.i.d.) measurement noise does not change the autocovariance; autocorrelations change only through the variance.
+    A model without a `measurement_noise` block is treated as $R = 0$.
+
+&nbsp;
+<a id="solvedModelVarDecomp"></a>
+
+## Variance Decompositions
+
+```python
+SolvedModel.var_decomp(measurement_noise: bool = False) -> pd.DataFrame
+SolvedModel.fevd(
+    horizon: int | Sequence[int],
+    measurement_noise: bool = False,
+) -> pd.DataFrame
+```
+
+Unconditional and forecast error variance decompositions by shock.
+
+__Inputs:__
+
+| __Name__ | __Description__ |
+|:---------|----------------:|
+| measurement_noise | Add a `measurement_noise` column holding the noise share if `True`. |
+| horizon | Forecast horizon, or a strictly increasing sequence of them. Horizon 1 is the impact period. |
+
+__Returns:__
+
+| __Method__ | __Return__ |
+|:-----------|-----------:|
+| `var_decomp` | `pd.DataFrame` with variables and observables as rows and shocks as columns; each row holds fractions summing to one. |
+| `fevd` | `pd.DataFrame` with a `(horizon, variable)` MultiIndex, also for a single horizon, and shocks as columns; each row holds fractions summing to one. |
+
+???+ info "Variance Decompositions"
+    Shocks are orthogonalized in declaration order by the lower Cholesky factor of their covariance.
+    With correlated shocks, the shares depend on that order.
+    Second-order models decompose the first-order part of the solution.
+    Shares are of the first-order variance and no attribution of shock interactions is attempted.
+
+&nbsp;
 <a id="solvedModelSaveSdsge"></a>
 
 ## `SolvedModel.save_sdsge`
