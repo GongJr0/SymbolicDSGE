@@ -100,8 +100,8 @@ def test_multishock_first_order_matches_dynare(solved_multishock, golden):
     ghx = _stack(np.real(pol.p), np.real(pol.f))[np.ix_(ri, si)]
     ghu = np.real(pol.B)[np.ix_(ri, ei)]
 
-    np.testing.assert_allclose(ghx, dr.ghx[gi], rtol=5e-6, atol=2e-7)
-    np.testing.assert_allclose(ghu, dr.ghu[gi], rtol=5e-6, atol=2e-7)
+    np.testing.assert_allclose(ghx, dr.ghx[gi], rtol=1e-10, atol=1e-11)
+    np.testing.assert_allclose(ghu, dr.ghu[gi], rtol=1e-10, atol=1e-11)
 
 
 def test_multishock_second_order_matches_dynare(solved_multishock, golden):
@@ -127,7 +127,7 @@ def test_multishock_second_order_matches_dynare(solved_multishock, golden):
         want = expected[gi].reshape(len(rows), *shape)
         for r, name in enumerate(rows):
             np.testing.assert_allclose(
-                got[r], want[r], rtol=5e-6, atol=2e-7, err_msg=f"{label} {name}"
+                got[r], want[r], rtol=1e-10, atol=1e-11, err_msg=f"{label} {name}"
             )
 
 
@@ -140,7 +140,9 @@ def test_multishock_risk_correction_matches_dynare(solved_multishock, golden):
     rows, ri, _, _ = _ms_axes(compiled, dr)
     sdsge = _stack(solved.policy.hss, solved.policy.gss)[ri]
 
-    np.testing.assert_allclose(sdsge, dr.ghs2[_dr_rows(dr, rows)], rtol=5e-6, atol=1e-8)
+    np.testing.assert_allclose(
+        sdsge, dr.ghs2[_dr_rows(dr, rows)], rtol=1e-10, atol=1e-13
+    )
 
 
 def test_multishock_Q_reproduces_the_calibrated_covariance(
@@ -244,7 +246,7 @@ def test_multishock_second_order_deterministic_sim_matches_dynare(
 
     out = solved.sim(len(sim.det), x0=_ms_x0(solved, sim)).X
 
-    np.testing.assert_allclose(out[:, sdsge], sim.det[:, dyn], rtol=2e-6, atol=2e-6)
+    np.testing.assert_allclose(out[:, sdsge], sim.det[:, dyn], rtol=1e-10, atol=1e-12)
 
 
 def test_multishock_second_order_stochastic_sim_matches_dynare(
@@ -262,7 +264,7 @@ def test_multishock_second_order_stochastic_sim_matches_dynare(
         shocks=_shock_map(sim.ex_stoch, sim),
     ).X
 
-    np.testing.assert_allclose(out[:, sdsge], sim.stoch[:, dyn], rtol=2e-6, atol=2e-6)
+    np.testing.assert_allclose(out[:, sdsge], sim.stoch[:, dyn], rtol=1e-10, atol=1e-12)
 
 
 def test_multishock_second_order_irf_matches_dynare(solved_multishock, golden):
@@ -274,4 +276,4 @@ def test_multishock_second_order_irf_matches_dynare(solved_multishock, golden):
 
     out = solved.irf(list(_MS_SHOCKS), T=len(sim.irf)).X
 
-    np.testing.assert_allclose(out[:, sdsge], sim.irf[:, dyn], rtol=2e-6, atol=2e-6)
+    np.testing.assert_allclose(out[:, sdsge], sim.irf[:, dyn], rtol=1e-10, atol=1e-12)

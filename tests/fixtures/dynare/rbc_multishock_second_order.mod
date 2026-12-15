@@ -48,13 +48,13 @@ model;
   g_obs = gbar * exp(g);
 end;
 
-initval;
+steady_state_model;
   z = 0;
   d = 0;
   g = 0;
-  g_obs = 0.5;
-  k = 28.35;
-  c = 1.807;
+  k = (alpha / (1/beta - 1 + delta))^(1 / (1 - alpha));
+  c = k^alpha - delta * k - gbar;
+  g_obs = gbar;
 end;
 steady;
 check;
