@@ -15,6 +15,7 @@ cdef extern from "../_common/sdsge_common.h":
 cdef extern from "lyapunov.h" nogil:
     int64_t SDSGE_LYAPUNOV_SCHUR_FAIL
     int64_t SDSGE_LYAPUNOV_SINGULAR
+    int64_t SDSGE_LYAPUNOV_UNIT_ROOT
     ctypedef int (*sdsge_dselect2_fn)(double *wr, double *wi) noexcept nogil
     ctypedef void (*sdsge_dgees_fn)(char *jobvs, char *sort,
                                     sdsge_dselect2_fn select, int *n,
@@ -44,6 +45,28 @@ cdef extern from "moments.h" nogil:
         int64_t n_e
         int64_t n_o
         int64_t n_r
+
+    ctypedef struct sdsge_moments_so_spec:
+        const double *hx
+        const double *hu
+        const double *hxx
+        const double *hxu
+        const double *huu
+        const double *hss
+        const double *Q
+        const double *G
+        const double *Gu
+        const double *Gxx
+        const double *Gxu
+        const double *Guu
+        const double *Gss
+        const double *R
+        int64_t n_s
+        int64_t n_e
+        int64_t n_o
+        int64_t n_r
+
+    # First-order
     arena_size sdsge_moments_nonstationary_arena_size(int64_t n_s)
     int64_t sdsge_moments_nonstationary(sdsge_dgees_fn dgees, const double *p,
                                         const double *H, int64_t n_s, int64_t n_o,
@@ -72,6 +95,29 @@ cdef extern from "moments.h" nogil:
     int64_t sdsge_moments_cond_vardec(const sdsge_moments_spec *spec,
                                       const int64_t *horizons, int64_t n_h,
                                       double *out, double *arena, int64_t *iarena)
+
+    # Second-order
+    arena_size sdsge_moments_so_mean_arena_size(int64_t n_s, int64_t n_e)
+    int64_t sdsge_moments_so_mean(sdsge_dgees_fn dgees,
+                                  const sdsge_moments_so_spec *spec, double *out,
+                                  double *arena, int64_t *iarena)
+    arena_size sdsge_moments_so_cov_arena_size(int64_t n_s, int64_t n_e,
+                                               int64_t n_o)
+    int64_t sdsge_moments_so_cov(sdsge_dgees_fn dgees,
+                                 const sdsge_moments_so_spec *spec, int normalize,
+                                 double *out, double *arena, int64_t *iarena)
+    arena_size sdsge_moments_so_autocov_arena_size(int64_t n_s, int64_t n_e,
+                                                   int64_t n_o)
+    int64_t sdsge_moments_so_autocov(sdsge_dgees_fn dgees,
+                                     const sdsge_moments_so_spec *spec,
+                                     int64_t n_lags, double *out, double *arena,
+                                     int64_t *iarena)
+    arena_size sdsge_moments_so_autocorr_arena_size(int64_t n_s, int64_t n_e,
+                                                    int64_t n_o)
+    int64_t sdsge_moments_so_autocorr(sdsge_dgees_fn dgees,
+                                      const sdsge_moments_so_spec *spec,
+                                      int64_t n_lags, double *out, double *arena,
+                                      int64_t *iarena)
 
 cdef sdsge_dgees_fn _dgees = <sdsge_dgees_fn>dgees
 CLASSIFICATION_TOL = SDSGE_CLASSIFICATION_TOL
@@ -197,6 +243,11 @@ cdef _check(int64_t status):
         raise RuntimeError("Schur decomposition of the state transition failed.")
     if status == SDSGE_LYAPUNOV_SINGULAR:
         raise RuntimeError("The stationary covariance system is singular.")
+    if status == SDSGE_LYAPUNOV_UNIT_ROOT:
+        raise ValueError(
+            "The state transition has a unit root; second-order moments "
+            "require a stationary model."
+        )
     if status == SDSGE_NOT_PD:
         raise ValueError(
             "The shock covariance is not positive definite over its "
@@ -348,5 +399,171 @@ def fo_conditional_variance_decomposition(p, Bs, Q, H, J, R, horizons):
     with nogil:
         status = sdsge_moments_cond_vardec(
             &spec, &hv[0], n_h, &ov[0, 0, 0], &arv[0], &iarv[0])
+    _check(status)
+    return out
+
+
+cdef _expect(a, name, tuple shape):
+    if a.shape != shape:
+        raise ValueError(f"{name} must have shape {shape}, got {a.shape}.")
+
+
+cdef tuple _fill_so_spec(sdsge_moments_so_spec *spec, hx, hu, hxx, hxu, huu,
+                         hss, Q, G, Gu, Gxx, Gxu, Guu, Gss, R):
+    """Point ``spec`` at C-contiguous copies of the inputs. The returned tuple
+    owns them and must outlive every kernel call reading ``spec``."""
+    a = [np.ascontiguousarray(x, dtype=np.float64)
+         for x in (hx, hu, hxx, hxu, huu, hss, Q, G, Gu, Gxx, Gxu, Guu, Gss)]
+    if a[0].ndim != 2 or a[0].shape[0] == 0:
+        raise ValueError("hx must be square with at least one state.")
+    if a[1].ndim != 2:
+        raise ValueError("hu must be 2D.")
+    if a[7].ndim != 2 or a[7].shape[0] == 0:
+        raise ValueError("G must be 2D with at least one output.")
+    cdef int64_t n_s = a[0].shape[0]
+    cdef int64_t n_e = a[1].shape[1]
+    cdef int64_t n_o = a[7].shape[0]
+    shapes = (
+        ("hx", (n_s, n_s)), ("hu", (n_s, n_e)), ("hxx", (n_s, n_s, n_s)),
+        ("hxu", (n_s, n_s, n_e)), ("huu", (n_s, n_e, n_e)), ("hss", (n_s,)),
+        ("Q", (n_e, n_e)), ("G", (n_o, n_s)), ("Gu", (n_o, n_e)),
+        ("Gxx", (n_o, n_s, n_s)), ("Gxu", (n_o, n_s, n_e)),
+        ("Guu", (n_o, n_e, n_e)), ("Gss", (n_o,)),
+    )
+    for x, (name, shape) in zip(a, shapes):
+        _expect(x, name, shape)
+
+    cdef double[:, ::1] hxv = a[0]
+    cdef double[:, ::1] huv = a[1]
+    cdef double[:, :, ::1] hxxv = a[2]
+    cdef double[:, :, ::1] hxuv = a[3]
+    cdef double[:, :, ::1] huuv = a[4]
+    cdef double[::1] hssv = a[5]
+    cdef double[:, ::1] Qv = a[6]
+    cdef double[:, ::1] Gv = a[7]
+    cdef double[:, ::1] Guv = a[8]
+    cdef double[:, :, ::1] Gxxv = a[9]
+    cdef double[:, :, ::1] Gxuv = a[10]
+    cdef double[:, :, ::1] Guuv = a[11]
+    cdef double[::1] Gssv = a[12]
+    cdef double[:, ::1] Rv
+    spec.hx = &hxv[0, 0]
+    spec.hu = &huv[0, 0]
+    spec.hxx = &hxxv[0, 0, 0]
+    spec.hxu = &hxuv[0, 0, 0]
+    spec.huu = &huuv[0, 0, 0]
+    spec.hss = &hssv[0]
+    spec.Q = &Qv[0, 0]
+    spec.G = &Gv[0, 0]
+    spec.Gu = &Guv[0, 0]
+    spec.Gxx = &Gxxv[0, 0, 0]
+    spec.Gxu = &Gxuv[0, 0, 0]
+    spec.Guu = &Guuv[0, 0, 0]
+    spec.Gss = &Gssv[0]
+    spec.n_s = n_s
+    spec.n_e = n_e
+    spec.n_o = n_o
+    spec.R = NULL
+    spec.n_r = 0
+    Ra = None
+    if R is not None:
+        Ra = np.ascontiguousarray(R, dtype=np.float64)
+        if Ra.ndim != 2 or Ra.shape[0] != Ra.shape[1] or Ra.shape[0] > n_o:
+            raise ValueError("R must be square with at most one row per output.")
+        Rv = Ra
+        spec.R = &Rv[0, 0]
+        spec.n_r = Ra.shape[0]
+    return (a, Ra)
+
+
+def so_mean(hx, hu, hxx, hxu, huu, hss, Q, G, Gu, Gxx, Gxu, Guu, Gss):
+    """``E[y_t]`` of the pruned second-order outputs, as a deviation from the
+    steady state."""
+    cdef sdsge_moments_so_spec spec
+    _ = _fill_so_spec(&spec, hx, hu, hxx, hxu, huu, hss, Q, G, Gu, Gxx, Gxu,
+                      Guu, Gss, None)
+    out = np.empty(spec.n_o, dtype=np.float64)
+    cdef arena_size sz = sdsge_moments_so_mean_arena_size(spec.n_s, spec.n_e)
+    arena = np.empty(sz.n_float, dtype=np.float64)
+    iarena = np.empty(sz.n_int, dtype=np.int64)
+    cdef double[::1] ov = out
+    cdef double[::1] arv = arena
+    cdef int64_t[::1] iarv = iarena
+    cdef int64_t status
+    with nogil:
+        status = sdsge_moments_so_mean(_dgees, &spec, &ov[0], &arv[0], &iarv[0])
+    _check(status)
+    return out
+
+
+def so_cov(hx, hu, hxx, hxu, huu, hss, Q, G, Gu, Gxx, Gxu, Guu, Gss, R,
+           bint normalize):
+    """``Cov(y_t)`` of the pruned second-order outputs, noise included, or
+    their correlation with ``normalize``."""
+    cdef sdsge_moments_so_spec spec
+    _ = _fill_so_spec(&spec, hx, hu, hxx, hxu, huu, hss, Q, G, Gu, Gxx, Gxu,
+                      Guu, Gss, R)
+    out = np.empty((spec.n_o, spec.n_o), dtype=np.float64)
+    cdef arena_size sz = sdsge_moments_so_cov_arena_size(
+        spec.n_s, spec.n_e, spec.n_o)
+    arena = np.empty(sz.n_float, dtype=np.float64)
+    iarena = np.empty(sz.n_int, dtype=np.int64)
+    cdef double[:, ::1] ov = out
+    cdef double[::1] arv = arena
+    cdef int64_t[::1] iarv = iarena
+    cdef int64_t status
+    with nogil:
+        status = sdsge_moments_so_cov(
+            _dgees, &spec, normalize, &ov[0, 0], &arv[0], &iarv[0])
+    _check(status)
+    return out
+
+
+def so_autocov(hx, hu, hxx, hxu, huu, hss, Q, G, Gu, Gxx, Gxu, Guu, Gss,
+               int64_t n_lags):
+    """``Cov(y_t, y_{t-k})`` of the pruned second-order outputs for
+    ``k = 1..n_lags``, shaped ``(n_lags, n_o, n_o)``."""
+    if n_lags < 1:
+        raise ValueError("n_lags must be at least 1.")
+    cdef sdsge_moments_so_spec spec
+    _ = _fill_so_spec(&spec, hx, hu, hxx, hxu, huu, hss, Q, G, Gu, Gxx, Gxu,
+                      Guu, Gss, None)
+    out = np.empty((n_lags, spec.n_o, spec.n_o), dtype=np.float64)
+    cdef arena_size sz = sdsge_moments_so_autocov_arena_size(
+        spec.n_s, spec.n_e, spec.n_o)
+    arena = np.empty(sz.n_float, dtype=np.float64)
+    iarena = np.empty(sz.n_int, dtype=np.int64)
+    cdef double[:, :, ::1] ov = out
+    cdef double[::1] arv = arena
+    cdef int64_t[::1] iarv = iarena
+    cdef int64_t status
+    with nogil:
+        status = sdsge_moments_so_autocov(
+            _dgees, &spec, n_lags, &ov[0, 0, 0], &arv[0], &iarv[0])
+    _check(status)
+    return out
+
+
+def so_autocorr(hx, hu, hxx, hxu, huu, hss, Q, G, Gu, Gxx, Gxu, Guu, Gss, R,
+                int64_t n_lags):
+    """``Corr(y_t, y_{t-k})`` of each pruned second-order output with itself,
+    ``k = 1..n_lags``."""
+    if n_lags < 1:
+        raise ValueError("n_lags must be at least 1.")
+    cdef sdsge_moments_so_spec spec
+    _ = _fill_so_spec(&spec, hx, hu, hxx, hxu, huu, hss, Q, G, Gu, Gxx, Gxu,
+                      Guu, Gss, R)
+    out = np.empty((spec.n_o, n_lags), dtype=np.float64)
+    cdef arena_size sz = sdsge_moments_so_autocorr_arena_size(
+        spec.n_s, spec.n_e, spec.n_o)
+    arena = np.empty(sz.n_float, dtype=np.float64)
+    iarena = np.empty(sz.n_int, dtype=np.int64)
+    cdef double[:, ::1] ov = out
+    cdef double[::1] arv = arena
+    cdef int64_t[::1] iarv = iarena
+    cdef int64_t status
+    with nogil:
+        status = sdsge_moments_so_autocorr(
+            _dgees, &spec, n_lags, &ov[0, 0], &arv[0], &iarv[0])
     _check(status)
     return out

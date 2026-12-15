@@ -78,3 +78,76 @@ def fo_conditional_variance_decomposition(
     horizons: NDArray[int64],
 ) -> _F64:
     """(n_h, n_o, n_e [+ 1]) h-step forecast error variance shares."""
+
+def so_mean(
+    hx: _F64,
+    hu: _F64,
+    hxx: _F64,
+    hxu: _F64,
+    huu: _F64,
+    hss: _F64,
+    Q: _F64,
+    G: _F64,
+    Gu: _F64,
+    Gxx: _F64,
+    Gxu: _F64,
+    Guu: _F64,
+    Gss: _F64,
+) -> _F64:
+    """(n_o,) pruned second-order ``E[y_t]``, as a deviation from the steady state."""
+
+def so_cov(
+    hx: _F64,
+    hu: _F64,
+    hxx: _F64,
+    hxu: _F64,
+    huu: _F64,
+    hss: _F64,
+    Q: _F64,
+    G: _F64,
+    Gu: _F64,
+    Gxx: _F64,
+    Gxu: _F64,
+    Guu: _F64,
+    Gss: _F64,
+    R: _F64 | None,
+    normalize: bool,
+) -> _F64:
+    """(n_o, n_o) pruned second-order ``Cov(y_t)``, or the correlation with ``normalize``."""
+
+def so_autocov(
+    hx: _F64,
+    hu: _F64,
+    hxx: _F64,
+    hxu: _F64,
+    huu: _F64,
+    hss: _F64,
+    Q: _F64,
+    G: _F64,
+    Gu: _F64,
+    Gxx: _F64,
+    Gxu: _F64,
+    Guu: _F64,
+    Gss: _F64,
+    n_lags: int,
+) -> _F64:
+    """(n_lags, n_o, n_o) pruned second-order ``Cov(y_t, y_{t-k})`` for ``k = 1..n_lags``."""
+
+def so_autocorr(
+    hx: _F64,
+    hu: _F64,
+    hxx: _F64,
+    hxu: _F64,
+    huu: _F64,
+    hss: _F64,
+    Q: _F64,
+    G: _F64,
+    Gu: _F64,
+    Gxx: _F64,
+    Gxu: _F64,
+    Guu: _F64,
+    Gss: _F64,
+    R: _F64 | None,
+    n_lags: int,
+) -> _F64:
+    """(n_o, n_lags) pruned second-order ``Corr(y_t, y_{t-k})`` of each output with itself."""
