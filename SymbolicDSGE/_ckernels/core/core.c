@@ -1,4 +1,5 @@
 #include "core.h"
+#include <stddef.h>
 
 void sdsge_assemble_transition(const f64 *SDSGE_RESTRICT p,
                                const f64 *SDSGE_RESTRICT f, const i64 n_state,
@@ -36,14 +37,11 @@ arena_size sdsge_simulate_linear_states_arena_size(const i64 n) {
   return make_sizer(2 * n, 0);
 }
 
-void sdsge_simulate_linear_states(const f64 *SDSGE_RESTRICT A,
-                                  const f64 *SDSGE_RESTRICT B,
-                                  const f64 *SDSGE_RESTRICT x0,
-                                  const f64 *SDSGE_RESTRICT shock,
-                                  const f64 *SDSGE_RESTRICT ss,
-                                  f64 *SDSGE_RESTRICT out,
-                                  f64 *SDSGE_RESTRICT arena, const i64 T,
-                                  const i64 n, const i64 k) {
+void sdsge_simulate_linear_states(
+    const f64 *SDSGE_RESTRICT A, const f64 *SDSGE_RESTRICT B,
+    const f64 *SDSGE_RESTRICT x0, const f64 *SDSGE_RESTRICT shock,
+    const f64 *SDSGE_RESTRICT ss, f64 *SDSGE_RESTRICT out,
+    f64 *SDSGE_RESTRICT arena, const i64 T, const i64 n, const i64 k) {
   f64 *SDSGE_RESTRICT cur = arena;
   f64 *SDSGE_RESTRICT next = arena + n;
 
@@ -89,7 +87,7 @@ void sdsge_affine_observations(const f64 *SDSGE_RESTRICT states,
 }
 
 arena_size sdsge_simulate_second_order_pruned_arena_size(const i64 nx,
-                                                        const i64 n_exog) {
+                                                         const i64 n_exog) {
   return make_sizer(4 * nx + sdsge_second_order_step_scratch(nx, n_exog), 0);
 }
 
@@ -116,12 +114,10 @@ void sdsge_simulate_second_order_pruned(
   }
 
   for (i64 t = 0; t < T; ++t) {
-    const f64 *SDSGE_RESTRICT u =
-        n_exog > 0 ? shock + t * n_exog : NULL;
+    const f64 *SDSGE_RESTRICT u = n_exog > 0 ? shock + t * n_exog : NULL;
     sdsge_second_order_step(hx, gx, bu, hxx, gxx, hxu, gxu, huu, guu, hss, gss,
-                            x1_cur, x2_cur, u, ss, x1_next,
-                            x2_next, out + t * (nx + ny), step, nx, ny,
-                            n_exog);
+                            x1_cur, x2_cur, u, ss, x1_next, x2_next,
+                            out + t * (nx + ny), step, nx, ny, n_exog);
     f64 *tmp = x1_cur;
     x1_cur = x1_next;
     x1_next = tmp;

@@ -3,6 +3,7 @@
 #include "../_common/sdsge_linalg.h"
 #include "lyapunov.h"
 #include <math.h>
+#include <stddef.h>
 
 static f64 moments_quad(const f64 *SDSGE_RESTRICT g,
                         const f64 *SDSGE_RESTRICT S, const i64 n) {
