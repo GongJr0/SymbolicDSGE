@@ -526,10 +526,9 @@ i64 sdsge_moments_cond_vardec(const sdsge_moments_spec *spec,
 
 enum { SO_WRITE, SO_ADD, SO_ADD_SYM };
 
-/* Y[r] = A X[r] B^T over the rows of X (rows, p, q), so Y (rows, n1, n2) is
- * Y[r, b, c] = sum_{l,m} X[r, l, m] A[b, l] B[c, m]. SO_ADD adds it to Y and
- * SO_ADD_SYM adds it plus its transpose (n1 == n2). tmp is p * n2, prod is
- * n1 * n2. */
+/* Y (rows, n1, n2) is Y[r, b, c] = sum_{l,m} X[r, l, m] A[b, l] B[c, m]. SO_ADD
+ * adds it to Y and SO_ADD_SYM adds it plus its transpose (n1 == n2). tmp is p *
+ * n2, prod is n1 * n2. */
 static void so_pair(const f64 *SDSGE_RESTRICT X, const i64 rows, const i64 p,
                     const i64 q, const f64 *SDSGE_RESTRICT A, const i64 n1,
                     const f64 *SDSGE_RESTRICT B, const i64 n2, const int mode,

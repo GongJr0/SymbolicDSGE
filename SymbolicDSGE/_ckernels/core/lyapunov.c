@@ -170,7 +170,7 @@ static i64 lyap_quasi_triangular(const f64 *SDSGE_RESTRICT T,
       }
     }
 
-    /* T is zero below its subdiagonal, so row r of T v starts at p = r - 1. */
+    /* Row r of T v starts at p = r - 1. */
     for (i64 r = 0; r <= j1; ++r) {
       for (i64 c = 0; c < cb; ++c) {
         f64 s = C[r * m + j0 + c];

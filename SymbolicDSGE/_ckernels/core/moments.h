@@ -4,8 +4,8 @@
 #include "../_common/sdsge_common.h"
 #include "lyapunov.h"
 
-/* Dynare's schur_vec_tol: an output loading on a unit-root Schur vector at or
- * above this is nonstationary, and its moments are NaN. */
+/* An output loading on a unit-root Schur vector at or above this is
+ * nonstationary, and its moments are NaN. */
 #define SDSGE_MOMENTS_SCHUR_VEC_TOL 1e-11
 
 /* First-order solution:
