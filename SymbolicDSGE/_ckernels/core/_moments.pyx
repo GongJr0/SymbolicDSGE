@@ -22,9 +22,15 @@ cdef extern from "lyapunov.h" nogil:
                                     double *wi, double *vs, int *ldvs, double *work,
                                     int *lwork, int *bwork, int *info) noexcept nogil
     cdef arena_size sdsge_lyapunov_arena_size(int64_t n)
-    cdef int64_t sdsge_lyapunov(sdsge_dgees_fn dgees, const double *A, const double *W,
+    cdef int64_t sdsge_lyapunov(sdsge_dgees_fn dgees, double *A, double *W,
                                 int64_t n, double *X, double *u, int64_t *n_unit,
-                                double *arena, int64_t *iarena)
+                                double *arena, int64_t *iarena) nogil
+
+    cdef arena_size sdsge_lyapunov3_arena_size(int64_t n)
+    cdef int64_t sdsge_lyapunov3(sdsge_dgees_fn dgees, double *A, double *R,
+                                 int64_t n, double *X, double *arena,
+                                 int64_t *iarena) nogil
+
 
 cdef extern from "moments.h" nogil:
     ctypedef struct sdsge_moments_spec:
@@ -104,6 +110,35 @@ def lyapunov(A, W):
             _dgees, &Av[0, 0], &Wv[0, 0], n, &Xv[0, 0], &uv[0, 0], &n_unit,
             &arv[0], &iarv[0])
     return status, X, u[:, :n_unit]
+
+
+def lyapunov3(A, R):
+    cdef int64_t n = A.shape[0]
+    if A.shape[1] != n:
+        raise ValueError("A must be square.")
+    if R.shape != (n, n, n):
+        raise ValueError(f"R must be 3D with shape (n, n, n) where n = {n}.")
+    if not np.array_equal(R, R.transpose(0, 2, 1)):
+        raise ValueError("R must be symmetric in its last two indices.")
+
+    cdef double[:, ::1] Av = np.ascontiguousarray(A, dtype=np.float64)
+    cdef double[:, :, ::1] Rv = np.ascontiguousarray(R, dtype=np.float64)
+
+    X = np.empty((n, n, n), dtype=np.float64)
+    cdef double[:, :, ::1] Xv = X
+
+    cdef arena_size sz = sdsge_lyapunov3_arena_size(n)
+    arena = np.empty(sz.n_float, dtype=np.float64)
+    iarena = np.empty(sz.n_int, dtype=np.int64)
+    cdef double[::1] arv = arena
+    cdef int64_t[::1] iarv = iarena
+
+    cdef int64_t status
+    with nogil:
+        status = sdsge_lyapunov3(
+            _dgees, &Av[0, 0], &Rv[0, 0, 0], n, &Xv[0, 0, 0], &arv[0], &iarv[0]
+        )
+    return status, X
 
 
 cdef tuple _fill_spec(sdsge_moments_spec *spec, p, Bs, Q, H, J, R):

@@ -17,6 +17,12 @@ def lyapunov(A: _F64, W: _F64) -> tuple[int, _F64, _F64]:
     ``X = A X A.T + W`` on the stable subspace of ``A`` and return ``(status, X, U1)``.
     """
 
+def lyapunov3(A: _F64, R: _F64) -> tuple[int, _F64]:
+    """``X = X x1 A x2 A x3 A + R`` on the stable subspace of ``A``.
+
+    Returns ``(status, X)``.
+    """
+
 def fo_nonstationary(p: _F64, H: _F64) -> NDArray[bool_]:
     """(n_o,) True where the output loads on a unit root of ``p``."""
 
