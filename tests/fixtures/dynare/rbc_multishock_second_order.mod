@@ -3,21 +3,23 @@
 //   dynare rbc_multishock_second_order.mod noclearall
 //   make_rbc_multishock_second_order_goldens
 //
-// Goldens: oo_.dr.ghxx, ghxu, ghuu (the shock cross terms the single-shock
-// rbc_second_order.mod cannot produce) and ghs2 against a full covariance
-// rather than one variance.
+// Goldens: the order-2 decision rule, pruned simulations, and pruned moments,
+// all in ../goldens/rbc_multishock_second_order_goldens.mat. The shock cross
+// terms and the risk correction run against a full covariance rather than one
+// variance, and the AR(2) discount factor puts a complex root pair in the state
+// transition.
 //
-// Economics is identical to tests/fixtures/models/rbc_multishock_second_order.yaml;
-// only the timing convention differs (Dynare predetermined k(-1)/z(-1) vs our
-// offset-0/+1 states k(t)/z(t)).
+// Economics is identical to tests/fixtures/models/rbc_multishock_second_order.yaml,
+// which is written in the same natural time. g_obs is the yaml's observable,
+// declared here as an endogenous variable so that Dynare reports its moments.
 //
 // z, d and g each enter through a different nonlinearity, so no cross term is
 // zero by construction. All three are zero in steady state, which leaves the
 // textbook RBC steady state with gbar taken out of consumption.
 
-var c k z d g;
+var c k z d g g_obs;
 varexo e_z e_d e_g;
-parameters beta gamma alpha delta gbar rho_z rho_d rho_g
+parameters beta gamma alpha delta gbar rho_z rho_d1 rho_d2 rho_g
            sig_z sig_d sig_g corr_zd corr_zg corr_dg;
 
 beta    = 0.99;
@@ -26,7 +28,8 @@ alpha   = 0.33;
 delta   = 0.025;
 gbar    = 0.5;
 rho_z   = 0.95;
-rho_d   = 0.80;
+rho_d1  = 1.2;
+rho_d2  = -0.5;
 rho_g   = 0.90;
 sig_z   = 0.010;
 sig_d   = 0.008;
@@ -40,14 +43,16 @@ model;
              * (alpha * exp(z(+1)) * k^(alpha - 1) + 1 - delta);
   c + k + gbar * exp(g) = exp(z) * k(-1)^alpha + (1 - delta) * k(-1);
   z = rho_z * z(-1) + e_z;
-  d = rho_d * d(-1) + e_d;
+  d = rho_d1 * d(-1) + rho_d2 * d(-2) + e_d;
   g = rho_g * g(-1) + e_g;
+  g_obs = gbar * exp(g);
 end;
 
 initval;
   z = 0;
   d = 0;
   g = 0;
+  g_obs = 0.5;
   k = 28.35;
   c = 1.807;
 end;

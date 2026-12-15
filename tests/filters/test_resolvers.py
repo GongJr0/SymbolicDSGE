@@ -22,7 +22,7 @@ from SymbolicDSGE.filters.resolvers import (
 FLOAT = np.float64
 
 #: Canonical observable order of ``rbc_multishock_second_order``. Its canonical
-#: variable order is ``[k, z, d, g, c]`` against a declaration order of
+#: variable order is ``[k, z, d, g, d_lag1, c]`` against a declaration order of
 #: ``[c, k, z, d, g]``, so every reordering the resolvers do is visible here.
 OBS = ("c_obs", "k_obs", "g_obs")
 
