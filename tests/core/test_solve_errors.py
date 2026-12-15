@@ -171,5 +171,16 @@ def test_non_finite_steady_state_residual_does_not_converge(tmp_path):
     assert "State space:" not in str(exc.value)
 
 
+def test_nan_steady_state_residual_does_not_converge(rbc_multishock_test_model_path):
+    # #708: from c = k = 0 the residual turns NaN, which a max-norm skipping NaN
+    # measured as zero, reporting a NaN steady state as converged and failing
+    # later in QZ.
+    model = parse_config(rbc_multishock_test_model_path)
+    with pytest.raises(SteadyStateError) as exc:
+        solve_model(model, ss_seed={"c": 0.0, "k": 0.0})
+
+    assert exc.value.status is SolveStatus.NEWTON_NO_CONVERGE
+
+
 def test_every_status_has_a_failure_row():
     assert set(_FAILURES) == set(SolveStatus)
