@@ -96,7 +96,11 @@ def test_measurement_array_dispatchers_match_lambdify_reference(
     meas_ref = [sp.lambdify(args, e, "numpy") for e in c.observable_eqs]
     scalar_measure = np.asarray([f(*state, *params) for f in meas_ref], dtype=float64)
 
-    jac_ref = [sp.lambdify(args, e, "numpy") for e in c.measurement_jacobian_eqs]
+    jac_ref = [
+        sp.lambdify(args, sp.diff(e, s), "numpy")
+        for e in c.observable_eqs
+        for s in _cur_syms(c)
+    ]
     scalar_jac = np.asarray(
         [f(*state, *params) for f in jac_ref], dtype=float64
     ).reshape(len(c.observable_names), n_var)
@@ -109,6 +113,38 @@ def test_measurement_array_dispatchers_match_lambdify_reference(
 
     assert np.allclose(array_measure, scalar_measure)
     assert np.allclose(array_jac, scalar_jac)
+
+
+def test_measurement_hessian_matches_sympy(rbc_multishock_test_model_path):
+    # g_obs = gbar * exp(g) is the nonlinear observable; the linear ones pin the
+    # zero rows.
+    model = parse_config(rbc_multishock_test_model_path)
+    c = compile_model(model)
+    state = np.linspace(0.05, 0.05 * c.n_var, c.n_var, dtype=float64)
+    params = np.array(
+        [float64(model.calibration.parameters[p]) for p in c.calib_params],
+        dtype=float64,
+    )
+    cur = _cur_syms(c)
+    args = [*cur, *c.calib_params]
+    ref = np.array(
+        [
+            [
+                [
+                    sp.lambdify(args, sp.diff(e, a, b), "numpy")(*state, *params)
+                    for b in cur
+                ]
+                for a in cur
+            ]
+            for e in c.observable_eqs
+        ],
+        dtype=float64,
+    )
+
+    H = c.build_measurement_hessian(params, c.observable_names, state)
+
+    assert np.any(ref != 0.0)
+    np.testing.assert_allclose(H, ref, rtol=1e-13, atol=0.0)
 
 
 def test_measurement_cfunc_matches_array_dispatcher(parsed_test, compiled_test):

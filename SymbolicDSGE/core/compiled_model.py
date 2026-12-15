@@ -1,6 +1,6 @@
 """Compiled, numericly-evaluable representation of a DSGE model."""
 
-from sympy import Expr
+from sympy import Expr, S, Symbol
 
 import numpy as np
 from numpy import complex128, float64, int64
@@ -217,9 +217,6 @@ class CompiledModel:
         Names of the model's observables, in canonical order.
     observable_eqs : tuple[Expr, ...]
         Observable equations, in canonical order.
-    measurement_jacobian_eqs : tuple[Expr, ...]
-        Jacobian expressions of the observables with respect to the model's
-        variables, in row-major order.
     constraint_names : tuple[str, ...]
         Constraint names, in declaration order, for regime conditions.
     constraint_exprs : tuple[Boolean, ...]
@@ -261,9 +258,6 @@ class CompiledModel:
 
     observable_names: tuple[str, ...]
     observable_eqs: tuple[Expr, ...]
-    # Flat row-major (n_obs, n_var) symbolic jacobian d(observable)/d(cur_var);
-    # printed to a native cfunc on demand (construct_measurement_jacobian_cfunc).
-    measurement_jacobian_eqs: tuple[Expr, ...]
 
     # Identifier for the config producing this compiled model,
     # used to validate compatibility of compiled models and configs
@@ -538,6 +532,68 @@ class CompiledModel:
         C = jacobian_eval(jac_addr, ss, params, n_obs, self.n_var)
         return C, d
 
+    def build_measurement_hessian(
+        self,
+        params: NDF,
+        observables: Sequence[str],
+        ss: NDF,
+    ) -> NDF:
+        """Build the Hessian of the measurement equations with respect to the model's variables, evaluated at the given parameter vector and steady state.
+
+        Parameters
+        ----------
+        params : NDArray[float64]
+            Model parameters as a vector in calibration order.
+        observables : Sequence[str]
+            Observable names to include, in the order they should appear in the output.
+        ss : NDF
+            Steady state vector of the model's variables, evaluated at the given parameter vector.
+
+        Returns
+        -------
+        NDF
+            ``(n_obs, n_var, n_var)`` second derivatives, symmetric in the last two axes.
+        """
+        if params.shape[0] != self.n_par:
+            raise ValueError(
+                f"Parameter vector length {params.shape[0]} != {self.n_par}"
+            )
+        obs = self._normalize_observables(observables)
+        n_obs = len(obs)
+        n_var = self.n_var
+        key = (self.config_token, "measurement_hess", obs)
+        if hit := _CFUNC_CACHE.get(key):
+            flat = measurement_eval(hit.address, ss, params, n_obs * n_var * n_var)
+            return flat.reshape(n_obs, n_var, n_var)
+
+        base = MeasurementLayout.from_compiled(self, obs)
+        cur = [Symbol(f"cur_{name}") for name in self.var_names]
+        exprs: list[Expr] = [S.Zero] * (len(obs) * n_var * n_var)
+        for o, k in enumerate(base.observable_indices):
+            expr = self.observable_eqs[k]
+            free = expr.free_symbols
+            for i in range(n_var):
+                if cur[i] not in free:
+                    continue
+                d_i = expr.diff(cur[i])
+                free_i = d_i.free_symbols
+                for j in range(i, n_var):
+                    if cur[j] in free_i:
+                        d_ij = d_i.diff(cur[j])
+                        exprs[(o * n_var + i) * n_var + j] = d_ij
+                        exprs[(o * n_var + j) * n_var + i] = d_ij
+        layout = MeasurementLayout(
+            slot=base.slot,
+            n_var=n_var,
+            n_par=base.n_par,
+            n_obs=len(exprs),
+        )
+        cf = build_measurement_cfunc(exprs, layout)
+        _CFUNC_CACHE[key] = cf
+
+        flat = measurement_eval(cf.address, ss, params, n_obs * self.n_var * self.n_var)
+        return flat.reshape(n_obs, self.n_var, self.n_var)
+
     def _normalize_observables(
         self,
         observables: Sequence[str] | None,
@@ -609,20 +665,18 @@ class CompiledModel:
         obs = self._normalize_observables(observables)
         key = (self.config_token, "measurement_jac", obs)
         if hit := _CFUNC_CACHE.get(key):
-            return hit  # Any (CFunc)
+            return hit
 
         base = MeasurementLayout.from_compiled(self, obs)
-        n_var = base.n_var
-        obs_idx = {name: i for i, name in enumerate(self.observable_names)}
-        # Flat row-major (obs, var) jacobian exprs for the selected observables.
-        exprs = [
-            self.measurement_jacobian_eqs[obs_idx[name] * n_var + j]
-            for name in obs
-            for j in range(n_var)
-        ]
+        cur = [Symbol(f"cur_{name}") for name in self.var_names]
+        exprs: list[Expr] = []
+        for k in base.observable_indices:
+            expr = self.observable_eqs[k]
+            free = expr.free_symbols
+            exprs.extend(expr.diff(s) if s in free else S.Zero for s in cur)
         layout = MeasurementLayout(
             slot=base.slot,
-            n_var=n_var,
+            n_var=base.n_var,
             n_par=base.n_par,
             n_obs=len(exprs),
         )

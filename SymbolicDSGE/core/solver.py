@@ -117,11 +117,6 @@ def compile_model(config: ModelConfig) -> CompiledModel:
     observable_exprs = tuple(
         expr.xreplace(subs_map) for expr in desugared.observables.values()
     )
-    # Flat row-major (n_obs, n_var) jacobian; printed to a native cfunc on
-    # demand via CompiledModel.construct_measurement_jacobian_cfunc.
-    measurement_jacobian_eqs: tuple[Expr, ...] = tuple(
-        sp.diff(expr, cur_sym) for expr in observable_exprs for cur_sym in cur_syms
-    )
     params_names = tuple(p.name for p in config.calibration.parameters)
     return CompiledModel(
         name=config.name,
@@ -132,7 +127,6 @@ def compile_model(config: ModelConfig) -> CompiledModel:
         objective_eqs=compiled_numeric,
         observable_names=tuple(v.name for v in config.observables),
         observable_eqs=observable_exprs,  # pyright: ignore
-        measurement_jacobian_eqs=measurement_jacobian_eqs,
         constraint_names=constraint_names,
         constraint_exprs=constraint_exprs,
         regimes=MappingProxyType(regimes),
