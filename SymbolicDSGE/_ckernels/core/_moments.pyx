@@ -27,7 +27,7 @@ cdef extern from "lyapunov.h" nogil:
                                 double *arena, int64_t *iarena)
 
 cdef extern from "moments.h" nogil:
-    ctypedef struct sdsge_moments_fo_spec:
+    ctypedef struct sdsge_moments_spec:
         const double *p
         const double *Bs
         const double *Q
@@ -38,34 +38,34 @@ cdef extern from "moments.h" nogil:
         int64_t n_e
         int64_t n_o
         int64_t n_r
-    arena_size sdsge_moments_fo_nonstationary_arena_size(int64_t n_s)
-    int64_t sdsge_moments_fo_nonstationary(sdsge_dgees_fn dgees, const double *p,
-                                           const double *H, int64_t n_s, int64_t n_o,
-                                           int64_t *nonstat, double *arena,
-                                           int64_t *iarena)
-    arena_size sdsge_moments_fo_cov_arena_size(int64_t n_s, int64_t n_e, int64_t n_o)
-    int64_t sdsge_moments_fo_cov(sdsge_dgees_fn dgees,
-                                 const sdsge_moments_fo_spec *spec, int normalize,
-                                 double *out, double *arena, int64_t *iarena)
-    arena_size sdsge_moments_fo_autocov_arena_size(int64_t n_s, int64_t n_e,
-                                                   int64_t n_o)
-    int64_t sdsge_moments_fo_autocov(sdsge_dgees_fn dgees,
-                                     const sdsge_moments_fo_spec *spec, int64_t n_lags,
-                                     double *out, double *arena, int64_t *iarena)
-    arena_size sdsge_moments_fo_autocorr_arena_size(int64_t n_s, int64_t n_e,
+    arena_size sdsge_moments_nonstationary_arena_size(int64_t n_s)
+    int64_t sdsge_moments_nonstationary(sdsge_dgees_fn dgees, const double *p,
+                                        const double *H, int64_t n_s, int64_t n_o,
+                                        int64_t *nonstat, double *arena,
+                                        int64_t *iarena)
+    arena_size sdsge_moments_cov_arena_size(int64_t n_s, int64_t n_e, int64_t n_o)
+    int64_t sdsge_moments_cov(sdsge_dgees_fn dgees,
+                              const sdsge_moments_spec *spec, int normalize,
+                              double *out, double *arena, int64_t *iarena)
+    arena_size sdsge_moments_autocov_arena_size(int64_t n_s, int64_t n_e,
+                                                int64_t n_o)
+    int64_t sdsge_moments_autocov(sdsge_dgees_fn dgees,
+                                  const sdsge_moments_spec *spec, int64_t n_lags,
+                                  double *out, double *arena, int64_t *iarena)
+    arena_size sdsge_moments_autocorr_arena_size(int64_t n_s, int64_t n_e,
+                                                 int64_t n_o)
+    int64_t sdsge_moments_autocorr(sdsge_dgees_fn dgees,
+                                   const sdsge_moments_spec *spec, int64_t n_lags,
+                                   double *out, double *arena, int64_t *iarena)
+    arena_size sdsge_moments_vardec_arena_size(int64_t n_s, int64_t n_e, int64_t n_o)
+    int64_t sdsge_moments_vardec(sdsge_dgees_fn dgees,
+                                 const sdsge_moments_spec *spec, double *out,
+                                 double *arena, int64_t *iarena)
+    arena_size sdsge_moments_cond_vardec_arena_size(int64_t n_s, int64_t n_e,
                                                     int64_t n_o)
-    int64_t sdsge_moments_fo_autocorr(sdsge_dgees_fn dgees,
-                                      const sdsge_moments_fo_spec *spec, int64_t n_lags,
+    int64_t sdsge_moments_cond_vardec(const sdsge_moments_spec *spec,
+                                      const int64_t *horizons, int64_t n_h,
                                       double *out, double *arena, int64_t *iarena)
-    arena_size sdsge_moments_fo_vardec_arena_size(int64_t n_s, int64_t n_e, int64_t n_o)
-    int64_t sdsge_moments_fo_vardec(sdsge_dgees_fn dgees,
-                                    const sdsge_moments_fo_spec *spec, double *out,
-                                    double *arena, int64_t *iarena)
-    arena_size sdsge_moments_fo_cond_vardec_arena_size(int64_t n_s, int64_t n_e,
-                                                       int64_t n_o)
-    int64_t sdsge_moments_fo_cond_vardec(const sdsge_moments_fo_spec *spec,
-                                         const int64_t *horizons, int64_t n_h,
-                                         double *out, double *arena, int64_t *iarena)
 
 cdef sdsge_dgees_fn _dgees = <sdsge_dgees_fn>dgees
 CLASSIFICATION_TOL = SDSGE_CLASSIFICATION_TOL
@@ -106,7 +106,7 @@ def lyapunov(A, W):
     return status, X, u[:, :n_unit]
 
 
-cdef tuple _fill_fo_spec(sdsge_moments_fo_spec *spec, p, Bs, Q, H, J, R):
+cdef tuple _fill_spec(sdsge_moments_spec *spec, p, Bs, Q, H, J, R):
     """Point ``spec`` at C-contiguous copies of the inputs. The returned tuple
     owns them and must outlive every kernel call reading ``spec``."""
     pa = np.ascontiguousarray(p, dtype=np.float64)
@@ -182,7 +182,7 @@ def fo_nonstationary(p, H):
         raise ValueError("H must have one column per state and at least one row.")
     cdef int64_t n_o = Hv.shape[0]
     out = np.empty(n_o, dtype=np.int64)
-    cdef arena_size sz = sdsge_moments_fo_nonstationary_arena_size(n_s)
+    cdef arena_size sz = sdsge_moments_nonstationary_arena_size(n_s)
     arena = np.empty(sz.n_float, dtype=np.float64)
     iarena = np.empty(sz.n_int, dtype=np.int64)
     cdef int64_t[::1] ov = out
@@ -190,7 +190,7 @@ def fo_nonstationary(p, H):
     cdef int64_t[::1] iarv = iarena
     cdef int64_t status
     with nogil:
-        status = sdsge_moments_fo_nonstationary(
+        status = sdsge_moments_nonstationary(
             _dgees, &pv[0, 0], &Hv[0, 0], n_s, n_o, &ov[0], &arv[0], &iarv[0])
     _check(status)
     return out.astype(np.bool_)
@@ -199,10 +199,10 @@ def fo_nonstationary(p, H):
 def fo_cov(p, Bs, Q, H, J, R, bint normalize):
     """``Cov(y_t)`` of the outputs ``y_t = H s_{t-1} + J e_t``, noise included,
     or their correlation with ``normalize``. Nonstationary outputs are NaN."""
-    cdef sdsge_moments_fo_spec spec
-    _ = _fill_fo_spec(&spec, p, Bs, Q, H, J, R)
+    cdef sdsge_moments_spec spec
+    _ = _fill_spec(&spec, p, Bs, Q, H, J, R)
     out = np.empty((spec.n_o, spec.n_o), dtype=np.float64)
-    cdef arena_size sz = sdsge_moments_fo_cov_arena_size(
+    cdef arena_size sz = sdsge_moments_cov_arena_size(
         spec.n_s, spec.n_e, spec.n_o
     )
     arena = np.empty(sz.n_float, dtype=np.float64)
@@ -212,7 +212,7 @@ def fo_cov(p, Bs, Q, H, J, R, bint normalize):
     cdef int64_t[::1] iarv = iarena
     cdef int64_t status
     with nogil:
-        status = sdsge_moments_fo_cov(
+        status = sdsge_moments_cov(
             _dgees, &spec, normalize, &ov[0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
@@ -223,10 +223,10 @@ def fo_autocov(p, Bs, Q, H, J, int64_t n_lags):
     Nonstationary outputs are NaN."""
     if n_lags < 1:
         raise ValueError("n_lags must be at least 1.")
-    cdef sdsge_moments_fo_spec spec
-    _ = _fill_fo_spec(&spec, p, Bs, Q, H, J, None)
+    cdef sdsge_moments_spec spec
+    _ = _fill_spec(&spec, p, Bs, Q, H, J, None)
     out = np.empty((n_lags, spec.n_o, spec.n_o), dtype=np.float64)
-    cdef arena_size sz = sdsge_moments_fo_autocov_arena_size(
+    cdef arena_size sz = sdsge_moments_autocov_arena_size(
         spec.n_s, spec.n_e, spec.n_o
     )
     arena = np.empty(sz.n_float, dtype=np.float64)
@@ -236,7 +236,7 @@ def fo_autocov(p, Bs, Q, H, J, int64_t n_lags):
     cdef int64_t[::1] iarv = iarena
     cdef int64_t status
     with nogil:
-        status = sdsge_moments_fo_autocov(
+        status = sdsge_moments_autocov(
             _dgees, &spec, n_lags, &ov[0, 0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
@@ -246,10 +246,10 @@ def fo_autocorr(p, Bs, Q, H, J, R, int64_t n_lags):
     """``Corr(y_t, y_{t-k})`` of each output with itself, ``k = 1..n_lags``."""
     if n_lags < 1:
         raise ValueError("n_lags must be at least 1.")
-    cdef sdsge_moments_fo_spec spec
-    _ = _fill_fo_spec(&spec, p, Bs, Q, H, J, R)
+    cdef sdsge_moments_spec spec
+    _ = _fill_spec(&spec, p, Bs, Q, H, J, R)
     out = np.empty((spec.n_o, n_lags), dtype=np.float64)
-    cdef arena_size sz = sdsge_moments_fo_autocorr_arena_size(
+    cdef arena_size sz = sdsge_moments_autocorr_arena_size(
         spec.n_s, spec.n_e, spec.n_o
     )
     arena = np.empty(sz.n_float, dtype=np.float64)
@@ -259,7 +259,7 @@ def fo_autocorr(p, Bs, Q, H, J, R, int64_t n_lags):
     cdef int64_t[::1] iarv = iarena
     cdef int64_t status
     with nogil:
-        status = sdsge_moments_fo_autocorr(
+        status = sdsge_moments_autocorr(
             _dgees, &spec, n_lags, &ov[0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
@@ -268,11 +268,11 @@ def fo_autocorr(p, Bs, Q, H, J, R, int64_t n_lags):
 def fo_variance_decomposition(p, Bs, Q, H, J, R):
     """Unconditional variance shares by orthogonalized shock, with a trailing
     noise column when ``R`` is given."""
-    cdef sdsge_moments_fo_spec spec
-    _ = _fill_fo_spec(&spec, p, Bs, Q, H, J, R)
+    cdef sdsge_moments_spec spec
+    _ = _fill_spec(&spec, p, Bs, Q, H, J, R)
     cdef int64_t n_c = spec.n_e + (R is not None)
     out = np.empty((spec.n_o, n_c), dtype=np.float64)
-    cdef arena_size sz = sdsge_moments_fo_vardec_arena_size(
+    cdef arena_size sz = sdsge_moments_vardec_arena_size(
         spec.n_s, spec.n_e, spec.n_o
     )
     arena = np.empty(sz.n_float, dtype=np.float64)
@@ -282,7 +282,7 @@ def fo_variance_decomposition(p, Bs, Q, H, J, R):
     cdef int64_t[::1] iarv = iarena
     cdef int64_t status
     with nogil:
-        status = sdsge_moments_fo_vardec(
+        status = sdsge_moments_vardec(
             _dgees, &spec, &ov[0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
@@ -296,12 +296,12 @@ def fo_conditional_variance_decomposition(p, Bs, Q, H, J, R, horizons):
         raise ValueError("horizons must be a non-empty sequence.")
     if h[0] < 1 or np.any(np.diff(h) <= 0):
         raise ValueError("horizons must be positive and strictly increasing.")
-    cdef sdsge_moments_fo_spec spec
-    _ = _fill_fo_spec(&spec, p, Bs, Q, H, J, R)
+    cdef sdsge_moments_spec spec
+    _ = _fill_spec(&spec, p, Bs, Q, H, J, R)
     cdef int64_t n_h = h.shape[0]
     cdef int64_t n_c = spec.n_e + (R is not None)
     out = np.empty((n_h, spec.n_o, n_c), dtype=np.float64)
-    cdef arena_size sz = sdsge_moments_fo_cond_vardec_arena_size(
+    cdef arena_size sz = sdsge_moments_cond_vardec_arena_size(
         spec.n_s, spec.n_e, spec.n_o)
     arena = np.empty(sz.n_float, dtype=np.float64)
     iarena = np.empty(sz.n_int, dtype=np.int64)
@@ -311,7 +311,7 @@ def fo_conditional_variance_decomposition(p, Bs, Q, H, J, R, horizons):
     cdef int64_t[::1] iarv = iarena
     cdef int64_t status
     with nogil:
-        status = sdsge_moments_fo_cond_vardec(
+        status = sdsge_moments_cond_vardec(
             &spec, &hv[0], n_h, &ov[0, 0, 0], &arv[0], &iarv[0])
     _check(status)
     return out

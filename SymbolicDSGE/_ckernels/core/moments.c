@@ -4,8 +4,8 @@
 #include "lyapunov.h"
 #include <math.h>
 
-static f64 moments_quad(const f64 *SDSGE_RESTRICT g, const f64 *SDSGE_RESTRICT S,
-                        const i64 n) {
+static f64 moments_quad(const f64 *SDSGE_RESTRICT g,
+                        const f64 *SDSGE_RESTRICT S, const i64 n) {
   f64 s = 0.0;
   for (i64 l = 0; l < n; ++l) {
     f64 r = 0.0;
@@ -18,7 +18,7 @@ static f64 moments_quad(const f64 *SDSGE_RESTRICT g, const f64 *SDSGE_RESTRICT S
 }
 
 /* Noise variance of output o: R's diagonal on the last n_r outputs, else 0. */
-static f64 moments_noise_var(const sdsge_moments_fo_spec *spec, const i64 o) {
+static f64 moments_noise_var(const sdsge_moments_spec *spec, const i64 o) {
   const i64 r = o - (spec->n_o - spec->n_r);
   return (spec->R != NULL && r >= 0) ? spec->R[r * spec->n_r + r] : 0.0;
 }
@@ -74,7 +74,7 @@ static i64 moments_shock_factor(const f64 *SDSGE_RESTRICT Q, const i64 ne,
 
 /* Column i of the orthogonalized loadings: bs = Bs L_:i (n_s), j = J L_:i
  * (n_o). */
-static void moments_shock_column(const sdsge_moments_fo_spec *spec,
+static void moments_shock_column(const sdsge_moments_spec *spec,
                                  const f64 *SDSGE_RESTRICT L, const i64 i,
                                  f64 *SDSGE_RESTRICT bs,
                                  f64 *SDSGE_RESTRICT j) {
@@ -97,7 +97,7 @@ static void moments_shock_column(const sdsge_moments_fo_spec *spec,
 
 /* Shares in place over one row: the shock columns, then the noise column when
  * spec->R is set. */
-static void moments_shares(const sdsge_moments_fo_spec *spec, const i64 o,
+static void moments_shares(const sdsge_moments_spec *spec, const i64 o,
                            f64 *SDSGE_RESTRICT row) {
   const i64 ne = spec->n_e;
   const f64 noise = moments_noise_var(spec, o);
@@ -121,7 +121,7 @@ static arena_size moments_state_cov_arena_size(const i64 ns, const i64 ne) {
 
 /* gamma = stationary covariance of s_t; u and n_unit as from the Schur. */
 static i64 moments_state_cov(sdsge_dgees_fn dgees,
-                             const sdsge_moments_fo_spec *spec,
+                             const sdsge_moments_spec *spec,
                              f64 *SDSGE_RESTRICT gamma, f64 *SDSGE_RESTRICT u,
                              i64 *SDSGE_RESTRICT n_unit,
                              f64 *SDSGE_RESTRICT arena,
@@ -140,7 +140,7 @@ static i64 moments_state_cov(sdsge_dgees_fn dgees,
 
 /* HS = H gamma (n_o, n_s), JQ = J Q (n_o, n_e), and the lag-0 standard
  * deviations, noise included. */
-static void moments_lag0(const sdsge_moments_fo_spec *spec,
+static void moments_lag0(const sdsge_moments_spec *spec,
                          const f64 *SDSGE_RESTRICT gamma,
                          f64 *SDSGE_RESTRICT HS, f64 *SDSGE_RESTRICT JQ,
                          f64 *SDSGE_RESTRICT sd) {
@@ -162,7 +162,7 @@ static void moments_lag0(const sdsge_moments_fo_spec *spec,
 
 /* V = p gamma H^T + Bs Q J^T (n_s, n_o): Cov(s_t, y_t), the lag-1 seed.
  * Gamma(k) = H p^(k-1) V. PS (n_s, n_s) and BQ (n_s, n_e) are scratch. */
-static void moments_lag1_seed(const sdsge_moments_fo_spec *spec,
+static void moments_lag1_seed(const sdsge_moments_spec *spec,
                               const f64 *SDSGE_RESTRICT gamma,
                               f64 *SDSGE_RESTRICT PS, f64 *SDSGE_RESTRICT BQ,
                               f64 *SDSGE_RESTRICT V) {
@@ -185,17 +185,17 @@ static void moments_lag1_seed(const sdsge_moments_fo_spec *spec,
   }
 }
 
-arena_size sdsge_moments_fo_nonstationary_arena_size(const i64 n_s) {
+arena_size sdsge_moments_nonstationary_arena_size(const i64 n_s) {
   return add_arena(make_sizer(2 * n_s * n_s, 0),
                    sdsge_lyapunov_schur_arena_size(n_s));
 }
 
-i64 sdsge_moments_fo_nonstationary(sdsge_dgees_fn dgees,
-                                   const f64 *SDSGE_RESTRICT p,
-                                   const f64 *SDSGE_RESTRICT H, const i64 n_s,
-                                   const i64 n_o, i64 *SDSGE_RESTRICT nonstat,
-                                   f64 *SDSGE_RESTRICT arena,
-                                   i64 *SDSGE_RESTRICT iarena) {
+i64 sdsge_moments_nonstationary(sdsge_dgees_fn dgees,
+                                const f64 *SDSGE_RESTRICT p,
+                                const f64 *SDSGE_RESTRICT H, const i64 n_s,
+                                const i64 n_o, i64 *SDSGE_RESTRICT nonstat,
+                                f64 *SDSGE_RESTRICT arena,
+                                i64 *SDSGE_RESTRICT iarena) {
   f64 *t = arena;
   f64 *u = t + n_s * n_s;
   f64 *scratch = u + n_s * n_s;
@@ -209,16 +209,15 @@ i64 sdsge_moments_fo_nonstationary(sdsge_dgees_fn dgees,
   return SDSGE_OK;
 }
 
-arena_size sdsge_moments_fo_cov_arena_size(const i64 n_s, const i64 n_e,
-                                           const i64 n_o) {
+arena_size sdsge_moments_cov_arena_size(const i64 n_s, const i64 n_e,
+                                        const i64 n_o) {
   return add_arena(make_sizer(2 * n_s * n_s + n_o * n_s + n_o * n_e + n_o, n_o),
                    moments_state_cov_arena_size(n_s, n_e));
 }
 
-i64 sdsge_moments_fo_cov(sdsge_dgees_fn dgees,
-                         const sdsge_moments_fo_spec *spec, const int normalize,
-                         f64 *SDSGE_RESTRICT out, f64 *SDSGE_RESTRICT arena,
-                         i64 *SDSGE_RESTRICT iarena) {
+i64 sdsge_moments_cov(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
+                      const int normalize, f64 *SDSGE_RESTRICT out,
+                      f64 *SDSGE_RESTRICT arena, i64 *SDSGE_RESTRICT iarena) {
   const i64 ns = spec->n_s;
   const i64 ne = spec->n_e;
   const i64 no = spec->n_o;
@@ -263,17 +262,16 @@ i64 sdsge_moments_fo_cov(sdsge_dgees_fn dgees,
   return SDSGE_OK;
 }
 
-arena_size sdsge_moments_fo_autocov_arena_size(const i64 n_s, const i64 n_e,
-                                               const i64 n_o) {
+arena_size sdsge_moments_autocov_arena_size(const i64 n_s, const i64 n_e,
+                                            const i64 n_o) {
   return add_arena(make_sizer(3 * n_s * n_s + n_s * n_e + 2 * n_s * n_o, n_o),
                    moments_state_cov_arena_size(n_s, n_e));
 }
 
-i64 sdsge_moments_fo_autocov(sdsge_dgees_fn dgees,
-                             const sdsge_moments_fo_spec *spec,
-                             const i64 n_lags, f64 *SDSGE_RESTRICT out,
-                             f64 *SDSGE_RESTRICT arena,
-                             i64 *SDSGE_RESTRICT iarena) {
+i64 sdsge_moments_autocov(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
+                          const i64 n_lags, f64 *SDSGE_RESTRICT out,
+                          f64 *SDSGE_RESTRICT arena,
+                          i64 *SDSGE_RESTRICT iarena) {
   const i64 ns = spec->n_s;
   const i64 ne = spec->n_e;
   const i64 no = spec->n_o;
@@ -318,19 +316,18 @@ i64 sdsge_moments_fo_autocov(sdsge_dgees_fn dgees,
   return SDSGE_OK;
 }
 
-arena_size sdsge_moments_fo_autocorr_arena_size(const i64 n_s, const i64 n_e,
-                                                const i64 n_o) {
+arena_size sdsge_moments_autocorr_arena_size(const i64 n_s, const i64 n_e,
+                                             const i64 n_o) {
   return add_arena(make_sizer(3 * n_s * n_s + n_s * n_e + 2 * n_s * n_o +
                                   n_o * n_s + n_o * n_e + n_o,
                               n_o),
                    moments_state_cov_arena_size(n_s, n_e));
 }
 
-i64 sdsge_moments_fo_autocorr(sdsge_dgees_fn dgees,
-                              const sdsge_moments_fo_spec *spec,
-                              const i64 n_lags, f64 *SDSGE_RESTRICT out,
-                              f64 *SDSGE_RESTRICT arena,
-                              i64 *SDSGE_RESTRICT iarena) {
+i64 sdsge_moments_autocorr(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
+                           const i64 n_lags, f64 *SDSGE_RESTRICT out,
+                           f64 *SDSGE_RESTRICT arena,
+                           i64 *SDSGE_RESTRICT iarena) {
   const i64 ns = spec->n_s;
   const i64 ne = spec->n_e;
   const i64 no = spec->n_o;
@@ -378,20 +375,18 @@ i64 sdsge_moments_fo_autocorr(sdsge_dgees_fn dgees,
   return SDSGE_OK;
 }
 
-arena_size sdsge_moments_fo_vardec_arena_size(const i64 n_s, const i64 n_e,
-                                              const i64 n_o) {
+arena_size sdsge_moments_vardec_arena_size(const i64 n_s, const i64 n_e,
+                                           const i64 n_o) {
   const arena_size stages =
       sdsge_max_arena(sdsge_lyapunov_schur_arena_size(n_s),
                       sdsge_lyapunov_solve_arena_size(n_s));
   return add_arena(
-      make_sizer(4 * n_s * n_s + n_s + n_o + 3 * n_e * n_e, n_o + n_e),
-      stages);
+      make_sizer(4 * n_s * n_s + n_s + n_o + 3 * n_e * n_e, n_o + n_e), stages);
 }
 
-i64 sdsge_moments_fo_vardec(sdsge_dgees_fn dgees,
-                            const sdsge_moments_fo_spec *spec,
-                            f64 *SDSGE_RESTRICT out, f64 *SDSGE_RESTRICT arena,
-                            i64 *SDSGE_RESTRICT iarena) {
+i64 sdsge_moments_vardec(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
+                         f64 *SDSGE_RESTRICT out, f64 *SDSGE_RESTRICT arena,
+                         i64 *SDSGE_RESTRICT iarena) {
   const i64 ns = spec->n_s;
   const i64 ne = spec->n_e;
   const i64 no = spec->n_o;
@@ -456,17 +451,16 @@ i64 sdsge_moments_fo_vardec(sdsge_dgees_fn dgees,
   return SDSGE_OK;
 }
 
-arena_size sdsge_moments_fo_cond_vardec_arena_size(const i64 n_s,
-                                                   const i64 n_e,
-                                                   const i64 n_o) {
+arena_size sdsge_moments_cond_vardec_arena_size(const i64 n_s, const i64 n_e,
+                                                const i64 n_o) {
   return make_sizer(2 * n_s * n_s + n_s + n_o + 3 * n_e * n_e, n_e);
 }
 
-i64 sdsge_moments_fo_cond_vardec(const sdsge_moments_fo_spec *spec,
-                                 const i64 *SDSGE_RESTRICT horizons,
-                                 const i64 n_h, f64 *SDSGE_RESTRICT out,
-                                 f64 *SDSGE_RESTRICT arena,
-                                 i64 *SDSGE_RESTRICT iarena) {
+i64 sdsge_moments_cond_vardec(const sdsge_moments_spec *spec,
+                              const i64 *SDSGE_RESTRICT horizons, const i64 n_h,
+                              f64 *SDSGE_RESTRICT out,
+                              f64 *SDSGE_RESTRICT arena,
+                              i64 *SDSGE_RESTRICT iarena) {
   const i64 ns = spec->n_s;
   const i64 ne = spec->n_e;
   const i64 no = spec->n_o;
