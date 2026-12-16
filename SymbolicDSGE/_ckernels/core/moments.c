@@ -254,6 +254,9 @@ i64 sdsge_moments_cov(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
       if (spec->R != NULL && i >= r0 && j >= r0) {
         v += spec->R[(i - r0) * spec->n_r + (j - r0)];
       }
+      if (i == j && v < 0.0) {
+        v = 0.0;
+      }
       if (normalize) {
         const f64 s = sd[i] * sd[j];
         v = (s != 0.0) ? v / s : NAN;
@@ -437,7 +440,8 @@ i64 sdsge_moments_vardec(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
       return status;
     }
     for (i64 o = 0; o < no; ++o) {
-      out[o * nc + i] = moments_quad(spec->H + o * ns, gamma, ns) + j[o] * j[o];
+      const f64 v = moments_quad(spec->H + o * ns, gamma, ns) + j[o] * j[o];
+      out[o * nc + i] = v < 0.0 ? 0.0 : v;
     }
   }
 
@@ -498,8 +502,8 @@ i64 sdsge_moments_cond_vardec(const sdsge_moments_spec *spec,
     for (i64 h = 1; m < n_h; ++h) {
       if (h == horizons[m]) {
         for (i64 o = 0; o < no; ++o) {
-          out[(m * no + o) * nc + i] =
-              moments_quad(spec->H + o * ns, W, ns) + j[o] * j[o];
+          const f64 v = moments_quad(spec->H + o * ns, W, ns) + j[o] * j[o];
+          out[(m * no + o) * nc + i] = v < 0.0 ? 0.0 : v;
         }
         ++m;
       }
@@ -866,11 +870,14 @@ i64 sdsge_moments_so_cov(sdsge_dgees_fn dgees,
       if (spec->R != NULL && i >= r0 && j >= r0) {
         out[i * no + j] += spec->R[(i - r0) * spec->n_r + (j - r0)];
       }
+      if (i == j && out[i * no + i] < 0.0) {
+        out[i * no + i] = 0.0;
+      }
     }
   }
   if (normalize) {
     for (i64 o = 0; o < no; ++o) {
-      sd[o] = sqrt(fmax(out[o * no + o], 0.0));
+      sd[o] = sqrt(out[o * no + o]);
     }
     for (i64 i = 0; i < no; ++i) {
       for (i64 j = 0; j < no; ++j) {
