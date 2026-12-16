@@ -1,0 +1,86 @@
+# Gali and Monacelli (2005), Review of Economic Studies 72(3), 707-734.
+# DOI: 10.1111/j.1467-937X.2005.00349.x
+# Baseline: Section 5.1.1; Figure 1 uses rho_a=0.9 for the IRFs.
+name: GaliMonacelli2005_DITR
+
+variables: [pih, x, ynat, rnat, r, s, sd, pi, ph, a, ystar]
+shocks: [eps_star, eps_a]
+
+equations:
+  model:
+    # Canonical equilibrium: equations (36)-(37).
+    is_curve: x(t) = x(t+1) - sigma_a^(-1)*(r(t)-pih(t+1)-rnat(t))
+    phillips: pih(t) = beta*pih(t+1) + kappa_a*x(t)
+    # Natural allocation: equation (35) and expression below (37).
+    natural_rate: rnat(t) = -sigma_a*Gamma*(1-rhoa)*a(t) + alpha*sigma_a*(Theta+Psi)*(ystar(t+1)-ystar(t))
+    natural_output: ynat(t) = Gamma*a(t) + alpha*Psi*ystar(t)
+    # Equation (29), substituting y = x + ynat.
+    output_gap: x(t)+ynat(t) = ystar(t)+sigma_a^(-1)*s(t)
+    # Price identities: equation (14) and definition of domestic inflation.
+    cpi_inflation: pi(t) = pih(t)+alpha*(s(t)-s(t-1))
+    domestic_inflation: pih(t) = ph(t)-ph(t-1)
+    # Exogenous processes: Section 5.1.1.
+    technology: a(t) = rhoa*a(t-1)+eps_a
+    foreign_output: ystar(t) = rhoy*ystar(t-1)+eps_star
+    # Domestic inflation-based Taylor rule (Section 5).
+    policy: r(t) = phi_pi*pih(t)
+    s_diff: sd(t) = s(t) - s(t-1)
+
+  observables:
+    obs_pi: pi(t)
+    obs_r: r(t)
+    obs_y: x(t)+ynat(t)
+    # Equation (13): CPI level; equation (15): nominal exchange rate.
+    obs_p: ph(t)+alpha*s(t)
+    obs_e: ph(t)+s(t)
+    deprec_rate: pih(t)+sd(t)
+    # Equation (22): employment; equation (31): net exports / steady-state output.
+    obs_n: x(t)+ynat(t)-a(t)
+    obs_nx: alpha*(omega/sigma-1)*s(t)
+    # Equation (27): consumption; equation (11): CPI-deflated real wage.
+    obs_c: x(t)+ynat(t)-alpha*omega/sigma*s(t)
+    obs_real_wage: sigma*(x(t)+ynat(t)-alpha*omega/sigma*s(t))+phi*(x(t)+ynat(t)-a(t))
+    # Constant foreign prices; real exchange rate (equation (16)).
+    obs_q: (1-alpha)*s(t)
+
+calibration:
+  parameters:
+    # Preferences, technology and price setting (Section 5.1.1).
+    beta: 0.99
+    alpha: 0.4
+    phi: 3.0
+    sigma: 1.0
+    eta: 1.0
+    gamma: 1.0
+    theta: 0.75
+    epsilon: 6.0
+    phi_pi: 1.5
+
+    # Exogenous processes (Section 5.1.1).
+    rhoa: 0.66
+    rhoy: 0.86
+    sig_a: 0.0071
+    sig_star: 0.0078
+    rho_astar: 0.3
+
+    # Scalar derived coefficients, equations (27), (29), (32), (35)-(37).
+    omega: sigma*gamma+(1-alpha)*(sigma*eta-1)
+    sigma_a: sigma/((1-alpha)+alpha*omega)
+    Theta: (sigma*gamma-1)+(1-alpha)*(sigma*eta-1)
+    lambda_: (1-beta*theta)*(1-theta)/theta
+    kappa_a: lambda_*(sigma_a+phi)
+    Gamma: (1+phi)/(sigma_a+phi)
+    Psi: -Theta*sigma_a/(sigma_a+phi)
+
+    # Gross steady-state markup; positive loss weights from equation (41).
+    # Welfare formula applies to the special case sigma = eta = gamma = 1.
+    mu: epsilon/(epsilon-1)
+    welfare_weight_pih: (1-alpha)/2*epsilon/lambda_
+    welfare_weight_x: (1-alpha)/2*(1+phi)
+
+  shocks:
+    std:
+      eps_star: sig_star
+      eps_a: sig_a
+    corr:
+      eps_a, eps_star: rho_astar
