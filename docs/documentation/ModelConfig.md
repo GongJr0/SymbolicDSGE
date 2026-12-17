@@ -33,7 +33,9 @@ __Methods:__
 
 ```python
 ModelConfig.update_parameters(
-    new_params: Mapping[str, float] | Mapping[sympy.Symbol, float],
+    params: Mapping[str, float] | Mapping[sympy.Symbol, float] | None = None,
+    /,
+    **overrides: float,
 ) -> None
 ```
 
@@ -43,7 +45,8 @@ __Inputs:__
 
 | __Name__ | __Description__ |
 |:---------|----------------:|
-| new_params | `{name: value}` mapping to override parameter entries. |
+| params | `{name: value}` mapping to override parameter entries. |
+| **overrides | Parameter values by name, applied after `params`. |
 
 __Returns:__
 
@@ -56,7 +59,9 @@ __Returns:__
 
 ```python
 ModelConfig.with_parameters(
-    params: Mapping[str, float] | Mapping[sympy.Symbol, float],
+    params: Mapping[str, float] | Mapping[sympy.Symbol, float] | None = None,
+    /,
+    **overrides: float,
 ) -> ModelConfig
 ```
 
@@ -67,6 +72,7 @@ __Inputs:__
 | __Name__ | __Description__ |
 |:---------|----------------:|
 | params | `{name: value}` mapping to override parameter entries. |
+| **overrides | Parameter values by name, applied after `params`. |
 
 __Returns:__
 
