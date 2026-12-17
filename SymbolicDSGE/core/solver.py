@@ -19,7 +19,8 @@ from numpy import float64, ndarray
 from numpy.typing import NDArray
 
 
-from .config import ModelConfig, TIME
+from .config import ModelConfig
+from .expr_namespace import TIME
 from .resolvers import VariableLayout, resolve_ss_seed
 from .compiled_model import (
     CompiledModel,

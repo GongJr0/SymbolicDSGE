@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Mapping, Sequence
 from sympy import Symbol, Function, Eq, Expr, And, Or, Not
 from sympy.core.relational import Relational
@@ -16,6 +16,7 @@ from numpy.typing import NDArray
 
 from pathlib import Path
 from .config_emitter import write_config_yaml
+from .expr_namespace import _namespace, _sympy_parsers
 from .types import (
     _Lockable,
     LockableDict,
@@ -24,9 +25,6 @@ from .types import (
     FunctionGetterDict,
     RegimeGetterDict,
 )
-
-# Shared time symbol across modules, unused in this file.
-TIME = Symbol("t", integer=True)
 
 
 @dataclass
@@ -154,16 +152,21 @@ class Calib(_Lockable):
     parameters: SymbolGetterDict[float]
     shocks: CovarianceSpec
     measurement_noise: CovarianceSpec | None
+    _local_parameters: SymbolGetterDict[Expr] = field(
+        default_factory=lambda: SymbolGetterDict({}), repr=False
+    )
 
     def _freeze(self) -> None:
         self.parameters.lock()
         self.shocks.lock()
+        self._local_parameters.lock()
         if self.measurement_noise is not None:
             self.measurement_noise.lock()
 
     def _thaw(self) -> None:
         self.parameters.unlock()
         self.shocks.unlock()
+        self._local_parameters.unlock()
         if self.measurement_noise is not None:
             self.measurement_noise.unlock()
 
@@ -284,19 +287,40 @@ class ModelConfig(_Lockable):
         return f"{self.__class__.__name__}({self.name})"
 
     def update_parameters(
-        self, new_params: Mapping[str, float] | Mapping[Symbol, float]
+        self,
+        params: Mapping[str, float] | Mapping[Symbol, float] | None = None,
+        /,
+        **overrides: float,
     ) -> None:
         """Update the model's calibration parameters with the given overrides.
 
         Parameters
         ----------
-        new_params : Mapping[str, float] | Mapping[Symbol, float]
+        params : Mapping[str, float] | Mapping[Symbol, float] | None
             Values to override existing calibration parameters with.
-            All keys must already exist in the model's calibration parameters.
+        **overrides : float
+            Values by parameter name, applied after ``params``: a name given in
+            both takes its keyword value.
+
+        All names must already exist in the model's calibration parameters.
 
         """
+        params = params or {}
+        names = (*params, *overrides)
+        local_parameters = self.calibration._local_parameters
+        if given_locals := [k for k in names if k in local_parameters]:
+            details = "; ".join(
+                f"'{k}' = {local_parameters[k]}, built from "
+                f"{sorted(str(s) for s in local_parameters[k].free_symbols)}"
+                for k in given_locals
+            )
+            raise KeyError(
+                "Cannot update local parameters. A local is substituted into the "
+                "equations at parse time and has no value of its own; override "
+                f"the parameters it is built from instead. {details}"
+            )
         if missing_keys := [
-            str(k) for k in new_params if k not in self.calibration.parameters
+            str(k) for k in names if k not in self.calibration.parameters
         ]:
             raise KeyError(
                 "Cannot update parameters. "
@@ -305,20 +329,27 @@ class ModelConfig(_Lockable):
 
         was_locked = self.is_locked
         self.unlock()
-        self.calibration.parameters.update(new_params)
+        self.calibration.parameters.update(params, **overrides)
         if was_locked:
             self.lock()
 
     def with_parameters(
-        self, params: Mapping[str, float] | Mapping[Symbol, float]
+        self,
+        params: Mapping[str, float] | Mapping[Symbol, float] | None = None,
+        /,
+        **overrides: float,
     ) -> ModelConfig:
         """Return a new model configuration with the given parameter overrides applied.
 
         Parameters
         ----------
-        params : Mapping[str, float] | Mapping[Symbol, float]
+        params : Mapping[str, float] | Mapping[Symbol, float] | None
             Parameters to override in the new model configuration.
-            All parameters must already exist in the model's calibration.
+        **overrides : float
+            Values by parameter name, applied after ``params``: a name given in
+            both takes its keyword value.
+
+        All names must already exist in the model's calibration parameters.
 
         Returns
         -------
@@ -327,7 +358,62 @@ class ModelConfig(_Lockable):
 
         """
         conf = deepcopy(self).unlock()
-        conf.update_parameters(params)
+        conf.update_parameters(params, **overrides)
+        return conf
+
+    def with_equations(
+        self,
+        equations: Mapping[str, str | Eq] | None = None,
+        /,
+        **overrides: str | Eq,
+    ) -> ModelConfig:
+        """Return a new model configuration with the given model equations replaced.
+
+        Parameters
+        ----------
+        equations : Mapping[str, str | Eq] | None
+            Replacement equations by name. A string is parsed as an equation in
+            the YAML file is, local parameters included.
+        **overrides : str | Eq
+            Replacement equations by name, applied after ``equations``: a name
+            given in both takes its keyword value.
+
+        All names must already name a model equation.
+
+        Returns
+        -------
+        ModelConfig
+            New ModelConfig instance with the equations replaced.
+
+        """
+        from .model_parser import ModelParser
+
+        replacements = {**(equations or {}), **overrides}
+        if unknown := sorted(set(replacements) - set(self.equations.model)):
+            raise KeyError(
+                f"Cannot replace equations. Unknown equation names: {unknown}. "
+                f"Model equations: {list(self.equations.model)}"
+            )
+
+        local_parameters = dict(self.calibration._local_parameters)
+        namespace = _namespace(
+            self.variables,
+            [*self.calibration.parameters, *local_parameters],
+            self.shocks,
+            self.observables,
+        )
+        _, _, get_eq = _sympy_parsers(namespace, local_parameters)
+
+        conf = deepcopy(self).unlock()
+        for name, eq in replacements.items():
+            conf.equations.model[name] = (  # pyright: ignore
+                get_eq(eq) if isinstance(eq, str) else eq.xreplace(local_parameters)
+            )
+
+        ModelParser.validate_equations(conf)
+        ModelParser.validate_constraints(conf)
+        ModelParser.validate_regimes(conf)
+        ModelParser.validate_ss_seed(conf)
         return conf
 
     def to_yaml(self, path: str | Path, *, digits: int | None = None) -> None:

@@ -84,7 +84,7 @@ class _EquationsSchema(TypedDict):
 
 
 class _CalibSchema(TypedDict):
-    parameters: dict[str, float]
+    parameters: dict[str, float | str]
     shocks: dict[str, dict[str, str]]
     measurement_noise: dict[str, dict[str, str]]
 
@@ -167,10 +167,11 @@ def _emit_calib(calib: Calib, digits: int | None = None) -> _CalibSchema:
         str(name): _round_digits(float(value), digits)
         for name, value in calib.parameters.items()
     }
+    locals = {str(name): _sstr(expr) for name, expr in calib._local_parameters.items()}
     shocks = _emit_covariance_spec(calib.shocks)
     measurement_noise = _emit_covariance_spec(calib.measurement_noise)
     return {
-        "parameters": parameters,
+        "parameters": parameters | locals,
         "shocks": shocks,
         "measurement_noise": measurement_noise,
     }

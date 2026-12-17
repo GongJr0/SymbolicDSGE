@@ -31,7 +31,8 @@ from sympy import Eq, Expr, Function, Symbol
 from sympy.core.function import AppliedUndef
 
 from .types import SymbolGetterDict, RegimeGetterDict
-from .config import ModelConfig, TIME
+from .config import ModelConfig
+from .expr_namespace import TIME
 
 #: ``v(t-n)`` lifts to ``f"{v}{LAG_SUFFIX}{n-1}"``, ``v(t+n)`` to
 #: ``f"{v}{LEAD_SUFFIX}{n-1}"``.
