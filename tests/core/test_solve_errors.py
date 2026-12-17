@@ -153,25 +153,25 @@ def test_singular_steady_state_jacobian_reports_no_partition(tmp_path):
         solve_model(model, compiled=compiled, parameters=_params(model))
 
     err = exc.value
-    assert err.status is SolveStatus.NEWTON_SINGULAR
+    assert err.status is SolveStatus.SS_SINGULAR
     message = str(err)
-    assert "Code: NEWTON_SINGULAR (-901)" in message
+    assert "Code: SS_SINGULAR (-901)" in message
     assert "State space:" not in message
     assert "Generalized eigenvalues:" not in message
 
 
-def test_non_finite_steady_state_residual_does_not_converge(tmp_path):
+def test_overflowing_seed_is_infeasible(tmp_path):
     model, compiled = _written(
         tmp_path, "overflowing_residual", _overflowing_residual_yaml()
     )
     with pytest.raises(SteadyStateError) as exc:
         solve_model(model, compiled=compiled, parameters=_params(model), order=1)
 
-    assert exc.value.status is SolveStatus.NEWTON_NO_CONVERGE
+    assert exc.value.status is SolveStatus.SS_INFEASIBLE_SEED
     assert "State space:" not in str(exc.value)
 
 
-def test_nan_steady_state_residual_does_not_converge(rbc_multishock_test_model_path):
+def test_nan_seed_residual_is_infeasible(rbc_multishock_test_model_path):
     # #708: from c = k = 0 the residual turns NaN, which a max-norm skipping NaN
     # measured as zero, reporting a NaN steady state as converged and failing
     # later in QZ.
@@ -179,7 +179,7 @@ def test_nan_steady_state_residual_does_not_converge(rbc_multishock_test_model_p
     with pytest.raises(SteadyStateError) as exc:
         solve_model(model, ss_seed={"c": 0.0, "k": 0.0})
 
-    assert exc.value.status is SolveStatus.NEWTON_NO_CONVERGE
+    assert exc.value.status is SolveStatus.SS_INFEASIBLE_SEED
 
 
 def test_every_status_has_a_failure_row():

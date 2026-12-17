@@ -23,8 +23,9 @@ cdef extern from "second_order.h":
 
 
 cdef extern from "steady_state.h":
-    int SDSGE_NEWTON_SINGULAR
-    int SDSGE_NEWTON_NO_CONVERGE
+    int SDSGE_SS_SINGULAR
+    int SDSGE_SS_NO_CONVERGE
+    int SDSGE_SS_INFEASIBLE_SEED
 
 
 @unique
@@ -36,8 +37,9 @@ class SolveStatus(IntEnum):
     partition exists, and the eigenvalues land at the top of the post-proc.
     """
 
-    NEWTON_SINGULAR = SDSGE_NEWTON_SINGULAR
-    NEWTON_NO_CONVERGE = SDSGE_NEWTON_NO_CONVERGE
+    SS_SINGULAR = SDSGE_SS_SINGULAR
+    SS_NO_CONVERGE = SDSGE_SS_NO_CONVERGE
+    SS_INFEASIBLE_SEED = SDSGE_SS_INFEASIBLE_SEED
 
     QR = SDSGE_KLEIN_SOLVE_QR
     QZ = SDSGE_KLEIN_SOLVE_QZ

@@ -267,7 +267,7 @@ def ss_rbc_obc(parsed_rbc_obc, compiled_rbc_obc, par_rbc_obc):
     import numpy as np
     import sympy as sp
 
-    from SymbolicDSGE._ckernels.core import steady_state_newton
+    from SymbolicDSGE._ckernels.core import steady_state_solve
 
     calib = parsed_rbc_obc.calibration.parameters
     seed = []
@@ -276,7 +276,7 @@ def ss_rbc_obc(parsed_rbc_obc, compiled_rbc_obc, par_rbc_obc):
         sym = sp.Symbol(f"{origin}_ss")
         seed.append(float(calib[sym]) if sym in calib else 0.0)
 
-    ss, _ = steady_state_newton(
+    ss = steady_state_solve(
         compiled_rbc_obc.construct_objective_cfunc().address,
         np.array(seed),
         par_rbc_obc,

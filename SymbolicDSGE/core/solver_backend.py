@@ -102,14 +102,18 @@ class SecondOrderError(DecisionRuleError):
 
 
 _FAILURES: dict[SolveStatus, tuple[type[SolveError], str]] = {
-    SolveStatus.NEWTON_SINGULAR: (
+    SolveStatus.SS_SINGULAR: (
         SteadyStateError,
         "The steady-state Jacobian is singular at this parameter point.",
     ),
-    SolveStatus.NEWTON_NO_CONVERGE: (
+    SolveStatus.SS_NO_CONVERGE: (
         SteadyStateError,
         "The steady state did not converge within the kernel's iteration budget, "
         "or the residual went non-finite.",
+    ),
+    SolveStatus.SS_INFEASIBLE_SEED: (
+        SteadyStateError,
+        "The steady-state seed is infeasible. Residual at the seed is non-finite.",
     ),
     SolveStatus.QR: (
         DecompositionError,

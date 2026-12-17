@@ -1,9 +1,8 @@
-"""Native steady-state Newton (#248): F(ss, ss) = 0 via klein_preproc's Jacobian.
+"""Native steady-state solve (#248, #709): F(ss, ss) = 0 by a trust region, then Newton.
 
-The driver reuses the complex-step Jacobian (a - b) and the f64 LU solve; it is
-the expansion-point solver for the native order-2 path. Validated against the
-known RBC steady state (a stronger oracle than a same-math twin) and the trivial
-zero steady state of a linear model.
+Validated against the known RBC steady state (a stronger oracle than a same-math
+twin), the trivial zero steady state of a linear model, and the far seed of
+#709, from which Dynare's trust region reaches the analytical steady state.
 """
 
 from __future__ import annotations
@@ -14,7 +13,7 @@ import numpy as np
 import pytest
 import sympy as sp
 
-from SymbolicDSGE._ckernels.core._core import steady_state_newton
+from SymbolicDSGE._ckernels.core._core import steady_state_solve
 from SymbolicDSGE.core import compile_model
 from SymbolicDSGE.core import parse_config
 from _oracles.core import compiled_residual
@@ -63,42 +62,68 @@ def _resid_norm(eq, ss, par, n_exog):
     return float(np.max(np.abs(np.real(r))))
 
 
-def test_newton_rbc_from_exact_seed(rbc):
-    _compiled, par, cf, eq, true_ss = rbc
-    ss, iters = steady_state_newton(cf.address, true_ss.copy(), par, _compiled.n_exog)
-    assert iters <= 2
-    assert _resid_norm(eq, ss, par, _compiled.n_exog) < 1e-10
+def _model_inputs(path):
+    model = parse_config(path)
+    compiled = compile_model(model)
+    calib = model.calibration.parameters
+    par = np.array([float(calib[p]) for p in compiled.calib_params], dtype=np.float64)
+    return model, compiled, par, compiled.construct_objective_cfunc()
+
+
+def test_solve_rbc_from_exact_seed(rbc):
+    compiled, par, cf, eq, true_ss = rbc
+    ss = steady_state_solve(cf.address, true_ss.copy(), par, compiled.n_exog)
+    assert _resid_norm(eq, ss, par, compiled.n_exog) < 1e-10
     # z is exactly linear -> stays at 0; k, c match the (rounded) config to ~1e-6.
     np.testing.assert_allclose(ss, true_ss, rtol=1e-6, atol=1e-8)
 
 
-def test_newton_rbc_from_perturbed_seed(rbc):
+def test_solve_rbc_from_perturbed_seed(rbc):
     compiled, par, cf, eq, true_ss = rbc
     seed = _perturbed(compiled, true_ss, capital=1.1, consumption=0.9, tfp=0.05)
-    ss, iters = steady_state_newton(cf.address, seed, par, compiled.n_exog)
-    assert 1 <= iters <= 20
+    ss = steady_state_solve(cf.address, seed, par, compiled.n_exog)
     assert _resid_norm(eq, ss, par, compiled.n_exog) < 1e-10
     np.testing.assert_allclose(ss, true_ss, rtol=1e-6, atol=1e-8)
 
 
-def test_newton_non_convergence_raises(rbc):
-    # One iteration from a far seed cannot reach tol -> the driver reports failure
-    # rather than returning a bogus point.
+def test_solve_far_seed_of_issue_709(rbc_multishock_test_model_path):
+    # Plain Newton left the domain from here; the trust region keeps c > 0.
+    model, compiled, par, cf = _model_inputs(rbc_multishock_test_model_path)
+    calib = model.calibration.parameters
+    seed = np.zeros(len(compiled.var_names), dtype=np.float64)
+    seed[compiled.idx["k"]] = 0.001
+    seed[compiled.idx["c"]] = 0.001
+    ss = steady_state_solve(cf.address, seed, par, compiled.n_exog)
+    np.testing.assert_allclose(
+        ss[compiled.idx["k"]], float(calib[sp.Symbol("k_ss")]), rtol=1e-10
+    )
+    np.testing.assert_allclose(
+        ss[compiled.idx["c"]], float(calib[sp.Symbol("c_ss")]), rtol=1e-10
+    )
+
+
+def test_solve_infeasible_seed_raises(rbc):
+    # exp(z) overflows at the seed, so the residual is non-finite before any step.
     compiled, par, cf, _eq, true_ss = rbc
-    seed = _perturbed(compiled, true_ss, capital=2.0, consumption=0.5, tfp=0.5)
-    with pytest.raises(ValueError, match="did not converge"):
-        steady_state_newton(cf.address, seed, par, compiled.n_exog, max_iter=1)
+    seed = true_ss.copy()
+    seed[compiled.idx["z"]] = 1e3
+    with pytest.raises(ValueError, match="infeasible"):
+        steady_state_solve(cf.address, seed, par, compiled.n_exog)
+
+
+def test_solve_unit_root_off_its_seed_raises(gali_2015_test_model_path):
+    # A unit root leaves the static Jacobian singular: only the exact seed clears.
+    _model, compiled, par, cf = _model_inputs(gali_2015_test_model_path)
+    seed = np.full(len(compiled.var_names), 0.01, dtype=np.float64)
+    with pytest.raises(ValueError, match="singular"):
+        steady_state_solve(cf.address, seed, par, compiled.n_exog)
 
 
 @pytest.mark.parametrize("model_path", ["test", "post82"], indirect=True)
-def test_newton_linear_model_zero_steady_state(model_path):
-    # A (log-)linear model clears at ss = 0; Newton seeded there converges at once.
-    model = parse_config(model_path)
-    compiled = compile_model(model)
-    calib = model.calibration.parameters
-    par = np.array([float(calib[p]) for p in compiled.calib_params], dtype=np.float64)
-    cf = compiled.construct_objective_cfunc()
+def test_solve_linear_model_zero_steady_state(model_path):
+    # A (log-)linear model clears at ss = 0: seeded there, the solve takes no
+    # step and returns the seed bit for bit.
+    _model, compiled, par, cf = _model_inputs(model_path)
     seed = np.zeros(len(compiled.var_names), dtype=np.float64)
-    ss, iters = steady_state_newton(cf.address, seed, par, compiled.n_exog)
-    assert iters == 0
-    np.testing.assert_allclose(ss, 0.0, atol=1e-12)
+    ss = steady_state_solve(cf.address, seed, par, compiled.n_exog)
+    np.testing.assert_array_equal(ss, seed)
