@@ -5,7 +5,8 @@
 #include "klein_preproc.h" /* sdsge_residual_fn */
 
 #define SDSGE_SS_MAX_ITER 50
-#define SDSGE_TR_MAX_ITER 12 /* trust-region iterations, non-configurable */
+#define SDSGE_SS_POLISH_ITER 30 /* newton polish after trust-region */
+#define SDSGE_TR_MAX_ITER 16    /* trust-region iterations, non-configurable */
 #define SDSGE_SS_TOL 1e-12
 #define SDSGE_TR_CONVERGENCE 6e-6
 

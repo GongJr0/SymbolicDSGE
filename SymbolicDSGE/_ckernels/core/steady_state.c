@@ -275,20 +275,20 @@ static i64 ss_trust_region(
   return status;
 }
 
-/* Newton from x, at most max_iter steps. With handover, r and the factored J
- * in b are already valid at x and the first step uses them. */
+/* Newton from x, at most max_iter steps. On entry r and the factored J in b
+ * are valid at x, and the first step uses them. */
 static i64 ss_newton(sdsge_residual_fn residual, const f64 *SDSGE_RESTRICT par,
                      const i64 n, const i64 n_par, const i64 n_exog,
                      c128 *SDSGE_RESTRICT x_c, const c128 *SDSGE_RESTRICT par_c,
                      const c128 *SDSGE_RESTRICT eps_c,
                      c128 *SDSGE_RESTRICT out_c, const i64 max_iter,
-                     const f64 tol, i64 handover, f64 *SDSGE_RESTRICT x,
+                     const f64 tol, f64 *SDSGE_RESTRICT x,
                      f64 *SDSGE_RESTRICT r, f64 *SDSGE_RESTRICT dx,
                      f64 *SDSGE_RESTRICT a, f64 *SDSGE_RESTRICT b,
                      f64 *SDSGE_RESTRICT c, f64 *SDSGE_RESTRICT d,
                      i64 *SDSGE_RESTRICT piv, f64 *SDSGE_RESTRICT sweep) {
-  for (i64 it = 0; it < max_iter; ++it, handover = 0) {
-    if (!handover) {
+  for (i64 it = 0; it < max_iter; ++it) {
+    if (it > 0) {
       f64 sq;
       const f64 nrm =
           ss_residual(residual, x, x_c, par_c, eps_c, out_c, n, r, &sq);
@@ -376,24 +376,12 @@ i64 sdsge_steady_state_solve(sdsge_residual_fn residual,
   const i64 status = ss_trust_region(
       residual, par, n, n_par, n_exog, x_c, par_c, eps_c, out_c, tol, sqrt(sq),
       ss, r, xx, r1, dx, dk, cn, a, b, c, d, iarena, sweep, &moved);
-  if (status == SDSGE_SS_OK) {
-    return SDSGE_SS_OK;
+  if (status == SDSGE_SS_OK || status == SDSGE_SS_SINGULAR) {
+    return status;
   }
-  /* Unmoved, ss is still the seed: one Newton from it is the fresh run. */
-  if (!moved) {
-    return status == SDSGE_SS_SINGULAR
-               ? SDSGE_SS_SINGULAR
-               : ss_newton(residual, par, n, n_par, n_exog, x_c, par_c, eps_c,
-                           out_c, max_iter, tol, 1, ss, r, dx, a, b, c, d,
-                           iarena, sweep);
-  }
-  if (status == SDSGE_SS_NO_CONVERGE &&
-      ss_newton(residual, par, n, n_par, n_exog, x_c, par_c, eps_c, out_c,
-                max_iter, tol, 1, ss, r, dx, a, b, c, d, iarena,
-                sweep) == SDSGE_SS_OK) {
-    return SDSGE_SS_OK;
-  }
-  memcpy(ss, seed, (size_t)n * sizeof(f64));
+  /* Moved: a capped polish from the trust region's point. Unmoved: ss is still
+   * the seed and this is a plain Newton from it. */
   return ss_newton(residual, par, n, n_par, n_exog, x_c, par_c, eps_c, out_c,
-                   max_iter, tol, 0, ss, r, dx, a, b, c, d, iarena, sweep);
+                   moved ? SDSGE_SS_POLISH_ITER : max_iter, tol, ss, r, dx, a,
+                   b, c, d, iarena, sweep);
 }
