@@ -198,4 +198,5 @@ def build_constraint_cfunc(
         types.CPointer(types.float64),
         types.CPointer(types.float64),
     )
-    return cfunc(sig)(ns["_constraint_cf"]), constraint_inclusive(exprs)
+    cf = cfunc(sig, error_model="numpy")(ns["_constraint_cf"])
+    return cf, constraint_inclusive(exprs)

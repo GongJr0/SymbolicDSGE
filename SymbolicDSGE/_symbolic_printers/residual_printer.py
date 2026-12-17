@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 class C128Ops(OpTable):
     """Complex valued backend used by first order perturbation preproc."""
 
-    prelude_imports = ("import cmath",)
+    prelude_imports = ("import cmath", "from SymbolicDSGE.core.bicomplex import c_div")
     elems_per_var = 1
 
     def const(self, v: float) -> str:
@@ -39,7 +39,7 @@ class C128Ops(OpTable):
         return f"({a} * {b})"
 
     def div(self, a: str, b: str) -> str:
-        return f"({a} / {b})"
+        return f"c_div({a}, {b})"
 
     def neg(self, a: str) -> str:
         return f"(-{a})"
@@ -180,4 +180,4 @@ def build_cfunc(
         types.CPointer(types.complex128),
         types.CPointer(types.complex128),
     )
-    return cfunc(sig)(ns["_residual_cf"])
+    return cfunc(sig, error_model="numpy")(ns["_residual_cf"])

@@ -3,18 +3,25 @@ from __future__ import annotations
 import ctypes
 
 import numpy as np
+import pytest
 import sympy as sp
 
 from SymbolicDSGE._symbolic_printers import (
     BicomplexOps,
+    C128Ops,
+    ConstraintLayout,
     MeasurementLayout,
     ResidualLayout,
     build_cfunc,
+    build_constraint_cfunc,
     build_measurement_cfunc,
 )
 from _residual_call import residual_caller
 
 C = np.complex128
+# A value no evaluation produces: still there after a call, the cfunc never
+# wrote its output (#716).
+SENTINEL = 12345.0
 
 
 def test_residual_printer_matches_sympy_values() -> None:
@@ -105,3 +112,67 @@ def test_measurement_cfunc_writes_outputs() -> None:
         dtype=np.float64,
     )
     np.testing.assert_allclose(out, expected, rtol=1e-12, atol=1e-12)
+
+
+def _f64_call(cf, *inputs, n_out):
+    ptr = ctypes.POINTER(ctypes.c_double)
+    bufs = [np.ascontiguousarray(a, dtype=np.float64) for a in inputs]
+    out = np.full(n_out, SENTINEL, dtype=np.float64)
+    cf.ctypes(*(b.ctypes.data_as(ptr) for b in bufs), out.ctypes.data_as(ptr))
+    return out
+
+
+_X, _BETA = sp.symbols("cur_x beta")
+
+
+@pytest.mark.parametrize(
+    ("ops", "expr", "x"),
+    [
+        (C128Ops(), _BETA / _X, [0.0]),
+        (BicomplexOps(), _BETA / _X, [0.0, 0.0]),
+        (BicomplexOps(), sp.log(_X), [0.0, 0.0]),
+        (BicomplexOps(), sp.sqrt(_X), [-1.0, 0.0]),
+    ],
+    ids=["c128-div", "bicomplex-div", "bicomplex-log", "bicomplex-sqrt"],
+)
+def test_residual_cfunc_writes_at_a_singular_point(ops, expr, x) -> None:
+    layout = ResidualLayout(
+        slot={"cur_x": ("cur", 0), "beta": ("par", 0)}, n_var=1, n_par=1, n_exog=0
+    )
+    cf = build_cfunc([expr], layout, ops)
+    w = ops.elems_per_var
+    cur = np.array(x, dtype=C)
+    par = np.array([0.8] + [0.0] * (w - 1), dtype=C)
+    zeros = np.zeros(w, dtype=C)
+    out = np.full(w, SENTINEL, dtype=C)
+    ptr = ctypes.POINTER(ctypes.c_double)
+    bufs = [zeros, cur, zeros, np.zeros(0, dtype=C), par]
+    cf.ctypes(*(b.ctypes.data_as(ptr) for b in bufs), out.ctypes.data_as(ptr))
+
+    assert not np.isin(out, SENTINEL).any()
+    assert not np.isfinite(out).all()
+
+
+def test_measurement_cfunc_writes_at_a_zero_divisor() -> None:
+    layout = MeasurementLayout(
+        slot={"cur_x": ("vars", 0), "cur_y": ("vars", 1)}, n_var=2, n_par=0, n_obs=1
+    )
+    cf = build_measurement_cfunc([sp.sympify("cur_x / cur_y")], layout)
+    out = _f64_call(cf, [1.0, 0.0], np.zeros(0), n_out=1)
+
+    assert out[0] == np.inf
+
+
+def test_constraint_cfunc_writes_at_a_zero_divisor() -> None:
+    layout = ConstraintLayout(
+        slot={"cur_x": ("cur", 0), "cur_y": ("cur", 1)},
+        n_var=2,
+        n_par=0,
+        constraint_names=("ratio",),
+    )
+    ratio = sp.sympify("cur_x / cur_y")
+    cf, _ = build_constraint_cfunc([ratio >= 1, ratio < 1], layout)
+    out = _f64_call(cf, [1.0, 0.0], np.zeros(0), n_out=2)
+
+    assert not np.isin(out, SENTINEL).any()
+    assert not np.isfinite(out).all()
