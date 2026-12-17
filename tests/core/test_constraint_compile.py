@@ -16,7 +16,7 @@ from SymbolicDSGE._symbolic_printers import ResidualLayout, build_cfunc
 from SymbolicDSGE._ckernels.core import (
     klein_preprocess,
     residual_eval,
-    steady_state_newton,
+    steady_state_solve,
 )
 
 t = sp.Symbol("t", integer=True)
@@ -599,7 +599,7 @@ def test_regime_pencils_swap_only_the_replaced_row(parsed_post82, compiled_regim
     n_eq = len(compiled_regimes.var_names)
     ref_cfunc = compiled_regimes.construct_objective_cfunc()
     n_exog = compiled_regimes.n_exog
-    ss_ref, _ = steady_state_newton(ref_cfunc.address, np.zeros(n_eq), par, n_exog)
+    ss_ref = steady_state_solve(ref_cfunc.address, np.zeros(n_eq), par, n_exog)
 
     a_ref, b_ref, _, _ = klein_preprocess(ref_cfunc.address, ss_ref, par, n_eq, n_exog)
     c_ref = residual_eval(
@@ -652,9 +652,7 @@ def test_regime_rows_survive_an_aux_equation_only_the_regime_needs(parsed_post82
     par = _params(model, compiled)
     n_eq = len(compiled.var_names)
     ref_cfunc = compiled.construct_objective_cfunc()
-    ss_ref, _ = steady_state_newton(
-        ref_cfunc.address, np.zeros(n_eq), par, compiled.n_exog
-    )
+    ss_ref = steady_state_solve(ref_cfunc.address, np.zeros(n_eq), par, compiled.n_exog)
 
     a_ref, b_ref, _, _ = klein_preprocess(
         ref_cfunc.address, ss_ref, par, n_eq, compiled.n_exog

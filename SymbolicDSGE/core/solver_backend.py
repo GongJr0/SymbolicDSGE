@@ -113,7 +113,7 @@ _FAILURES: dict[SolveStatus, tuple[type[SolveError], str]] = {
     ),
     SolveStatus.SS_INFEASIBLE_SEED: (
         SteadyStateError,
-        "The steady-state seed is infeasible. Residual at the reed is non-finite.",
+        "The steady-state seed is infeasible. Residual at the seed is non-finite.",
     ),
     SolveStatus.QR: (
         DecompositionError,
