@@ -284,19 +284,29 @@ class ModelConfig(_Lockable):
         return f"{self.__class__.__name__}({self.name})"
 
     def update_parameters(
-        self, new_params: Mapping[str, float] | Mapping[Symbol, float]
+        self,
+        params: Mapping[str, float] | Mapping[Symbol, float] | None = None,
+        /,
+        **overrides: float,
     ) -> None:
         """Update the model's calibration parameters with the given overrides.
 
         Parameters
         ----------
-        new_params : Mapping[str, float] | Mapping[Symbol, float]
+        params : Mapping[str, float] | Mapping[Symbol, float] | None
             Values to override existing calibration parameters with.
-            All keys must already exist in the model's calibration parameters.
+        **overrides : float
+            Values by parameter name, applied after ``params``: a name given in
+            both takes its keyword value.
+
+        All names must already exist in the model's calibration parameters.
 
         """
+        params = params or {}
         if missing_keys := [
-            str(k) for k in new_params if k not in self.calibration.parameters
+            str(k)
+            for k in (*params, *overrides)
+            if k not in self.calibration.parameters
         ]:
             raise KeyError(
                 "Cannot update parameters. "
@@ -305,20 +315,27 @@ class ModelConfig(_Lockable):
 
         was_locked = self.is_locked
         self.unlock()
-        self.calibration.parameters.update(new_params)
+        self.calibration.parameters.update(params, **overrides)
         if was_locked:
             self.lock()
 
     def with_parameters(
-        self, params: Mapping[str, float] | Mapping[Symbol, float]
+        self,
+        params: Mapping[str, float] | Mapping[Symbol, float] | None = None,
+        /,
+        **overrides: float,
     ) -> ModelConfig:
         """Return a new model configuration with the given parameter overrides applied.
 
         Parameters
         ----------
-        params : Mapping[str, float] | Mapping[Symbol, float]
+        params : Mapping[str, float] | Mapping[Symbol, float] | None
             Parameters to override in the new model configuration.
-            All parameters must already exist in the model's calibration.
+        **overrides : float
+            Values by parameter name, applied after ``params``: a name given in
+            both takes its keyword value.
+
+        All names must already exist in the model's calibration parameters.
 
         Returns
         -------
@@ -327,7 +344,7 @@ class ModelConfig(_Lockable):
 
         """
         conf = deepcopy(self).unlock()
-        conf.update_parameters(params)
+        conf.update_parameters(params, **overrides)
         return conf
 
     def to_yaml(self, path: str | Path, *, digits: int | None = None) -> None:
