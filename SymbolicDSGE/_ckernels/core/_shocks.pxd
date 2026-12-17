@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 from libc.stdint cimport int64_t, uint64_t
 
 cdef extern from "../_common/sdsge_common.h":

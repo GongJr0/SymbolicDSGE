@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """First-order theoretical moments against Dynare, Gali (2015) ch. 3.
 
 Goldens from ``tests/fixtures/dynare/make_gali_2015_moments_goldens.m``. The

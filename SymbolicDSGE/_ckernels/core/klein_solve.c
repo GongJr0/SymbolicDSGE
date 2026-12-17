@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #include "klein_solve.h"
 #include "../_common/sdsge_complex.h" /* c128_* */
 #include "../_common/sdsge_linalg.h"  /* sdsge_matmul */

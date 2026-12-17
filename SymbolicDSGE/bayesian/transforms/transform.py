@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Transformation Interface for Prior Specifications in Bayesian DSGE Estimation.
 
 Transformations map given supports to-and-from unconstrained space for sampling.

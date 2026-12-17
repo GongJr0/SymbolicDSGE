@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Dynare parity for the three-shock correlated RBC at second order.
 
 The decision rule, the risk correction against a full covariance rather than one

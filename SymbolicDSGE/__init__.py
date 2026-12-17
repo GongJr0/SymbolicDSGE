@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """SymbolicDSGE: A broad DSGE modeling library.
 
 This package provides YAML-based model specifications, symbolic parsing and manipulation,

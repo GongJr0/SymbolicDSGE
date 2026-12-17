@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Container returned by ``SolvedModel.sim`` and ``SolvedModel.irf``."""
 
 from __future__ import annotations

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Log-Normal distribution for Bayesian estimation of DSGE models.
 
 Log-Normal distributions are used to model positive parameters with right-skewness.

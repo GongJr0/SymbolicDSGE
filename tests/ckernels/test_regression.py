@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity tests: native ridge kernels vs the numba reference.
 
 The native C kernels in ``_ckernels/regression`` must match the compiled numba

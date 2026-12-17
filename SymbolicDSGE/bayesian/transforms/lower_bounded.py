@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Lower bounded transform for :class:`Prior` specifications in Bayesian DSGE estimation.
 
 Lower bounded transforms are used to map distributions with lower finite support to unconstrained sampling space.

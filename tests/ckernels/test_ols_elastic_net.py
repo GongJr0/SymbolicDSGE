@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity tests: native OLS + elastic-net kernels vs the numba reference.
 
 OLS (``chol_solve``) and the elastic-net kernels are plain ``@njit`` (no

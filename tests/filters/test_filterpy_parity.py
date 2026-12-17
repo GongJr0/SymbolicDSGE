@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 import numpy as np
 
 # Relative to the reference array's own scale: the multishock covariances sit

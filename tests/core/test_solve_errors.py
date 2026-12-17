@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 # type: ignore
 """Solve failures: the class a kernel status raises and what its message carries."""
 

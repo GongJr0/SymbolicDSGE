@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Second-order theoretical moments against Dynare's pruned state space.
 
 Goldens from ``tests/fixtures/dynare/make_rbc_multishock_second_order_goldens.m``:

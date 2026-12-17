@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Assemble a ``.sdsge`` bundle from model/estimation/Monte-Carlo artifacts.
 
 :class:`BundleBuilder` accumulates members and emits the archive. Text specs

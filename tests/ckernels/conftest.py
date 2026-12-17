@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Shared setup for the native-kernel tests.
 
 Several of these tests load model configs by repo-relative path (``MODELS/...``,

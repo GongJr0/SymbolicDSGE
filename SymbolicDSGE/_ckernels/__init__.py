@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native (Cython + C) numeric kernels for SymbolicDSGE.
 
 This package is a *leaf*: it must not import anything from the rest of

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity tests: native ``_ckernels.distributions`` kernels vs the numba oracle.
 
 The native C in ``_ckernels/_common/as241.c`` must match the independent numba

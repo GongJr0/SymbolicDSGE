@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Uniform distribution for Bayesian DSGE models.
 
 Uniform distributions provide maximal-entropy on a bounded region.

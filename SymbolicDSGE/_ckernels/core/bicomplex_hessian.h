@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #ifndef SDSGE_BICOMPLEX_HESSIAN_H
 #define SDSGE_BICOMPLEX_HESSIAN_H
 #include "../_common/sdsge_bicomplex.h"

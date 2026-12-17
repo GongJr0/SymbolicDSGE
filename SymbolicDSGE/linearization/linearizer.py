@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """First order linearization of a compiled model about a numeric steady state."""
 
 from __future__ import annotations

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 # type: ignore
 """Dynare golden dumps, read from the ``.mat`` files in this directory."""
 

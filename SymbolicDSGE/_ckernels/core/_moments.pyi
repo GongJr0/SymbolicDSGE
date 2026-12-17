@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Type stubs for the compiled ``_moments`` extension.
 
 Signatures only, for the LSP and mypy; they must stay in sync with

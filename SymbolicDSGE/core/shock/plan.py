@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Resolved shock specifications, separated from the draws they produce.
 
 A :class:`ShockPlan` is the resolved DTO carrying shock information to

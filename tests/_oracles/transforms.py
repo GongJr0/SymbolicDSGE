@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Independent reference implementations for the native ``_ckernels.transforms``
 kernels, retained as parity oracles.
 

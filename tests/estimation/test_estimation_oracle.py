@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """End-to-end oracle for ``Estimator.mle`` / ``map`` on a real model.
 
 Locks the current behavior so the native-driver rewrite is immediately

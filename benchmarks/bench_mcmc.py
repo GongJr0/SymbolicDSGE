@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Benchmark random-walk MCMC against Dynare.
 
 The timed entries are the public ``Estimator.mcmc`` method and Dynare's

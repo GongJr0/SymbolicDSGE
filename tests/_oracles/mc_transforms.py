@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Independent NumPy references for native Monte Carlo sample transforms.
 
 These functions deliberately do not import the production MC transform wrappers:

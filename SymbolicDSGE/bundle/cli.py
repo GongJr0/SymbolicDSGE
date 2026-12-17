@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """CLI entry points for ``sdsge-compile`` and ``sdsge-decompile``.
 
 ``sdsge-decompile <file>`` extracts a bundle's members into a directory, keeping

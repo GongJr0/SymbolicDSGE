@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Build the native Cython/C extensions for SymbolicDSGE.
 
 Project metadata lives in ``pyproject.toml`` (PEP 621); this file only declares

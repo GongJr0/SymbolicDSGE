@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Constraint expression printers for native regime callbacks.
 
 A condition is printed as its signed distance to its own boundary, positive

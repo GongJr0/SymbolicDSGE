@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 # type: ignore
 """The module level kernel cache keyed by ``(config_token, kind, variant)``.
 

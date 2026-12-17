@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Reference implementations kept as parity oracles for native kernels.
 
 The ``monte_carlo`` package is a complete snapshot of the former Python Monte

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Drive a residual cfunc from Python with arrays.
 
 ``build_cfunc`` is the emitter the library ships. It takes raw pointers and

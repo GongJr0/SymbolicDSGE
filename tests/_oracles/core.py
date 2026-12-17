@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Numba / numpy reference implementations for the native ``_ckernels.core``
 kernels, retained as parity oracles.
 

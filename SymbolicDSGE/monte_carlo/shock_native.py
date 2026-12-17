@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Recover the shock paths used by Monte Carlo replications."""
 
 from __future__ import annotations

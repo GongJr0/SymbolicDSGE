@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native RNG: two engines, both under numpy's compiled transforms.
 
 ``standard_normal`` / ``standard_uniform`` draw over a numpy ``Generator``'s

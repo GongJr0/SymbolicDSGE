@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Coverage for estimator module-level helpers and small edge branches."""
 
 from __future__ import annotations

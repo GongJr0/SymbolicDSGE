@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Author-side hygiene wrapper for user-supplied numerical functions.
 
 :class:`NumpyCustomFunc` is an opt-in wrapper that validates and snapshots a

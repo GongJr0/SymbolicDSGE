@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Run first-order models through linear Kalman filters and smoothers.
 
 Three workloads are timed on each side.

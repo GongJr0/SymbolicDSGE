@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Base distribution interface for Bayesian estimation of DSGE models.
 
 All distributions implement the generic :class:`Distribution` interface and their own parameterization spec.

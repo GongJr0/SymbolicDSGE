@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """The quantile table: what it refuses, what it standardizes to, and how it reads.
 
 ``DistributionTable`` is reached two ways, and they answer to different things. The

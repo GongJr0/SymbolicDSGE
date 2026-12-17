@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """The standardized quantile table every non-builtin shock distribution reduces to.
 
 A distribution enters as a quantile function and leaves as :class:`DistributionTable`:

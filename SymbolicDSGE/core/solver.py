@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Solver for DSGE model specifications. Handles compilation, solution, and has estimation shortcuts."""
 
 from __future__ import annotations

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Symbolic expression printers used by native numeric callbacks."""
 
 from .base import ExpressionPrinter, Layout, OpTable

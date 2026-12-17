@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native passthroughs for the Kalman filter recursions, including linear, extended, and unscented implementations."""
 
 from .._ckernels.kalman import (

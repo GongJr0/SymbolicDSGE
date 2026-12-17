@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 # type: ignore
 """Blanchard-Kahn reporting: the silent path and the warn path."""
 

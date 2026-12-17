@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Error types raised by the Kalman filter implementation."""
 
 from enum import IntEnum, unique

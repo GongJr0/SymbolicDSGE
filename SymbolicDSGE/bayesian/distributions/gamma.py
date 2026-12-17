@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Gamma distribution for Bayesian estimation of DSGE models.
 
 Gamma distributions are a commonly used distribution for positive parameters in DSGE models,

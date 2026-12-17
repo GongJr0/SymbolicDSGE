@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Truncated Normal distribution for Bayesian estimation of DSGE models.
 
 Truncated Normals preserve the two-sided Gaussian shape on a finite support.

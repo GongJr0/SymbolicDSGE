@@ -11,7 +11,14 @@ authors = [
 ]
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = [
+    "LICENSE",
+    "LICENSES/Apache-2.0.txt",
+    "LICENSES/BSD-3-Clause.txt",
+    "LICENSES/LLVM-exception.txt",
+    "LICENSES/Minpack.txt",
+    "LICENSES/Zlib.txt",
+]
 keywords = ["DSGE", "symbolic", "measurement augmentation", "misspecification", "model diagnostics", "Kalman Filter", "estimation", "Monte Carlo"]
 requires-python = ">=3.11"
 dependencies = [
@@ -66,6 +73,7 @@ dev = [
     "mkdocs-charts-plugin>=0.0.13",
     "ruff>=0.17.6",
     "filterpy>=2.0.0",
+    "reuse>=6.3.0",
 ]
 
 jupyter = [

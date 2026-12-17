@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Expansion math, driven through the helpers at a hand-chosen point.
 
 ``Linearizer.at`` solves its expansion point with Newton, so every coefficient it

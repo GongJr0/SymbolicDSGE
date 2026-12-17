@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native regression kernels (the ridge normal-equation solve + grid search).
 
 Re-exports the compiled ``_regression`` extension. If it is not built, importing

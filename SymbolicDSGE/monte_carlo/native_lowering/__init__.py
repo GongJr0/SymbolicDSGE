@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native Monte Carlo pipeline lowering.
 
 The package keeps the public lowering boundary compact while separating the

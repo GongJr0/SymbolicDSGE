@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Benchmark maximum likelihood and MAP estimation against Dynare.
 
 The timed native entries are ``Estimator.mle`` and ``Estimator.map``. Dynare

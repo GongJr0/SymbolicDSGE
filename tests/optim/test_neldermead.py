@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity + behavior tests for the native Nelder-Mead driver (issue #335).
 
 The driver is a faithful transpilation of scipy's `_minimize_neldermead`; these

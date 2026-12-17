@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Second order assembly, independent of any Dynare golden.
 
 First order residual consistency and zero tensors for a linear model, over the

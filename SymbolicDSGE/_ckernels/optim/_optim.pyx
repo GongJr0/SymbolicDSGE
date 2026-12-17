@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 # cython: language_level=3, boundscheck=False, wraparound=False, cdivision=True
 """Cython surface for the native optimizer module.
 

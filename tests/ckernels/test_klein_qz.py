@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity: native ``klein_qz`` vs ``scipy.linalg.ordqz``.
 
 ``klein_qz`` (the pyx shim over ``klein_qz.c``) computes the ordered complex

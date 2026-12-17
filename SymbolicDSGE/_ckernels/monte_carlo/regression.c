@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #include "regression.h"
 #include "../_common/sdsge_linalg.h"
 #include "../regression/elastic_net.h"

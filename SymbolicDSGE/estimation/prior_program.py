@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Mirror of the native prior program, packing the prior distribution and transform arguments into flat arrays for the kernel to read."""
 
 from __future__ import annotations

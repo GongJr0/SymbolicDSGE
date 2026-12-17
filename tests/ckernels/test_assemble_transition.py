@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity: native ``assemble_transition`` vs the reference block assembly.
 
 The native kernel (``_ckernels/core/core.c``) builds the first-order transition

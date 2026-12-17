@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Monte Carlo pipeline construction, validation and execution."""
 
 from __future__ import annotations

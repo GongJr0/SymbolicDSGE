@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 from .base import Filter
 from .gaussian import LinearKalman, ExtendedKalman, UnscentedKalman
 from .resolvers import FilterMode

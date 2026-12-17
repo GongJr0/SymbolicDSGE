@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Dynare parity for the two-constraint OccBin RBC: the whole simulated path.
 
 ``tests/fixtures/models/rbc_occbin.yaml`` is our twin of Dynare's own

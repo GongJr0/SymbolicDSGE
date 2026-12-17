@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Output-layout planning: field shapes, arena sizes, and layout rejections."""
 
 from __future__ import annotations

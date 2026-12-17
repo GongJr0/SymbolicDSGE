@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """What a run reports back from its filter steps.
 
 The kernels themselves are checked against the reference filter elsewhere; what

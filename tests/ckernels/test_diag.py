@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity tests for the native diagnostic-test kernels (_ckernels.diag).
 
 Each native kernel is checked against its numba oracle on full-rank designs, and

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Base :class:`SolvedModel` interface for perturbation and piecewise solutions."""
 
 from __future__ import annotations

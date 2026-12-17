@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """The Beta distribution.
 
 Beta distributions are used to model variables with support on the unit interval.

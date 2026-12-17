@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity tests for the native packed log-prior kernels in ``_ckernels/estimation``.
 
 Each kernel is compared against the library object its packed row was built

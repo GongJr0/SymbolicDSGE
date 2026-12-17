@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Defaults for step kwargs that no native context carries.
 
 A native builder defaults its own scalar knobs, so a node that omits one still

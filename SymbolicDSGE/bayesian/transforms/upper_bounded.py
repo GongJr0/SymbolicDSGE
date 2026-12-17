@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Upper bounded transform for :class:`Prior` specifications in Bayesian DSGE estimation.
 
 Upper bounded transforms map scalar upper bounded distributions to unconstrained sampling space.

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Half-Normal distribution for Bayesian estimation of DSGE models.
 
 Half-Normal distributions can be used to model non-negative parameters with Gaussian-like semantics.

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """The built-in TRANSFORM steps: numerics, rejections, factories, persistence.
 
 The transform arithmetic lives in C and the library exports no per-step runner,

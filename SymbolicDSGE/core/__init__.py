@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Core module containing solution, policy, and relevant modeling utilities for DSGE models."""
 
 from .config import ModelConfig

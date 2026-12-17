@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Bundle round trips preserve pipelines with zero or multiple datagens."""
 
 from dataclasses import fields

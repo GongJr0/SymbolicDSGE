@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Normal distribution for Bayesian estimation of DSGE models.
 
 Gaussian distributions are by far the most commonly used in a priori DSGE estimation work.

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity + behavior tests for the native L-BFGS-B driver (issue #329).
 
 The driver runs the vendored scipy L-BFGS-B kernel over a self-contained BLAS

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Affine logit transform for :class:`Prior` specifications in Bayesian DSGE estimation.
 
 Affine logit transforms are used to map distributions with scalar finite supports

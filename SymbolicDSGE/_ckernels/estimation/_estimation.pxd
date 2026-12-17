@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native declarations for the estimation composer.
 
 One ``cdef extern`` block per header, in dependency order, each typedef under

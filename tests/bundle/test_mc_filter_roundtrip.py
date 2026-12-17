@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Filter and smoother outputs across a bundle write and read.
 
 A filter step is the only result kind whose arrays are neither one shape nor one

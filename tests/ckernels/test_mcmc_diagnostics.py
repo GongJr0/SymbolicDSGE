@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Tests for the MCMC diagnostics kernels in ``_ckernels/estimation``.
 
 An AR(1) has ``tau = (1 + phi) / (1 - phi)`` in closed form, which is the oracle

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native diagnostic-test kernels (Breusch-Godfrey, Breusch-Pagan, Chow, CUSUM).
 
 Re-exports the compiled ``_diag`` extension. If it is not built, importing this

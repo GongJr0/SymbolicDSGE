@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Softplus transform for :class:`Prior` specifications in Bayesian DSGE estimation.
 
 Softplus transforms are used to map distributions with positive supports to unconstrained space for sampling.

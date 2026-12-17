@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Probit transform for :class:`Prior` specifications in Bayesian DSGE estimation.
 
 Probit transforms map distributions on the unit interval to unconstrained sampling space.

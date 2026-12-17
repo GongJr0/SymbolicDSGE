@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Surface tests for the top-level user-facing bundle API.
 
 Covers the :meth:`SolvedModel.to_bundle_builder` / :meth:`save_sdsge`

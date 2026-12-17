@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parquet serialization for ``.sdsge`` bundles.
 
 Two gateways into the ``parquet-engine`` extension, split by what the member

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Tanh transform for :class:`Prior` specifications in Bayesian DSGE estimation.
 
 Tanh transforms are used to map +-1 bounded distributions to unconstrained space for sampling.

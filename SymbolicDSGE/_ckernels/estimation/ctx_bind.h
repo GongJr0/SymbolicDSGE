@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #ifndef SDSGE_ESTIM_CTX_BIND_H
 #define SDSGE_ESTIM_CTX_BIND_H
 

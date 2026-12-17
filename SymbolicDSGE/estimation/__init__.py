@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Estimation interface for DSGE models, including likelihood and bayesian methods.
 
 Supports MLE, MAP, and Adative MH MCMC estimation via :class:`Estimator`.

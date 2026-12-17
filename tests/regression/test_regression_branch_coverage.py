@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Branch coverage for the ridge/lasso non-native dispatch and intercept paths.
 
 The existing tests exercise the native/scalar path; these force the numba

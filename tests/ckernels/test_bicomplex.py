@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity + derivative tests for the native bicomplex (``bc256``) primitives.
 
 ``bc256`` (``_ckernels/_common/sdsge_bicomplex.h``) is the scalar-arithmetic

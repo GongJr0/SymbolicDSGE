@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """``.sdsge`` bundle serialization and container (UI-independent)."""
 
 from .builder import BundleBuilder

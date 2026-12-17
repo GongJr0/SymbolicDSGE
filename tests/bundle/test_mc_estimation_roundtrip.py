@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Estimation outputs across a bundle write and read.
 
 The meta records no shapes: every array's axes come from ``n_retained`` and the

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity: the native objective vs the model Kalman loglik, one per filter mode.
 
 ``NativeLogpost`` marshals a context the same way ``Estimator`` does and calls

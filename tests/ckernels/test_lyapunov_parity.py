@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """The Schur Lyapunov solve against Dynare's ``lyapunov_symm``.
 
 Goldens from ``tests/fixtures/dynare/make_gali_2015_moments_goldens.m``: the

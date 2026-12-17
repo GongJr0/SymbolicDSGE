@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Identity transform for :class:`Prior` specifications in Bayesian DSGE estimation.
 
 Identity transforms indicate the absence of a transformation. Used for distributions with unconstrained supports,

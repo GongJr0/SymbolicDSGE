@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Public constructors for native Monte Carlo pipeline steps."""
 
 from __future__ import annotations

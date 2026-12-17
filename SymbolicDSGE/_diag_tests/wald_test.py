@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 from .hac_covariance import hac_covariance
 from .result import TestResult
 from .distributions import PvalMethod, ReferenceDistribution

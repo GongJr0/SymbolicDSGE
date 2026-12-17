@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Compiled, numericly-evaluable representation of a DSGE model."""
 
 from sympy import Expr, S, Symbol

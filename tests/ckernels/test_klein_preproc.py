@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity: native ``klein_preproc`` vs numba ``_approximate_system_numeric``.
 
 The native driver (``_ckernels/core/klein_preproc.c``) runs the complex step

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity tests: native ``_ckernels.transforms`` kernels vs the independent
 numpy/scipy oracle in ``tests/_oracles/transforms``.
 

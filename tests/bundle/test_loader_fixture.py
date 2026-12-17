@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Loader coverage driven by a real .sdsge fixture + targeted rebuild branches."""
 
 from __future__ import annotations
