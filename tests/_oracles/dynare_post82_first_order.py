@@ -31,7 +31,7 @@ This model exists to pin ``B``. ``e_r`` enters a Taylor rule carrying ``Pi(t)``
 and ``x(t)``, so the impact of ``e_r`` on ``r`` is a fixed point, ``0.3336``, not
 one, and ``e_g`` moves ``r`` on impact by ``0.3470`` through the same rule. A
 hand-built impact block wrote those two entries as ``1.0`` and ``0.0``, which is
-https://github.com/GongJr0/SymbolicDSGE/issues/390.
+https://github.com/SymbolicDSGE/SymbolicDSGE/issues/390.
 """
 
 from __future__ import annotations

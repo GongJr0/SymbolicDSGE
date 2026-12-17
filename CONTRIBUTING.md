@@ -17,7 +17,7 @@ On this page, we will outline the contribution process and go through what a con
 
 ## Reporting a bug
 
-Bug report submissions end up as issues in the [GitHub repository](https://github.com/GongJr0/SymbolicDSGE).
+Bug report submissions end up as issues in the [GitHub repository](https://github.com/SymbolicDSGE/SymbolicDSGE).
 You can use the "Bug Report" issue template within the repository, or use the bug report card in the [Contact](./contact.md) page to redirect you to the issue template.
 
 Even if you're unsure whether you found a bug in the project, it's always better to report it so we can investigate.

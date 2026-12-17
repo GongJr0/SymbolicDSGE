@@ -44,7 +44,7 @@ Since Dynare exposes filter traces through their `calib_smoother` and `evaluate_
 The benchmark times the filters only. The preparation, including solution and compilation, are not included in both libraries. Seeds are fixed and the absolute maximum difference between results are reported alongside the timing. There are 5 models, each published and fairly well-known; all models are tested for both likelihood-only and full-history filtering.
 In increasing model complexity, the models are:
 
-- [Lubik and Schorfheide (2004) - POST82 Calibration](https://github.com/GongJr0/SymbolicDSGE/blob/main/tests/fixtures/models/post82_first_order.mod)
+- [Lubik and Schorfheide (2004) - POST82 Calibration](https://github.com/SymbolicDSGE/SymbolicDSGE/blob/main/tests/fixtures/models/post82_first_order.mod)
 - [Ireland (2004)](https://github.com/JohannesPfeifer/DSGE_mod/blob/master/Ireland_2004/Ireland_2004.mod)
 - [Gali and Monacelli (2005)](https://github.com/JohannesPfeifer/DSGE_mod/blob/master/Gali_Monacelli_2005/Gali_Monacelli_2005.mod)
 - [Gali (2015) - Chapter 3](https://github.com/JohannesPfeifer/DSGE_mod/blob/master/Gali_2015/Gali_2015_chapter_3.mod)
@@ -62,7 +62,7 @@ In increasing model complexity, the models are:
 | Gali (2015), Ch. 3       |        20 / 22         |          20 / 22           |             5/5             |       2/2       |    3/3     |     19/12      |
 | Smets-Wouters (2007)     |        37 / 40         |          37 / 40           |            20/20            |       7/7       |    7/7     |     57/34      |
 
-The benchmark script is available in [SymbolicDSGE's GitHub repository](https://github.com/GongJr0/SymbolicDSGE) and is runnable from the repo root:
+The benchmark script is available in [SymbolicDSGE's GitHub repository](https://github.com/SymbolicDSGE/SymbolicDSGE) and is runnable from the repo root:
 
 ```bash
 python ./benchmarks/bench_linear_kf.py --help

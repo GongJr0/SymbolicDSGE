@@ -36,8 +36,8 @@ dependencies = [
 ]
 
 [project.urls]
-Documentation = "https://gongjr0.github.io/SymbolicDSGE/"
-Repository = "https://github.com/GongJr0/SymbolicDSGE"
+Documentation = "https://symbolicdsge.github.io/SymbolicDSGE/"
+Repository = "https://github.com/SymbolicDSGE/SymbolicDSGE"
 
 [project.scripts]
 sdsge-compile = "SymbolicDSGE.bundle.cli:main_compile"

@@ -1,7 +1,7 @@
 site_name: SymbolicDSGE Documentation
-site_url: https://gongjr0.github.io/SymbolicDSGE
-repo_url: https://www.github.com/GongJr0/SymbolicDSGE
-repo_name: GongJr0/SymbolicDSGE
+site_url: https://symbolicdsge.github.io/SymbolicDSGE
+repo_url: https://www.github.com/SymbolicDSGE/SymbolicDSGE
+repo_name: SymbolicDSGE/SymbolicDSGE
 copyright: Created by Güney Kıymaç. This project is distributed under the MIT License.
 theme:
   name: material

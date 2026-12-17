@@ -9,7 +9,7 @@ tags:
     You can find a demonstration notebook [here](../assets/guide_notebook.ipynb).
 
 This guide will follow the steps necessary to get from model parsing to simulation.
-We will use a pre-defined config file (accessible in the [repository](https://github.com/GongJr0/SymbolicDSGE/)) `"MODELS/POST82.yaml"`.
+We will use a pre-defined config file (accessible in the [repository](https://github.com/SymbolicDSGE/SymbolicDSGE/)) `"MODELS/POST82.yaml"`.
 
 
 ## Reading Model Configuration
