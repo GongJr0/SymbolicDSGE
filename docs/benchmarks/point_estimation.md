@@ -38,7 +38,7 @@ However, performance discussions will assume the faster `mode_compute=7` as the 
 
 In increasing order of size, the benchmark uses the following models:
 
-- [Lubik and Schorfheide (2004) - POST82 Calibration](https://github.com/GongJr0/SymbolicDSGE/blob/main/tests/fixtures/models/post82_first_order.mod)
+- [Lubik and Schorfheide (2004) - POST82 Calibration](https://github.com/SymbolicDSGE/SymbolicDSGE/blob/main/tests/fixtures/models/post82_first_order.mod)
 - [Ireland (2004)](https://github.com/JohannesPfeifer/DSGE_mod/blob/master/Ireland_2004/Ireland_2004.mod)
 - [Gali and Monacelli (2005)](https://github.com/JohannesPfeifer/DSGE_mod/blob/master/Gali_Monacelli_2005/Gali_Monacelli_2005.mod)
 - [Gali (2015) - Chapter 3](https://github.com/JohannesPfeifer/DSGE_mod/blob/master/Gali_2015/Gali_2015_chapter_3.mod)
@@ -60,7 +60,7 @@ In increasing order of size, the benchmark uses the following models:
 
 Each model is estimated with 200 simulated observations and the estimation is repeated 20 times with the same seed per model.
 One warmup run is performed before the timed runs.
-The benchmark script is available in [SymbolicDSGE's GitHub repository](https://github.com/GongJr0/SymbolicDSGE) and is runnable from the repo root:
+The benchmark script is available in [SymbolicDSGE's GitHub repository](https://github.com/SymbolicDSGE/SymbolicDSGE) and is runnable from the repo root:
 
 ```bash
 python ./benchmarks/bench_estimation.py --help

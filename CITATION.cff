@@ -17,8 +17,8 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.20115401
     description: Latest version of SymbolicDSGE
-repository-code: 'https://github.com/GongJr0/SymbolicDSGE'
-url: 'https://gongjr0.github.io/SymbolicDSGE/'
+repository-code: 'https://github.com/SymbolicDSGE/SymbolicDSGE'
+url: 'https://symbolicdsge.github.io/SymbolicDSGE/'
 abstract: >-
   A linear DSGE engine with a fully symbolic and modifiable
   model backend. Includes OLS/L1/L2/EN based equation

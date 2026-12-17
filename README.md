@@ -1,4 +1,4 @@
-<a href="https://gongjr0.github.io/SymbolicDSGE/">
+<a href="https://symbolicdsge.github.io/SymbolicDSGE/">
   <picture>
     <!-- Dark mode -->
     <source srcset="docs/assets/logo_w.svg" media="(prefers-color-scheme: dark)">
@@ -12,11 +12,11 @@
 <hr>
 
 <div align="center">
-  <a href="https://github.com/GongJr0/SymbolicDSGE/actions"><img src="https://raw.githubusercontent.com/GongJr0/SymbolicDSGE/badges/tests-badge.svg" alt="tests"></a>
+  <a href="https://github.com/SymbolicDSGE/SymbolicDSGE/actions"><img src="https://raw.githubusercontent.com/SymbolicDSGE/SymbolicDSGE/badges/tests-badge.svg" alt="tests"></a>
   &nbsp;
-  <a href="https://github.com/GongJr0/SymbolicDSGE/actions"><img src="https://raw.githubusercontent.com/GongJr0/SymbolicDSGE/badges/pre-commit-badge.svg" alt="pre-commit"></a>
+  <a href="https://github.com/SymbolicDSGE/SymbolicDSGE/actions"><img src="https://raw.githubusercontent.com/SymbolicDSGE/SymbolicDSGE/badges/pre-commit-badge.svg" alt="pre-commit"></a>
   &nbsp;
-  <a href="https://github.com/GongJr0/SymbolicDSGE/actions"><img src="https://raw.githubusercontent.com/GongJr0/SymbolicDSGE/badges/coverage-badge.svg" alt="coverage"></a>
+  <a href="https://github.com/SymbolicDSGE/SymbolicDSGE/actions"><img src="https://raw.githubusercontent.com/SymbolicDSGE/SymbolicDSGE/badges/coverage-badge.svg" alt="coverage"></a>
   <a href="https://pepy.tech/projects/symbolicdsge"><img src="https://static.pepy.tech/personalized-badge/symbolicdsge?period=total&units=INTERNATIONAL_SYSTEM&left_color=GREY&right_color=ORANGE&left_text=downloads" alt="PyPI Downloads"></a>
 </div>
 <div align="center">
@@ -26,7 +26,7 @@
 </div>
 
 <div align="right">
-  <a href="https://gongjr0.github.io/SymbolicDSGE/">Documentation</a>
+  <a href="https://symbolicdsge.github.io/SymbolicDSGE/">Documentation</a>
   &nbsp; | &nbsp;
   <a href="https://pypi.org/project/SymbolicDSGE/">PyPI</a>
 </div>
@@ -39,8 +39,8 @@ pip install "SymbolicDSGE[fred]"  # FRED API utilities
 ```
 
 ### Useful Links
-- [Installation](https://gongjr0.github.io/SymbolicDSGE/latest/installation)
-- [Quick Start Guide](https://gongjr0.github.io/SymbolicDSGE/latest/Guides/quickstart/)
+- [Installation](https://symbolicdsge.github.io/SymbolicDSGE/latest/installation)
+- [Quick Start Guide](https://symbolicdsge.github.io/SymbolicDSGE/latest/Guides/quickstart/)
 
 ### Overview
 
@@ -62,7 +62,7 @@ pip install "SymbolicDSGE[fred]"  # FRED API utilities
 
 ### Read the Docs
 
-Alongside API references and implementation conventions, the [documentation](https://gongjr0.github.io/SymbolicDSGE/latest/) includes guides covering model setup, estimation, simulation, and filtering.
+Alongside API references and implementation conventions, the [documentation](https://symbolicdsge.github.io/SymbolicDSGE/latest/) includes guides covering model setup, estimation, simulation, and filtering.
 The documentation is kept up to date and aims to clarify conventions, workflows, and implementation choices throughout `SymbolicDSGE`.
 Suggestions for improving or extending the documentation are welcome as issues.
 
