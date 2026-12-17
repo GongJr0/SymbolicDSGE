@@ -142,6 +142,7 @@ jobs:
         run: |
           uv run pre-commit run mypy --show-diff-on-failure --color=always --all-files
           uv run pre-commit run block-nonempty-env --show-diff-on-failure --color=always --all-files
+          uv run pre-commit run reuse --show-diff-on-failure --color=always --all-files
 
       - name: Generate passing pre-commit badge
         if: ${{ github.event_name == 'push' }}
