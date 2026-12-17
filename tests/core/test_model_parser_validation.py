@@ -15,11 +15,11 @@ from __future__ import annotations
 import pytest
 import sympy as sp
 
+from SymbolicDSGE.core.expr_namespace import _sympy_parsers
 from SymbolicDSGE.core.model_parser import (
     ModelParser,
     _load_yaml,
     _reject_unknown_keys,
-    _sympy_parsers,
 )
 
 

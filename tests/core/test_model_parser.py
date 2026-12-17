@@ -13,7 +13,8 @@ import sympy as sp
 import yaml
 
 from SymbolicDSGE.core import parse_config
-from SymbolicDSGE.core.model_parser import ModelParser, _check_connective_parens
+from SymbolicDSGE.core.expr_namespace import _check_connective_parens
+from SymbolicDSGE.core.model_parser import ModelParser
 from SymbolicDSGE.core.config import Constraint, cov_from_spec
 
 
