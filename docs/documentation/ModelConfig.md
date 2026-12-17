@@ -88,6 +88,36 @@ __Returns:__
 
 
 ```python
+ModelConfig.with_equations(
+    equations: Mapping[str, str | sympy.Eq] | None = None,
+    /,
+    **overrides: str | sympy.Eq,
+) -> ModelConfig
+```
+
+Copy this config and replace model equations in the copy.
+
+__Inputs:__
+
+| __Name__ | __Description__ |
+|:---------|----------------:|
+| equations | `{name: equation}` mapping of replacements for existing model equations. |
+| **overrides | Replacement equations by name, applied after `equations`. |
+
+__Returns:__
+
+| __Type__      |            __Description__            |
+|:--------------|--------------------------------------:|
+| `ModelConfig` | New config carrying the replacements. |
+
+???+ info "Equation strings"
+    A string is parsed as the same line in the YAML file would be, so `t`, time shifts, and local parameters work as they do there.
+    The copy is validated as a parsed config is, and its `token` differs from the source's.
+
+&nbsp;
+
+
+```python
 @staticmethod
 ModelConfig.parse_yaml(
     path: str | Path,

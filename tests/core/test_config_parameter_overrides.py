@@ -8,6 +8,8 @@ from copy import deepcopy
 import pytest
 import sympy as sp
 
+from SymbolicDSGE.core.model_parser import ModelParser
+
 
 def test_with_parameters_takes_keywords(parsed_test):
     copy = parsed_test.with_parameters(beta=0.5, kappa=0.1)
@@ -36,6 +38,31 @@ def test_with_parameters_without_overrides_copies(parsed_test):
 def test_unknown_keyword_raises(parsed_test):
     with pytest.raises(KeyError, match="not_a_parameter"):
         parsed_test.with_parameters(beta=0.5, not_a_parameter=1.0)
+
+
+LOCALS_MODEL = """
+name: locals
+variables: [x]
+shocks: [e]
+equations:
+  model:
+    law: "x(t) = rho*x(t-1) + k*e"
+calibration:
+  parameters:
+    rho: 0.5
+    a: 2.0
+    k: 2*a + 1
+  shocks:
+    std:
+      e: a
+"""
+
+
+def test_overriding_a_local_names_what_it_is_built_from():
+    config = ModelParser.from_string(LOCALS_MODEL).get()
+
+    with pytest.raises(KeyError, match=r"'k' = 2\*a \+ 1, built from \['a'\]"):
+        config.with_parameters(k=3.0)
 
 
 def test_update_parameters_takes_keywords(parsed_test):

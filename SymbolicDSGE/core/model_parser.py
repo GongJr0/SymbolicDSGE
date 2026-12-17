@@ -480,6 +480,7 @@ class ModelParser:
             parameters=parameters,
             shocks=shock_map,
             measurement_noise=measurement_noise,
+            _local_parameters=SymbolGetterDict(local_subs),
         )
 
         mdl_cfg = ModelConfig(

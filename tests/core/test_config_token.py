@@ -48,6 +48,8 @@ EXCLUDED = {
     "equations.obs_is_affine",
     "calibration.shocks",
     "calibration.measurement_noise",
+    # Already expanded into equations.model, which the token covers.
+    "calibration._local_parameters",
 }
 
 #: Walked for the fields under them, never hashed as a unit.
@@ -106,6 +108,11 @@ def _flip_obs_is_affine(conf):
     conf.equations.obs_is_affine[name] = not affine
 
 
+def _add_local_parameter(conf):
+    param = next(iter(conf.calibration.parameters))
+    conf.calibration._local_parameters["twice"] = 2 * param
+
+
 MOVES = {
     "variables": lambda conf: _reorder(conf, "variables"),
     "shocks": lambda conf: _reorder(conf, "shocks"),
@@ -123,6 +130,7 @@ STAYS = {
     "equations.obs_is_affine": _flip_obs_is_affine,
     "calibration.shocks": _retarget_std,
     "calibration.measurement_noise": _set_measurement_noise,
+    "calibration._local_parameters": _add_local_parameter,
 }
 
 
