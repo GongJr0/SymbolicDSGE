@@ -1604,14 +1604,14 @@ wheels = [
 
 [[package]]
 name = "jupyterlab-execute-time"
-version = "3.3.0"
+version = "3.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jupyterlab" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4a/19/0458b8602b61c802c4c9ab0ee84776b7f1ea7bb5efb602692a1b91badc89/jupyterlab_execute_time-3.3.0.tar.gz", hash = "sha256:900fd1aebbfd3d943d3625eef973eed555bb2745d49840402783959c8a1dfc3a", size = 191870, upload-time = "2025-12-23T15:51:50.925Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/41/df/d06aa71c43b23d341d48d9660741a800d7874043eab2a3a509302dec1170/jupyterlab_execute_time-3.4.0.tar.gz", hash = "sha256:371ba38490d28d8a39cda1c6a47aee323282ef3b9d3f25dddf96b6ef84cb8fc7", size = 180978, upload-time = "2026-12-10T19:45:34.431Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ad/2d/96861673abb8e9336b74568bd920d9e3e61c911e2fba4bcfa7d10e8dd919/jupyterlab_execute_time-3.3.0-py3-none-any.whl", hash = "sha256:ed246db4d25c2fdbf2825206203d9d12251ebb38d46eb17ce0e11d271b2738f7", size = 45630, upload-time = "2025-12-23T15:51:49.537Z" },
+    { url = "https://files.pythonhosted.org/packages/ad/e9/9b1fb22d05d613b6d19ddcbd7ecd762dc24bc62de96b8f71193eaf69847d/jupyterlab_execute_time-3.4.0-py3-none-any.whl", hash = "sha256:15b0e191ef172e8da0f9817b46f96f48f97578898489d21635b44a42220f8f61", size = 43231, upload-time = "2026-12-10T19:45:33.131Z" },
 ]
 
 [[package]]
@@ -4249,7 +4249,7 @@ jupyter = [
     { name = "ipykernel", specifier = ">=7.4.0" },
     { name = "jupyter", specifier = ">=1.1.1" },
     { name = "jupyterlab", specifier = ">=4.6.7" },
-    { name = "jupyterlab-execute-time", specifier = ">=3.3.0" },
+    { name = "jupyterlab-execute-time", specifier = ">=3.4.0" },
     { name = "jupyterlab-lsp", specifier = ">=5.3.0" },
     { name = "jupytext", specifier = ">=1.19.8" },
 ]
