@@ -63,3 +63,14 @@ repos:
         name: Trailing Whitespace Remover
         description: "Remove trailing whitespace"
         entry: trailing-whitespace-fixer
+
+  - repo: local
+    hooks:
+      - id: reuse
+        name: REUSE Lint
+        description: "Check every file's copyright and license information (REUSE)"
+        entry: uv run reuse lint
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
