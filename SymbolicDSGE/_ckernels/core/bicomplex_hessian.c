@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #include "bicomplex_hessian.h"
 
 /* Component slots of a bc256: real = a.re, i-unit = a.im, j-unit = b.re,

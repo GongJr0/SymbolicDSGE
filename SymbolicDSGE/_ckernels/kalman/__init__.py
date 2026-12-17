@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native filter kernels."""
 
 from ._kalman import (

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native first and second-order simulation step lowering."""
 
 from __future__ import annotations

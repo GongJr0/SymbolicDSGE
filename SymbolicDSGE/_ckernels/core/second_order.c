@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #include "second_order.h"
 #include "../_common/sdsge_linalg.h" /* sdsge_matmul, LU */
 

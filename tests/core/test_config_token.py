@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """``ModelConfig.token`` and the config/compiled pairing it guards.
 
 Every field of ``ModelConfig``, ``Equations`` and ``Calib`` is classified below

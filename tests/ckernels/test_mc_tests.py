@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity coverage for caller-buffer Monte Carlo diagnostic-test shims."""
 
 from __future__ import annotations

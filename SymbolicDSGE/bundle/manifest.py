@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """``.sdsge`` manifest schema (the bundle index).
 
 Stdlib dataclasses only; the bundle layer lives in the core library. The

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Shock generator and Array-shock handlers for DSGE simulations."""
 
 from __future__ import annotations

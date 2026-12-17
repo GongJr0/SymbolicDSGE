@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #ifndef SDSGE_COMPLEX_H
 #define SDSGE_COMPLEX_H
 #include "sdsge_common.h"

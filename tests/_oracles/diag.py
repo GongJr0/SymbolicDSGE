@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Numba reference kernels for the diagnostic tests.
 
 Relocated from ``SymbolicDSGE/_diag_tests/*`` when those modules went

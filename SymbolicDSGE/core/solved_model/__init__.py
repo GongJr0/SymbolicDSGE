@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """The solved-model hierarchy: one class per solution kind.
 
 ``SolvedModel`` is the policy-independent base. ``sim`` and ``irf`` dispatch

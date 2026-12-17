@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Branch coverage for s static helpers (no model needed)."""
 
 from __future__ import annotations

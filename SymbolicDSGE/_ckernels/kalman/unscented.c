@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #include "unscented.h"
 #include "../_common/sdsge_perturbation.h"
 #include "kalman.h"

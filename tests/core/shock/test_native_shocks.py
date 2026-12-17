@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native shock sampling, family dispatch, and stream addressing."""
 
 from __future__ import annotations

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Rewrite a model into the three-date form the solver pencil requires.
 
 Model equations are authored in natural time, with offsets of -1, 0 and +1 and

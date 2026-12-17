@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Type stubs for the compiled ``_distributions`` extension.
 
 A compiled module carries no inspectable types, so these hand-written signatures

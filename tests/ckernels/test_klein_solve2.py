@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Fused ``sgu_klein_solve2`` against the staged shims it replaces.
 
 The fused driver runs the same three kernels on the same buffers in the same

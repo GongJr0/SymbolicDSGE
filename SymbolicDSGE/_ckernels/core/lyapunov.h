@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #ifndef SDSGE_LYAPUNOV_H
 #define SDSGE_LYAPUNOV_H
 #include "../_common/sdsge_common.h"

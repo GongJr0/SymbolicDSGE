@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity tests for the native core kernels vs the numba reference.
 
 Skips when the ``_ckernels.core`` extension is not built (e.g. local dev without

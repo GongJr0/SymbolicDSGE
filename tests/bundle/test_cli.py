@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Tests for the ``sdsge-compile`` / ``sdsge-decompile`` CLI commands.
 
 Drives ``main_compile`` / ``main_decompile`` through their argv lists so the

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Coverage for the Brown-Durbin-Evans recursive-residual kernel.
 
 ``recursive_residuals`` is the shared seed for both CUSUM variants but has no

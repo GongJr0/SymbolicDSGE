@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Rejection paths a pipeline the native runner cannot execute takes."""
 
 from __future__ import annotations

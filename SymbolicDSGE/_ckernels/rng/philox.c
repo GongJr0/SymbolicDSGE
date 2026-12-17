@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #include "philox.h"
 
 /* Direct includes (not transitive via philox.h): `bitgen_t` and the fill

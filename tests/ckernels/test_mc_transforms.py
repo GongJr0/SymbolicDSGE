@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity coverage for native Monte Carlo sample transform kernels.
 
 The production transform wrappers call this extension, so these tests compare

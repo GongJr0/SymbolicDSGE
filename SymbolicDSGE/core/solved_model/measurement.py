@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Building the measurement equation of a compiled model.
 
 Only the steady state comes from the policy, and every solution kind has one,

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """``Linearizer`` against compiled models: methods, the point, and ``to_config``.
 
 Everything here needs a compiled model, either for its layout or for the

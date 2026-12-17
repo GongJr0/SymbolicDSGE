@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Monte-Carlo pipelines: public API.
 
 Step factories live in :mod:`SymbolicDSGE.monte_carlo.step_factories`. Result serialization helpers

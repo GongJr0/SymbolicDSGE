@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 # type: ignore
 """Native ``regime_pencil``: the reference pencil with one regime's rows patched.
 

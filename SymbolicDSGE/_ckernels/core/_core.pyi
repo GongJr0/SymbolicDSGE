@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Type stubs for the compiled ``_core`` extension.
 
 The native kernels carry no inspectable type information (the type checker never

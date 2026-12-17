@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native OccBin kernels: per-regime pencils and the guess-and-verify solve."""
 
 from ._occbin import (

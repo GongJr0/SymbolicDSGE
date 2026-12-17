@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Prior components for Bayesian estimation of DSGE models.
 
 Contains distributions, transforms, and relevant utilities to construct complete prior objects

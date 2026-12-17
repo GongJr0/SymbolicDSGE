@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Distributions for Bayesian estimation of DSGE models.
 
 Each distribution implements a generic :class:`Distribution` interface and their own parameterization spec.

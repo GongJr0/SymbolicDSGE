@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity tests: native ``_ckernels.rng`` draws vs numpy's own Generator (#328).
 
 The bridge borrows a numpy ``Generator``'s ``bitgen_t*`` and calls numpy's own

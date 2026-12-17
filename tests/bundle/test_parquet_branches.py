@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Branch coverage for parquet NDJSON/CSV helpers (no engine needed)."""
 
 from __future__ import annotations

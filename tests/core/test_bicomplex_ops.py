@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Direct coverage for the numba bicomplex primitive ops.
 
 These `bc_*` helpers are normally only composed into the residual cfunc, so

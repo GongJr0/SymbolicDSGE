@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Dynare parity for the single-shock RBC at second order.
 
 The decision rule (ghxx, ghxu, ghuu, ghs2), the ``.solve(order=2)`` public path,

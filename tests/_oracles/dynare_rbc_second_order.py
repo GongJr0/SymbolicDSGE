@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Dynare second-order goldens for the single-shock RBC.
 
 The decision rule comes from ``stoch_simul(order = 2)`` on

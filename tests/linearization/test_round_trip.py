@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """The two paths to a first order solution, solved and compared.
 
 Path A solves the authored levels model, so the solver linearizes numerically

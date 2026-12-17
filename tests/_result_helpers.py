@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """MCMCResult construction for tests that assert on part of the container.
 
 The container holds the sampler's own bookkeeping, phase acceptance counts and

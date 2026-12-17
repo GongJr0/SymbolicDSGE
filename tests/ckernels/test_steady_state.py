@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native steady-state solve (#248, #709): F(ss, ss) = 0 by a trust region, then Newton.
 
 Validated against the known RBC steady state (a stronger oracle than a same-math

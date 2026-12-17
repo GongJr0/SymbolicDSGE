@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Serializable estimation specification + result metadata (text only).
 
 Bulk arrays (observed data ``y``, MCMC ``samples``, ``logpost_trace``, and ``logjac_trace``) are

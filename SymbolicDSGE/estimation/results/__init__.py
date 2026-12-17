@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Result containers for Bayesian and frequentist estimation of DSGE models."""
 
 from .optimization import OptimizationResult, MLEResult, MAPResult

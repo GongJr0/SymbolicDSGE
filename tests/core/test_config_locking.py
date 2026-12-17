@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """``lock``/``unlock`` over a whole config, checked by reflection.
 
 The walks below find members through dataclass fields and mapping values rather

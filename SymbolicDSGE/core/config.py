@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Symbolic representation of a parsed DSGE model configuration."""
 
 from __future__ import annotations

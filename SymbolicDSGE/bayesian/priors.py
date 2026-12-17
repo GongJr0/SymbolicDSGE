@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Prior specifications for Bayesian estimation of DSGE models.
 
 Composed as a {distribution, transform} pair, transforms govern the density of the prior in parameter space

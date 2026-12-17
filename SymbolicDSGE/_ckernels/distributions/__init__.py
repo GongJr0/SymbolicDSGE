@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native distribution kernels.
 
 Re-exports the compiled ``_distributions`` extension. Currently the Wichura

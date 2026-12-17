@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Coverage for the small-N Jarque-Bera critical-value lookup and interpolation.
 
 The existing JB tests exercise only the large-N (chi2) path, so the small-N

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Status enum and message mappings for estimation routines."""
 from enum import IntEnum, unique
 

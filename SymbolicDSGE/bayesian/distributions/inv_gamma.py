@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Inverse Gamma distribution for Bayesian estimation of DSGE models.
 
 Inverted Gamma distributions are used to model positive parameters with heavy tails.

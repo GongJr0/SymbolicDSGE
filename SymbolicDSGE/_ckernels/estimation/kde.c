@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #include "kde.h"
 #include "../_common/kde.h"
 #include "../_common/sdsge_common.h"

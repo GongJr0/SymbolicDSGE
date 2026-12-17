@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Type stubs for the compiled ``_kalman`` extension."""
 
 from numpy import float64

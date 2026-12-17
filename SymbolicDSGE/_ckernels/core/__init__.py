@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native core kernels (state-space simulation, affine observations, Klein and
 second-order perturbation drivers).
 

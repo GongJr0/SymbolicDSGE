@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Dynare parity for the one-constraint OccBin NK model: the whole simulated path.
 
 ``tests/fixtures/models/nk_zlb_1_constraint.yaml`` is our twin of

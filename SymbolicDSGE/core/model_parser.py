@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parser for model configurations from YAML into :class:`ModelConfig`."""
 
 from __future__ import annotations

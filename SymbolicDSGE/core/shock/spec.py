@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Resolving a shock spec against a compiled model.
 
 Nothing here reads the policy: target columns, the canonical order of a grouped

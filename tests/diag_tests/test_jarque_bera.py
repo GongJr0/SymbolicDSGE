@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 import numpy as np
 from scipy.stats import chi2
 from scipy.stats import jarque_bera as scipy_jarque_bera

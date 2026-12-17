@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Piece B (#248): native ``bicomplex_hessian`` sweep vs analytic Hessians.
 
 The residual Hessian is validated against *known* second derivatives (a stronger

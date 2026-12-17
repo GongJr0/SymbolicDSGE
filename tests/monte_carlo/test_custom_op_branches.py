@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Security + branch coverage for the custom-op validator.
 
 Custom ops ride inside shareable ``.sdsge`` bundles, so the namespace validator

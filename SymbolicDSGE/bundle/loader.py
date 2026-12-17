@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Reconstruct in-code objects from a ``.sdsge`` bundle.
 
 :func:`load_bundle` opens a bundle and rebuilds what it carries: the

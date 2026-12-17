@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Tests for the c128 residual printer.
 
 The tests cover operation breadth, complex step derivative correctness, real

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Low-level ``.sdsge`` zip read/write.
 
 A ``.sdsge`` file is a plain zip with a ``manifest.json`` at the root plus the

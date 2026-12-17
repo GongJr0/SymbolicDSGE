@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """The owned counter-based engine behind the MC shock draw (#374).
 
 Unlike the borrowed-PCG64 bridge in ``test_rng_parity``, this engine is ours:

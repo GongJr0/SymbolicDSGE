@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Preflight memory profiling for a resolved Monte Carlo buffer plan.
 
 Sizes every retained arena a run commits before its first replication, adds the

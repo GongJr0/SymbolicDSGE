@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 from libc.stdint cimport int64_t
 from ..core._shocks cimport sdsge_shock_plan
 from ..estimation._estimation cimport (

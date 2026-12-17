@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 /* Arena sizes and offsets for every Monte Carlo step kind.
  *
  * Collected out of the step files so a layout is described in one place and the

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Numba reference implementations for the native ``_ckernels.distributions``
 kernels, retained as parity oracles.
 

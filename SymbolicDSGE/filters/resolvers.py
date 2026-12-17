@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Resolution of Kalman filter arguments from a solved model.
 
 Every caller that runs a filter (a :class:`SolvedModel`, an estimator, a Monte

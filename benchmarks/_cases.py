@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Model cases and Dynare plumbing shared by the comparison benchmarks."""
 
 from __future__ import annotations

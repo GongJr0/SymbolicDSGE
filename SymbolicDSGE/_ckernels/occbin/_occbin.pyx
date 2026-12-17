@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 # cython: language_level=3, boundscheck=False, wraparound=False, cdivision=True
 """Thin Cython shim mapping NumPy buffers to the pure-C OccBin kernels.
 

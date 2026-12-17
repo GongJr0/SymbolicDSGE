@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """LKJ distribution on Cholesky factors of correlation matrices.
 
 The LKJ distribution allows sampling dense correlation blocks, ensuring positive definiteness and unit diagonals.

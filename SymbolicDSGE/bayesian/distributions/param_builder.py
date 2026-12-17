@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Distribution parameter dispatcher for Bayesian estimation of DSGE models."""
 
 from .norm import NORM_DEFAULTS

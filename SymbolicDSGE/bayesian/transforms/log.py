@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Log transform for :class:`Prior` specifications in Bayesian DSGE models.
 
 Log transforms map positive supports to unconstrained sampling space.

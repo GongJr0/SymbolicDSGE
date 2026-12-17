@@ -1,0 +1,83 @@
+version = 1
+
+# SymbolicDSGE's own work.
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 Ege Güney Kıymaç"
+SPDX-License-Identifier = "MIT"
+
+# Code must carry its own SPDX header: this resets the catch-all for it, so a
+# source file without one fails `reuse lint`.
+[[annotations]]
+path = ["**/*.c", "**/*.h", "**/*.py", "**/*.pyi", "**/*.pyx", "**/*.pxd"]
+
+# SciPy's C translation of L-BFGS-B 3.0 (Zhu, Byrd, Nocedal, Morales), modified.
+[[annotations]]
+path = ["SymbolicDSGE/_ckernels/optim/lbfgsb.c", "SymbolicDSGE/_ckernels/optim/lbfgsb.h"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2024 SciPy developers", "2026 Ege Güney Kıymaç"]
+SPDX-License-Identifier = "BSD-3-Clause AND MIT"
+
+# Transpiled from SciPy's _minimize_neldermead.
+[[annotations]]
+path = ["SymbolicDSGE/_ckernels/optim/nelder_mead.c", "SymbolicDSGE/_ckernels/optim/nelder_mead.h"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2001-2002 Enthought, Inc.", "2003 SciPy Developers", "2026 Ege Güney Kıymaç"]
+SPDX-License-Identifier = "BSD-3-Clause AND MIT"
+
+# Trust region derived from MINPACK's dogleg and hybrj.
+[[annotations]]
+path = "SymbolicDSGE/_ckernels/core/steady_state.c"
+precedence = "override"
+SPDX-FileCopyrightText = ["1999 University of Chicago", "2026 Ege Güney Kıymaç"]
+SPDX-License-Identifier = "Minpack AND MIT"
+
+# Modified implementation of Lewis Van Winkle's incbeta.c; its notice stays in
+# the file.
+[[annotations]]
+path = "SymbolicDSGE/_ckernels/_common/betainc.c"
+precedence = "override"
+SPDX-FileCopyrightText = ["2016-2017 Lewis Van Winkle", "2026 Ege Güney Kıymaç"]
+SPDX-License-Identifier = "Zlib AND MIT"
+
+# LLVM OpenMP runtime (LLVM 22.1.8), copied next to the extensions on Windows.
+[[annotations]]
+path = ["SymbolicDSGE/_ckernels/estimation/libomp.dll", "SymbolicDSGE/_ckernels/monte_carlo/libomp.dll"]
+precedence = "override"
+SPDX-FileCopyrightText = "LLVM Project contributors"
+SPDX-License-Identifier = "Apache-2.0 WITH LLVM-exception"
+
+# Dynare model files from Johannes Pfeifer's DSGE_mod and the Dynare examples.
+[[annotations]]
+path = [
+    "tests/fixtures/dynare/gali_2015.mod",
+    "tests/fixtures/dynare/gali_2015_stationary.mod",
+    "tests/fixtures/dynare/ireland_2004.mod",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2016 Johannes Pfeifer"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "tests/fixtures/dynare/gali_monacelli_2005.mod"
+precedence = "override"
+SPDX-FileCopyrightText = "2015 Johannes Pfeifer"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "tests/fixtures/dynare/sw2007.mod"
+precedence = "override"
+SPDX-FileCopyrightText = ["2007-2013 Frank Smets and Raf Wouters", "2013-2015 Johannes Pfeifer"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "tests/fixtures/dynare/nk_zlb_1_constraint.mod"
+precedence = "override"
+SPDX-FileCopyrightText = "2022 Willi Mutschler"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "tests/fixtures/dynare/rbc_occbin.mod"
+precedence = "override"
+SPDX-FileCopyrightText = "2021 Dynare Team"
+SPDX-License-Identifier = "GPL-3.0-or-later"

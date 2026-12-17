@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Transforms for :class:`Prior` specifications in Bayesian estimation of DSGE models.
 
 Transformations are used to map distributions finite support to unconstrained space for sampling.

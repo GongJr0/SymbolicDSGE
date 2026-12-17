@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Affine Probit transform for :class:`Prior` specifications in Bayesian DSGE estimation.
 
 Affine Probit transforms are used to map distributions with finite support to unconstrained space for sampling.

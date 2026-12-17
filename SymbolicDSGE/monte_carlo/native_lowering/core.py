@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Shared native Monte Carlo lowering orchestration and input bindings."""
 
 from __future__ import annotations

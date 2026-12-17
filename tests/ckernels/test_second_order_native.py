@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native second-order assembly (#248): sdsge_second_order vs the numpy oracle.
 
 The C kernel is the allocation-free row-major transcription of

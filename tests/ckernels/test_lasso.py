@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Parity tests: native lasso kernels vs the numba reference.
 
 The numba lasso helpers are compiled with ``fastmath=True``; the native C is

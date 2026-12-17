@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #include "pencil.h"
 
 /* 0 static, 1 pred, 2 both, 3 fwd: the group's position in `order`. */

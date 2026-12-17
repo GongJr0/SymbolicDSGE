@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Portability guard (#248): can native code call a numba @cfunc on this platform?
 
 The cfunc-leaf + native-driver architecture rests on one assumption: a numba

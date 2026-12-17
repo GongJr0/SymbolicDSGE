@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Replication shock reconstruction and simulation fallback execution."""
 
 from __future__ import annotations

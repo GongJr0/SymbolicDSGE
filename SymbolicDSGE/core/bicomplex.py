@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """numba bicomplex value-type ops for the second-order (bicomplex-step) residual.
 
 A bicomplex is the 2-tuple ``(a, b)`` of ``complex128`` -- value ``a + b*j``,

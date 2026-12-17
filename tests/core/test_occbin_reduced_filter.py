@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Filtering and estimation on a constrained model reach its reference block.
 
 A ``PiecewiseSolution`` holds the reference regime as an ordinary

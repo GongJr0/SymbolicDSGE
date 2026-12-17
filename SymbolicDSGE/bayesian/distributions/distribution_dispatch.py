@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Dispatcher for distributions.
 
 :func:`get_distribution` returns the distribution class for a given distribution family.

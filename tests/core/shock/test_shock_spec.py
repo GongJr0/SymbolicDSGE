@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Normalizing a shock spec: what the two authored shapes accept and reject.
 
 ``_normalized_spec`` is the one seam between what a user writes and what every

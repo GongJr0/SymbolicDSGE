@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Rejection tests: malformed configs must not slip through the parser.
 
 Each case starts from a minimal valid model and breaks exactly one field, then

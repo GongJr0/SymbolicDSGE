@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """What the fused ``klein_solve1`` guarantees about its own outputs.
 
 The staged comparison this module used to make is gone with the two-date pencil.

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native Monte Carlo output-layout planning.
 
 The Python pipeline compiler resolves each built-in step's logical output fields

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Native ``constraint_path``: the regime latch over a path of variable levels.
 
 The fixture deliberately avoids complementary bind/relax pairs, because when

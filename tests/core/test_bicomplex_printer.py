@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Tests for numba bicomplex ops and the BicomplexOps printer.
 
 The tests compare numba bicomplex primitives to the C ``bc256`` oracle and

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Cholesky factor to correlation block transform for DSGE estimation.
 
 The LKJ distribution samples correlations via their lower-triangular Cholesky factors,

@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
 #include "regime_pencil.h"
 #include "../_common/sdsge_common.h"
 #include <stddef.h> // NULL

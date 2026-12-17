@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """What each family requires of ``dist_kwargs`` at the width it drives.
 
 ``_validate_shock_family`` is the only place a family's parameters are checked.

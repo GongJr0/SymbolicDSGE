@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 """Half-Cauchy distribution for Bayesian estimation of DSGE models."""
 
 from .distribution import Distribution, DistributionFamily, Size, RandomState, VecF64

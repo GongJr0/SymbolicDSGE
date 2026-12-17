@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+#
+# SPDX-License-Identifier: MIT
+
 # cython: language_level=3
 """Public Monte Carlo step statuses and their descriptions.
 
