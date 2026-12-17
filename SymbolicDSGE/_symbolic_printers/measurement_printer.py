@@ -149,4 +149,4 @@ def build_measurement_cfunc(
         types.CPointer(types.float64),
         types.CPointer(types.float64),
     )
-    return cfunc(sig)(ns["_measurement_cf"])
+    return cfunc(sig, error_model="numpy")(ns["_measurement_cf"])

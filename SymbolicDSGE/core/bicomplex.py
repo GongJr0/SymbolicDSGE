@@ -34,6 +34,17 @@ _INLINE = _InlineOptions(inline="always")
 
 
 @njit(**_INLINE)
+def c_div(a, b):  # type: ignore[no-untyped-def]
+    # (#716) numba's complex `/` raises on a zero divisor under any error model.
+    # In real arithmetic, a cfunc compiled with error_model="numpy" gets inf or nan.
+    d = 1.0 / (b.real * b.real + b.imag * b.imag)
+    return complex(
+        (a.real * b.real + a.imag * b.imag) * d,
+        (a.imag * b.real - a.real * b.imag) * d,
+    )
+
+
+@njit(**_INLINE)
 def bc_add(x, y):  # type: ignore[no-untyped-def]
     return (x[0] + y[0], x[1] + y[1])
 
@@ -57,8 +68,8 @@ def bc_mul(x, y):  # type: ignore[no-untyped-def]
 def bc_div(x, y):  # type: ignore[no-untyped-def]
     denom = y[0] * y[0] + y[1] * y[1]
     return (
-        (x[0] * y[0] + x[1] * y[1]) / denom,
-        (x[1] * y[0] - x[0] * y[1]) / denom,
+        c_div(x[0] * y[0] + x[1] * y[1], denom),
+        c_div(x[1] * y[0] - x[0] * y[1], denom),
     )
 
 
@@ -79,7 +90,7 @@ def bc_exp(x):  # type: ignore[no-untyped-def]
 def bc_log(x):  # type: ignore[no-untyped-def]
     # Same polar form inverted: log(a + b*j) = log(a) + log(1 + q^2)/2 + j*atan(q)
     # for q = b/a. Requires a real-dominant a, as bc_sqrt does.
-    q = x[1] / x[0]
+    q = c_div(x[1], x[0])
     return (cmath.log(x[0]) + 0.5 * cmath.log(1.0 + q * q), cmath.atan(q))
 
 
@@ -88,4 +99,4 @@ def bc_sqrt(x):  # type: ignore[no-untyped-def]
     # Direct in-slot solve of w^2 = x (cancellation-free, unlike idempotent).
     s = cmath.sqrt(x[0] * x[0] + x[1] * x[1])
     w1 = cmath.sqrt((x[0] + s) * 0.5)
-    return (w1, x[1] / (2.0 * w1))
+    return (w1, c_div(x[1], 2.0 * w1))
