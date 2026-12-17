@@ -229,15 +229,15 @@ cdef extern from "klein_solve.h" nogil:
                                    double *arena, int64_t *iarena)
 
 cdef extern from "steady_state.h" nogil:
-    arena_size sdsge_newton_arena_size(
+    arena_size sdsge_steady_state_solve_arena_size(
         int64_t n_var, int64_t n_par, int64_t n_exog)
-    int64_t sdsge_steady_state_newton(
+    int64_t sdsge_steady_state_solve(
         sdsge_residual_fn residual, const double *seed, const double *par,
         int64_t n_var, int64_t n_par, int64_t n_exog, int64_t max_iter,
-        double tol, double *ss, int64_t *iters, double *arena, int64_t *iarena)
-    int SDSGE_NEWTON_SINGULAR
-    int SDSGE_NEWTON_NO_CONVERGE
-
+        double tol, double *ss, double *arena, int64_t *iarena)
+    int SDSGE_SS_SINGULAR
+    int SDSGE_SS_NO_CONVERGE
+    int SDSGE_SS_INFEASIBLE_SEED
 
 cdef extern from "second_order.h" nogil:
     int SDSGE_SECOND_ORDER_SINGULAR
@@ -482,7 +482,7 @@ def spike_drive(
         spike_call(fn, <c128 *>&a[0], <c128 *>&b[0], <c128 *>&out[0], n)
 
 
-def steady_state_newton(
+def steady_state_solve(
     size_t residual_addr,
     seed,
     params,
@@ -510,25 +510,31 @@ def steady_state_newton(
 
     cdef double *ss_ptr = &ssv[0] if n_var > 0 else NULL
     cdef sdsge_residual_fn resid = <sdsge_residual_fn><void*>residual_addr
-    cdef int64_t iters = 0
     cdef int64_t err
-    cdef arena_size sz = sdsge_newton_arena_size(n_var, n_par, n_exog)
+    cdef arena_size sz = sdsge_steady_state_solve_arena_size(
+        n_var, n_par, n_exog
+    )
     arena = np.empty(sz.n_float, dtype=np.float64)
     iarena = np.empty(sz.n_int, dtype=np.int64)
     cdef double[::1] arv = arena
     cdef int64_t[::1] iarv = iarena
     with nogil:
-        err = sdsge_steady_state_newton(
+        err = sdsge_steady_state_solve(
             resid, seed_ptr, par_ptr, n_var, n_par, n_exog, max_iter, tol,
-            ss_ptr, &iters, &arv[0], &iarv[0])
-    if err == SDSGE_NEWTON_SINGULAR:
-        raise ValueError("steady_state_newton: singular Jacobian (a - b - c).")
-    if err == SDSGE_NEWTON_NO_CONVERGE:
+            ss_ptr, &arv[0], &iarv[0])
+    if err == SDSGE_SS_SINGULAR:
+        raise ValueError("steady_state_solve: singular Jacobian (a - b - c).")
+    if err == SDSGE_SS_NO_CONVERGE:
         raise ValueError(
-            "steady_state_newton: did not converge within max_iter "
+            "steady_state_solve: did not converge within max_iter "
             "(or the residual went non-finite)."
         )
-    return ss, int(iters)
+    if err == SDSGE_SS_INFEASIBLE_SEED:
+        raise ValueError(
+            "steady_state_solve: the seed is infeasible "
+            "(the residual is non-finite at the seed)."
+            )
+    return ss
 
 
 def klein_preprocess(

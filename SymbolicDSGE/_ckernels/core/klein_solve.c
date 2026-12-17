@@ -7,12 +7,8 @@
 #include "klein_preproc.h"            /* klein_preproc */
 #include "klein_qz.h"                 /* klein_qz */
 #include "second_order.h"             /* sdsge_second_order */
-#include "steady_state.h"             /* sdsge_steady_state_newton */
+#include "steady_state.h"             /* sdsge_steady_state_solve */
 #include <string.h>                   /* memcpy */
-
-/* Newton steady-state config, matching the Python solver defaults. */
-#define SDSGE_SS_MAX_ITER 50
-#define SDSGE_SS_TOL 1e-12
 
 /* Real pencil (row-major) -> complex Schur input (column-major), widened. */
 static inline void sdsge_to_complex_colmajor(const f64 *SDSGE_RESTRICT a,
@@ -97,7 +93,7 @@ static inline arena_size sdsge_pencil_stage_arena(const i64 n_var,
 
 static inline arena_size
 sdsge_solve1_stage_arena(const i64 n_var, const i64 n_par, const i64 n_exog) {
-  arena_size size = sdsge_newton_arena_size(n_var, n_par, n_exog);
+  arena_size size = sdsge_steady_state_solve_arena_size(n_var, n_par, n_exog);
   return sdsge_max_arena(size,
                          klein_preproc_arena_size(n_var, n_par, n_exog, n_var));
 }
@@ -134,13 +130,12 @@ i64 sdsge_klein_linearize(const klein_spec *spec, sdsge_solve1 *out, f64 *arena,
   /* Resolve the steady state at the current params by Newton from ss_seed, then
    * linearize there. A gap model (ss = 0) seeds at 0 and converges in one step;
    * a params draw with no steady state fails and is rejected as infeasible. */
-  i64 iters = 0;
   f64 *stage = arena + sdsge_solve1_fp_reserve(spec->n_state, spec->n_ctrl);
 
-  i64 rc = sdsge_steady_state_newton(
+  i64 rc = sdsge_steady_state_solve(
       spec->residual, spec->ss_seed, spec->params, n, spec->n_par, spec->n_exog,
-      SDSGE_SS_MAX_ITER, SDSGE_SS_TOL, out->ss, &iters, stage, iarena);
-  if (rc != SDSGE_NEWTON_OK) {
+      SDSGE_SS_MAX_ITER, SDSGE_SS_TOL, out->ss, stage, iarena);
+  if (rc != SDSGE_SS_OK) {
     return rc;
   }
 

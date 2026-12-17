@@ -25,7 +25,7 @@ from ._core import (
     sgu_klein_solve2,
     simulate_linear_states_into,
     simulate_second_order_pruned,
-    steady_state_newton,
+    steady_state_solve,
 )
 from . import _moments as moments
 
@@ -49,6 +49,6 @@ __all__ = [
     "sgu_klein_solve2",
     "simulate_linear_states_into",
     "simulate_second_order_pruned",
-    "steady_state_newton",
+    "steady_state_solve",
     "moments",
 ]

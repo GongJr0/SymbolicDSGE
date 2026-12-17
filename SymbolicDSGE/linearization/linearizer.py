@@ -12,7 +12,7 @@ from numpy.typing import NDArray
 from sympy import Eq, Expr, Function, Symbol
 from sympy.core.function import AppliedUndef
 
-from .._ckernels.core import steady_state_newton
+from .._ckernels.core import steady_state_solve
 from ..core.compiled_model import CompiledModel
 from ..core.config import ModelConfig
 from ..core.resolvers import resolve_ss_seed
@@ -286,7 +286,7 @@ def _solve_steady_state(
     config: ModelConfig, compiled: CompiledModel, parameters: Mapping[Symbol, float]
 ) -> dict[str, float]:
     residual = compiled.construct_objective_cfunc()
-    ss, _ = steady_state_newton(
+    ss = steady_state_solve(
         residual.address,
         resolve_ss_seed(config, compiled.layout, params=parameters),
         _parameter_vector(compiled, parameters),

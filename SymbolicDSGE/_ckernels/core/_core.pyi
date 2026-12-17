@@ -76,18 +76,17 @@ def simulate_second_order_pruned(
 def spike_drive(fn_addr: int, a: _C128, b: _C128, out: _C128) -> None:
     """Stage-0 (#248): call a numba @cfunc (by ``.address``) from native C, nogil."""
 
-def steady_state_newton(
+def steady_state_solve(
     residual_addr: int,
     seed: _F64,
     params: _F64,
     n_exog: int,
     max_iter: int = ...,
     tol: float = ...,
-) -> tuple[_F64, int]:
+) -> _F64:
     """Newton solve of F(ss, ss, ss) = 0 at a zero innovation from a residual @cfunc address.
 
-    returns (ss, iters). Jacobian a - b - c via klein_preproc,
-    step via f64 LU.
+    returns(ss. Jacobian a - b - c via klein_preproc, step via f64 LU.
     """
 
 def klein_preprocess(
