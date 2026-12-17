@@ -71,7 +71,7 @@ dev = [
     "cython-lint>=0.22.1",
     "pytest-xdist>=3.8.0",
     "mkdocs-charts-plugin>=0.0.13",
-    "ruff>=0.17.6",
+    "ruff>=0.17.7",
     "filterpy>=2.0.0",
     "reuse>=6.3.0",
 ]
