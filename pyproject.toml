@@ -31,6 +31,7 @@ dependencies = [
     "psutil>=7.2.2",
     "pyyaml>=6.0.4",
     "scipy>=1.16.3",
+    "sdsge-openblas==0.3.34.481.1",
     "sympy>=1.14.0",
     "threadpoolctl>=3.8.0",
 ]
@@ -87,7 +88,14 @@ jupyter = [
 ]
 
 [build-system]
-requires = ["setuptools>=84.2.1", "wheel", "Cython>=3.0.11", "numpy>=2.4.6", "scipy>=1.16.3"]
+requires = [
+    "setuptools>=84.2.1",
+    "wheel",
+    "Cython>=3.0.11",
+    "numpy>=2.4.6",
+    "scipy>=1.16.3",
+    "sdsge-openblas==0.3.34.481.1"
+]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
@@ -159,3 +167,14 @@ skip = "*_i686 *-win32 *-musllinux*"
 test-requires = "pytest pytest-xdist"
 test-command = "python -m pytest -n auto -q {project}/tests/ckernels"
 test-skip = "cp312-* cp313-* cp314-*"
+
+# cibuildwheel's default repair commands, minus sdsge-openblas: the library
+# resolves from the installed wheel at import instead of being vendored.
+[tool.cibuildwheel.linux]
+repair-wheel-command = "auditwheel repair --exclude libsdsgeob_openblas.so -w {dest_dir} {wheel}"
+
+[tool.cibuildwheel.macos]
+repair-wheel-command = "delocate-wheel --require-archs {delocate_archs} --exclude libsdsgeob_openblas -w {dest_dir} -v {wheel} --ignore-missing-dependencies"
+
+[tool.cibuildwheel.windows]
+repair-wheel-command = "delvewheel repair --no-dll sdsgeob_openblas.dll -w {dest_dir} -v {wheel}"

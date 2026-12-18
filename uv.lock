@@ -4060,6 +4060,17 @@ wheels = [
 ]
 
 [[package]]
+name = "sdsge-openblas"
+version = "0.3.34.481.1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ac/c3/3be5ae529ee228feb77d21cd036a6198ff419b4835ce860758d705933802/sdsge_openblas-0.3.34.481.1-py3-none-macosx_11_0_arm64.whl", hash = "sha256:4ad4c59e03e87d3374e81d304e7e604a15aef488b639b3c9971bbdda7bbe3247", size = 5572240, upload-time = "2026-12-18T07:26:30.029Z" },
+    { url = "https://files.pythonhosted.org/packages/46/3e/b75460ae7e0889a493a8ea24c7b10548fb26e57b967893a794e78cb3fe3d/sdsge_openblas-0.3.34.481.1-py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:457725deab2eedd2898683299ba87fac337f37ab55c2eb9ae6cc9966c1714740", size = 8706412, upload-time = "2026-12-18T07:26:32.126Z" },
+    { url = "https://files.pythonhosted.org/packages/dc/da/0a21d84c27614347939a7a8fc440f324326d3cb3dd2aa113ab338477574c/sdsge_openblas-0.3.34.481.1-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:b5b36022329fcc75ff8b98a1bf89e3c861dd42186bee4d0f564af2d5d2a55ece", size = 7428432, upload-time = "2026-12-18T07:26:34.508Z" },
+    { url = "https://files.pythonhosted.org/packages/ad/2d/8673b858ed308f78c957348740041ac0ab99b01f994a6911a2e76ce0d335/sdsge_openblas-0.3.34.481.1-py3-none-win_amd64.whl", hash = "sha256:354a019818e2074801e24c9355d6a90bbac5199d6225ac303a98708bd7bb17aa", size = 7781247, upload-time = "2026-12-18T07:26:36.544Z" },
+]
+
+[[package]]
 name = "send2trash"
 version = "2.1.0"
 source = { registry = "https://pypi.org/simple" }
@@ -4153,6 +4164,7 @@ dependencies = [
     { name = "pyyaml" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "sdsge-openblas" },
     { name = "sympy" },
     { name = "threadpoolctl" },
 ]
@@ -4213,6 +4225,7 @@ requires-dist = [
     { name = "python-dotenv", marker = "extra == 'fred'", specifier = ">=1.2.3" },
     { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "scipy", specifier = ">=1.16.3" },
+    { name = "sdsge-openblas", specifier = "==0.3.34.481.1" },
     { name = "sympy", specifier = ">=1.14.0" },
     { name = "threadpoolctl", specifier = ">=3.8.0" },
 ]

@@ -50,6 +50,9 @@ cdef extern from "../_common/sdsge_bicomplex.h" nogil:
     void bc256_proj(bc256 x, c128 *p1, c128 *p2)
     bc256 bc256_reconst(c128 a, c128 b)
 
+cdef extern from "sdsge_blas.h":
+    char *sdsgeob_openblas_get_config()
+
 cdef extern from "core.h" nogil:
     ctypedef void (*sdsge_measurement_fn)(
         double *vars, double *par, double *out) noexcept
@@ -279,6 +282,11 @@ cdef object _ztgexc_capsule = _cython_lapack.__pyx_capi__["ztgexc"]
 cdef sdsge_ztgexc_fn _ztgexc = <sdsge_ztgexc_fn>PyCapsule_GetPointer(
     _ztgexc_capsule, PyCapsule_GetName(_ztgexc_capsule)
 )
+
+
+def blas_config():
+    cdef char *cfg = sdsgeob_openblas_get_config()
+    return cfg.decode("utf-8")
 
 
 def assemble_transition(p, f, n_state, n_control):

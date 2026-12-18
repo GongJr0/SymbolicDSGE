@@ -25,6 +25,9 @@ INC_LAG: int
 INC_CUR: int
 INC_LEAD: int
 
+def blas_config() -> str:
+    """Configuration of the linked OpenBLAS build."""
+
 def assemble_transition(
     p: _F64,
     f: _F64,

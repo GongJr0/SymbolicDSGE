@@ -272,6 +272,7 @@ nav:
               - UpperBounded: documentation/prior_spec/transforms/upper_bounded.md
               - Tanh: documentation/prior_spec/transforms/tanh.md
       - Utilities:
+          - Overview: documentation/utilities/index.md
           - FRED: documentation/utilities/FRED.md
           - math_utils: documentation/utilities/math_utils.md
   - Benchmarks:

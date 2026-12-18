@@ -11,6 +11,13 @@ Bayesian and frequentist estimation, and a Monte Carlo experiment framework.
 Additionally, the library allows bundling complete experiments into single files for easy sharing and reproducibility.
 """
 
+# === Initialize OpenBLAS received as a wheel ===
+# Must be imported before everything else and in the root __init__.py
+# file to ensure no import path can initialize an extension before BLAS is resolved.
+import sdsge_openblas
+
+del sdsge_openblas  # remove from public namespace
+
 from .core import (
     ModelConfig,
     Shock,
