@@ -167,3 +167,14 @@ skip = "*_i686 *-win32 *-musllinux*"
 test-requires = "pytest pytest-xdist"
 test-command = "python -m pytest -n auto -q {project}/tests/ckernels"
 test-skip = "cp312-* cp313-* cp314-*"
+
+# cibuildwheel's default repair commands, minus sdsge-openblas: the library
+# resolves from the installed wheel at import instead of being vendored.
+[tool.cibuildwheel.linux]
+repair-wheel-command = "auditwheel repair --exclude libsdsgeob_openblas.so -w {dest_dir} {wheel}"
+
+[tool.cibuildwheel.macos]
+repair-wheel-command = "delocate-wheel --require-archs {delocate_archs} --exclude libsdsgeob_openblas -w {dest_dir} -v {wheel}"
+
+[tool.cibuildwheel.windows]
+repair-wheel-command = "delvewheel repair --no-dll sdsgeob_openblas.dll -w {dest_dir} -v {wheel}"
