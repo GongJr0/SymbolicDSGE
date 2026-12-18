@@ -174,7 +174,7 @@ test-skip = "cp312-* cp313-* cp314-*"
 repair-wheel-command = "auditwheel repair --exclude libsdsgeob_openblas.so -w {dest_dir} {wheel}"
 
 [tool.cibuildwheel.macos]
-repair-wheel-command = "delocate-wheel --require-archs {delocate_archs} --exclude libsdsgeob_openblas -w {dest_dir} -v {wheel}"
+repair-wheel-command = "delocate-wheel --require-archs {delocate_archs} --exclude libsdsgeob_openblas -w {dest_dir} -v {wheel} --ignore-missing-dependencies"
 
 [tool.cibuildwheel.windows]
 repair-wheel-command = "delvewheel repair --no-dll sdsgeob_openblas.dll -w {dest_dir} -v {wheel}"
