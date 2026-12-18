@@ -5,6 +5,7 @@
  */
 
 #include "lyapunov.h"
+#include "../_common/sdsge_blas.h"
 #include "../_common/sdsge_common.h"
 #include "../_common/sdsge_linalg.h"
 
@@ -20,10 +21,9 @@ arena_size sdsge_lyapunov_schur_arena_size(const i64 n) {
                     (n + 1) / 2 /* bwork, n Fortran LOGICALs */);
 }
 
-i64 sdsge_lyapunov_schur(sdsge_dgees_fn dgees, const f64 *SDSGE_RESTRICT A,
-                         const i64 n, f64 *SDSGE_RESTRICT t,
-                         f64 *SDSGE_RESTRICT u, i64 *SDSGE_RESTRICT n_unit,
-                         f64 *SDSGE_RESTRICT arena,
+i64 sdsge_lyapunov_schur(const f64 *SDSGE_RESTRICT A, const i64 n,
+                         f64 *SDSGE_RESTRICT t, f64 *SDSGE_RESTRICT u,
+                         i64 *SDSGE_RESTRICT n_unit, f64 *SDSGE_RESTRICT arena,
                          i64 *SDSGE_RESTRICT iarena) {
   *n_unit = 0;
   if (n == 0) {
@@ -51,8 +51,8 @@ i64 sdsge_lyapunov_schur(sdsge_dgees_fn dgees, const f64 *SDSGE_RESTRICT A,
   const int lwork = (int)(SDSGE_LYAPUNOV_LWORK_PER_N * n);
   int sdim = 0;
   int info = 0;
-  dgees(&jobvs, &sort, &lyap_unit_root, &n32, a, &n32, &sdim, wr, wi, vs, &n32,
-        work, &lwork, bwork, &info);
+  sdsgeob_LAPACK_dgees(&jobvs, &sort, &lyap_unit_root, &n32, a, &n32, &sdim, wr,
+                       wi, vs, &n32, work, &lwork, bwork, &info);
   if (info != 0) {
     return SDSGE_LYAPUNOV_SCHUR_FAIL;
   }
@@ -280,15 +280,13 @@ arena_size sdsge_lyapunov_arena_size(const i64 n) {
                                    sdsge_lyapunov_solve_arena_size(n)));
 }
 
-i64 sdsge_lyapunov(sdsge_dgees_fn dgees, const f64 *SDSGE_RESTRICT A,
-                   const f64 *SDSGE_RESTRICT W, const i64 n,
-                   f64 *SDSGE_RESTRICT X, f64 *SDSGE_RESTRICT u,
+i64 sdsge_lyapunov(const f64 *SDSGE_RESTRICT A, const f64 *SDSGE_RESTRICT W,
+                   const i64 n, f64 *SDSGE_RESTRICT X, f64 *SDSGE_RESTRICT u,
                    i64 *SDSGE_RESTRICT n_unit, f64 *SDSGE_RESTRICT arena,
                    i64 *SDSGE_RESTRICT iarena) {
   f64 *t = arena;
   f64 *scratch = t + n * n;
-  const i64 status =
-      sdsge_lyapunov_schur(dgees, A, n, t, u, n_unit, scratch, iarena);
+  const i64 status = sdsge_lyapunov_schur(A, n, t, u, n_unit, scratch, iarena);
   if (status != SDSGE_LYAPUNOV_OK) {
     return status;
   }
@@ -559,16 +557,14 @@ arena_size sdsge_lyapunov3_arena_size(const i64 n) {
                                    sdsge_lyapunov3_solve_arena_size(n)));
 }
 
-i64 sdsge_lyapunov3(sdsge_dgees_fn dgees, const f64 *SDSGE_RESTRICT A,
-                    const f64 *SDSGE_RESTRICT R, const i64 n,
-                    f64 *SDSGE_RESTRICT X, f64 *SDSGE_RESTRICT arena,
-                    i64 *SDSGE_RESTRICT iarena) {
+i64 sdsge_lyapunov3(const f64 *SDSGE_RESTRICT A, const f64 *SDSGE_RESTRICT R,
+                    const i64 n, f64 *SDSGE_RESTRICT X,
+                    f64 *SDSGE_RESTRICT arena, i64 *SDSGE_RESTRICT iarena) {
   f64 *t = arena;
   f64 *u = t + n * n;
   f64 *scratch = u + n * n;
   i64 n_unit;
-  const i64 status =
-      sdsge_lyapunov_schur(dgees, A, n, t, u, &n_unit, scratch, iarena);
+  const i64 status = sdsge_lyapunov_schur(A, n, t, u, &n_unit, scratch, iarena);
   if (status != SDSGE_LYAPUNOV_OK) {
     return status;
   }

@@ -20,7 +20,9 @@
 #define lapack_complex_float struct sdsge_blas_unused_c64
 #define FORCE_OPENBLAS_COMPLEX_STRUCT
 
+/* IWYU pragma: begin_exports */
 #include <cblas.h>
 #include <lapack.h>
+/* IWYU pragma: end_exports */
 
 #endif // !SDSGE_BLAS_H

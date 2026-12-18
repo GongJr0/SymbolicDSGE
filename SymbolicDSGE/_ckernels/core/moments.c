@@ -128,8 +128,7 @@ static arena_size moments_state_cov_arena_size(const i64 ns, const i64 ne) {
 }
 
 /* gamma = stationary covariance of s_t; u and n_unit as from the Schur. */
-static i64 moments_state_cov(sdsge_dgees_fn dgees,
-                             const sdsge_moments_spec *spec,
+static i64 moments_state_cov(const sdsge_moments_spec *spec,
                              f64 *SDSGE_RESTRICT gamma, f64 *SDSGE_RESTRICT u,
                              i64 *SDSGE_RESTRICT n_unit,
                              f64 *SDSGE_RESTRICT arena,
@@ -142,8 +141,7 @@ static i64 moments_state_cov(sdsge_dgees_fn dgees,
   sdsge_matmul(spec->Bs, spec->Q, BQ, ns, ne, ne);
   sdsge_matmul_abt(BQ, spec->Bs, W, ns, ne, ns);
   sdsge_sym_inplace(W, ns);
-  return sdsge_lyapunov(dgees, spec->p, W, ns, gamma, u, n_unit, scratch,
-                        iarena);
+  return sdsge_lyapunov(spec->p, W, ns, gamma, u, n_unit, scratch, iarena);
 }
 
 /* HS = H gamma (n_o, n_s), JQ = J Q (n_o, n_e), and the lag-0 standard
@@ -198,8 +196,7 @@ arena_size sdsge_moments_nonstationary_arena_size(const i64 n_s) {
                    sdsge_lyapunov_schur_arena_size(n_s));
 }
 
-i64 sdsge_moments_nonstationary(sdsge_dgees_fn dgees,
-                                const f64 *SDSGE_RESTRICT p,
+i64 sdsge_moments_nonstationary(const f64 *SDSGE_RESTRICT p,
                                 const f64 *SDSGE_RESTRICT H, const i64 n_s,
                                 const i64 n_o, i64 *SDSGE_RESTRICT nonstat,
                                 f64 *SDSGE_RESTRICT arena,
@@ -209,7 +206,7 @@ i64 sdsge_moments_nonstationary(sdsge_dgees_fn dgees,
   f64 *scratch = u + n_s * n_s;
   i64 n_unit = 0;
   const i64 status =
-      sdsge_lyapunov_schur(dgees, p, n_s, t, u, &n_unit, scratch, iarena);
+      sdsge_lyapunov_schur(p, n_s, t, u, &n_unit, scratch, iarena);
   if (status != SDSGE_LYAPUNOV_OK) {
     return status;
   }
@@ -223,9 +220,9 @@ arena_size sdsge_moments_cov_arena_size(const i64 n_s, const i64 n_e,
                    moments_state_cov_arena_size(n_s, n_e));
 }
 
-i64 sdsge_moments_cov(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
-                      const int normalize, f64 *SDSGE_RESTRICT out,
-                      f64 *SDSGE_RESTRICT arena, i64 *SDSGE_RESTRICT iarena) {
+i64 sdsge_moments_cov(const sdsge_moments_spec *spec, const int normalize,
+                      f64 *SDSGE_RESTRICT out, f64 *SDSGE_RESTRICT arena,
+                      i64 *SDSGE_RESTRICT iarena) {
   const i64 ns = spec->n_s;
   const i64 ne = spec->n_e;
   const i64 no = spec->n_o;
@@ -240,7 +237,7 @@ i64 sdsge_moments_cov(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
 
   i64 n_unit = 0;
   const i64 status =
-      moments_state_cov(dgees, spec, gamma, u, &n_unit, scratch, iscratch);
+      moments_state_cov(spec, gamma, u, &n_unit, scratch, iscratch);
   if (status != SDSGE_OK) {
     return status;
   }
@@ -279,9 +276,8 @@ arena_size sdsge_moments_autocov_arena_size(const i64 n_s, const i64 n_e,
                    moments_state_cov_arena_size(n_s, n_e));
 }
 
-i64 sdsge_moments_autocov(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
-                          const i64 n_lags, f64 *SDSGE_RESTRICT out,
-                          f64 *SDSGE_RESTRICT arena,
+i64 sdsge_moments_autocov(const sdsge_moments_spec *spec, const i64 n_lags,
+                          f64 *SDSGE_RESTRICT out, f64 *SDSGE_RESTRICT arena,
                           i64 *SDSGE_RESTRICT iarena) {
   const i64 ns = spec->n_s;
   const i64 ne = spec->n_e;
@@ -298,7 +294,7 @@ i64 sdsge_moments_autocov(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
 
   i64 n_unit = 0;
   const i64 status =
-      moments_state_cov(dgees, spec, gamma, u, &n_unit, scratch, iscratch);
+      moments_state_cov(spec, gamma, u, &n_unit, scratch, iscratch);
   if (status != SDSGE_OK) {
     return status;
   }
@@ -335,9 +331,8 @@ arena_size sdsge_moments_autocorr_arena_size(const i64 n_s, const i64 n_e,
                    moments_state_cov_arena_size(n_s, n_e));
 }
 
-i64 sdsge_moments_autocorr(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
-                           const i64 n_lags, f64 *SDSGE_RESTRICT out,
-                           f64 *SDSGE_RESTRICT arena,
+i64 sdsge_moments_autocorr(const sdsge_moments_spec *spec, const i64 n_lags,
+                           f64 *SDSGE_RESTRICT out, f64 *SDSGE_RESTRICT arena,
                            i64 *SDSGE_RESTRICT iarena) {
   const i64 ns = spec->n_s;
   const i64 ne = spec->n_e;
@@ -357,7 +352,7 @@ i64 sdsge_moments_autocorr(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
 
   i64 n_unit = 0;
   const i64 status =
-      moments_state_cov(dgees, spec, gamma, u, &n_unit, scratch, iscratch);
+      moments_state_cov(spec, gamma, u, &n_unit, scratch, iscratch);
   if (status != SDSGE_OK) {
     return status;
   }
@@ -395,7 +390,7 @@ arena_size sdsge_moments_vardec_arena_size(const i64 n_s, const i64 n_e,
       make_sizer(4 * n_s * n_s + n_s + n_o + 3 * n_e * n_e, n_o + n_e), stages);
 }
 
-i64 sdsge_moments_vardec(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
+i64 sdsge_moments_vardec(const sdsge_moments_spec *spec,
                          f64 *SDSGE_RESTRICT out, f64 *SDSGE_RESTRICT arena,
                          i64 *SDSGE_RESTRICT iarena) {
   const i64 ns = spec->n_s;
@@ -421,8 +416,7 @@ i64 sdsge_moments_vardec(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
     return status;
   }
   i64 n_unit = 0;
-  status = sdsge_lyapunov_schur(dgees, spec->p, ns, t, u, &n_unit, scratch,
-                                iscratch);
+  status = sdsge_lyapunov_schur(spec->p, ns, t, u, &n_unit, scratch, iscratch);
   if (status != SDSGE_LYAPUNOV_OK) {
     return status;
   }
@@ -586,17 +580,17 @@ static arena_size so_sx_arena_size(const i64 ns) {
 }
 
 /* Schur factors (t, u) of hx, Pu = hu Q, and Sx = Var(xf). */
-static i64 so_sx(sdsge_dgees_fn dgees, const sdsge_moments_so_spec *spec,
-                 f64 *SDSGE_RESTRICT t, f64 *SDSGE_RESTRICT u,
-                 f64 *SDSGE_RESTRICT Pu, f64 *SDSGE_RESTRICT Sx,
-                 f64 *SDSGE_RESTRICT arena, i64 *SDSGE_RESTRICT iarena) {
+static i64 so_sx(const sdsge_moments_so_spec *spec, f64 *SDSGE_RESTRICT t,
+                 f64 *SDSGE_RESTRICT u, f64 *SDSGE_RESTRICT Pu,
+                 f64 *SDSGE_RESTRICT Sx, f64 *SDSGE_RESTRICT arena,
+                 i64 *SDSGE_RESTRICT iarena) {
   const i64 ns = spec->n_s;
   const i64 ne = spec->n_e;
   f64 *W = arena;
   f64 *scratch = W + ns * ns;
   i64 n_unit = 0;
   const i64 status =
-      sdsge_lyapunov_schur(dgees, spec->hx, ns, t, u, &n_unit, scratch, iarena);
+      sdsge_lyapunov_schur(spec->hx, ns, t, u, &n_unit, scratch, iarena);
   if (status != SDSGE_LYAPUNOV_OK) {
     return status;
   }
@@ -622,7 +616,7 @@ static arena_size so_state_arena_size(const i64 ns, const i64 ne) {
  * Cov(xs, xf (x) xf) (n_s, n_s, n_s), and the contractions the outputs reuse,
  * D = hxx x2 Sx x3 Sx, Dx = hxu x2 Sx x3 Q, Du = huu x2 Q x3 Q. D holds V12's
  * right-hand side until the solve consumes it. */
-static i64 so_state(sdsge_dgees_fn dgees, const sdsge_moments_so_spec *spec,
+static i64 so_state(const sdsge_moments_so_spec *spec,
                     f64 *SDSGE_RESTRICT block, f64 *SDSGE_RESTRICT arena,
                     i64 *SDSGE_RESTRICT iarena) {
   const i64 ns = spec->n_s;
@@ -640,7 +634,7 @@ static i64 so_state(sdsge_dgees_fn dgees, const sdsge_moments_so_spec *spec,
   f64 *Dx = D + n2 * ns;
   f64 *Du = Dx + n2 * ne;
 
-  i64 status = so_sx(dgees, spec, t, u, Pu, Sx, arena, iarena);
+  i64 status = so_sx(spec, t, u, Pu, Sx, arena, iarena);
   if (status != SDSGE_LYAPUNOV_OK) {
     return status;
   }
@@ -785,8 +779,7 @@ arena_size sdsge_moments_so_mean_arena_size(const i64 n_s, const i64 n_e) {
                    sdsge_max_arena(so_sx_arena_size(n_s), make_sizer(0, n_s)));
 }
 
-i64 sdsge_moments_so_mean(sdsge_dgees_fn dgees,
-                          const sdsge_moments_so_spec *spec,
+i64 sdsge_moments_so_mean(const sdsge_moments_so_spec *spec,
                           f64 *SDSGE_RESTRICT out, f64 *SDSGE_RESTRICT arena,
                           i64 *SDSGE_RESTRICT iarena) {
   const i64 ns = spec->n_s;
@@ -803,7 +796,7 @@ i64 sdsge_moments_so_mean(sdsge_dgees_fn dgees,
   f64 *scratch = x + ns;
   i64 *piv = iarena;
 
-  i64 status = so_sx(dgees, spec, t, u, Pu, Sx, scratch, iarena);
+  i64 status = so_sx(spec, t, u, Pu, Sx, scratch, iarena);
   if (status != SDSGE_LYAPUNOV_OK) {
     return status;
   }
@@ -845,8 +838,7 @@ arena_size sdsge_moments_so_cov_arena_size(const i64 n_s, const i64 n_e,
       so_state_arena_size(n_s, n_e));
 }
 
-i64 sdsge_moments_so_cov(sdsge_dgees_fn dgees,
-                         const sdsge_moments_so_spec *spec, const int normalize,
+i64 sdsge_moments_so_cov(const sdsge_moments_so_spec *spec, const int normalize,
                          f64 *SDSGE_RESTRICT out, f64 *SDSGE_RESTRICT arena,
                          i64 *SDSGE_RESTRICT iarena) {
   const i64 ns = spec->n_s;
@@ -864,7 +856,7 @@ i64 sdsge_moments_so_cov(sdsge_dgees_fn dgees,
   f64 *sd = prod + mx * mx;
   f64 *scratch = sd + no;
 
-  const i64 status = so_state(dgees, spec, block, scratch, iarena);
+  const i64 status = so_state(spec, block, scratch, iarena);
   if (status != SDSGE_LYAPUNOV_OK) {
     return status;
   }
@@ -909,8 +901,7 @@ arena_size sdsge_moments_so_autocov_arena_size(const i64 n_s, const i64 n_e,
       so_state_arena_size(n_s, n_e));
 }
 
-i64 sdsge_moments_so_autocov(sdsge_dgees_fn dgees,
-                             const sdsge_moments_so_spec *spec,
+i64 sdsge_moments_so_autocov(const sdsge_moments_so_spec *spec,
                              const i64 n_lags, f64 *SDSGE_RESTRICT out,
                              f64 *SDSGE_RESTRICT arena,
                              i64 *SDSGE_RESTRICT iarena) {
@@ -932,7 +923,7 @@ i64 sdsge_moments_so_autocov(sdsge_dgees_fn dgees,
   f64 *prod = tmp + mx * mx;
   f64 *scratch = prod + mx * mx;
 
-  const i64 status = so_state(dgees, spec, block, scratch, iarena);
+  const i64 status = so_state(spec, block, scratch, iarena);
   if (status != SDSGE_LYAPUNOV_OK) {
     return status;
   }
@@ -966,8 +957,7 @@ arena_size sdsge_moments_so_autocorr_arena_size(const i64 n_s, const i64 n_e,
                    so_state_arena_size(n_s, n_e));
 }
 
-i64 sdsge_moments_so_autocorr(sdsge_dgees_fn dgees,
-                              const sdsge_moments_so_spec *spec,
+i64 sdsge_moments_so_autocorr(const sdsge_moments_so_spec *spec,
                               const i64 n_lags, f64 *SDSGE_RESTRICT out,
                               f64 *SDSGE_RESTRICT arena,
                               i64 *SDSGE_RESTRICT iarena) {
@@ -993,7 +983,7 @@ i64 sdsge_moments_so_autocorr(sdsge_dgees_fn dgees,
   f64 *F = GS + no * ns;
   f64 *scratch = F + no * mx * mx;
 
-  const i64 status = so_state(dgees, spec, block, scratch, iarena);
+  const i64 status = so_state(spec, block, scratch, iarena);
   if (status != SDSGE_LYAPUNOV_OK) {
     return status;
   }
