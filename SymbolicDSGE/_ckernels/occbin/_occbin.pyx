@@ -11,105 +11,25 @@ double/int8_t/int64_t, so the externs are declared with those.
 """
 
 from libc.stdint cimport int8_t, int64_t
-
-from cpython.pycapsule cimport PyCapsule_GetName, PyCapsule_GetPointer
+# The reference half of the piecewise solve is core's Klein kernel, so occbin
+# links core's C (``_EXTRA_DEPS`` in setup.py) and cimports its declarations.
+from ..core._core cimport (
+    SDSGE_KLEIN_STAB_UNSET,
+    c128,
+    klein_spec,
+    sdsge_pencil_dim,
+    sdsge_residual_fn,
+    sdsge_solve1,
+)
 
 import math
 import numpy as np
-import scipy.linalg.cython_lapack as _cython_lapack
 
 
 cdef extern from "../_common/sdsge_common.h" nogil:
     ctypedef struct arena_size:
         int64_t n_float
         int64_t n_int
-
-
-cdef extern from "../_common/sdsge_complex.h" nogil:
-    ctypedef struct c128:
-        pass
-
-
-# The reference half of the piecewise solve is core's Klein kernel, so occbin
-# links core's C (``_EXTRA_DEPS`` in setup.py) and redeclares what it calls.
-cdef extern from "../core/klein_preproc.h" nogil:
-    ctypedef void (*sdsge_residual_fn)(
-        c128 *fwd, c128 *cur, c128 *prev, c128 *eps, c128 *par, c128 *out)
-
-
-cdef extern from "../core/klein_qz.h" nogil:
-    ctypedef void (*klein_zgges_fn)()
-
-
-cdef extern from "../core/pencil.h" nogil:
-    ctypedef void (*sdsge_dgeqrf_fn)()
-    ctypedef void (*sdsge_dormqr_fn)()
-    int64_t sdsge_pencil_dim(const signed char *incidence, int64_t n_var)
-
-
-cdef extern from "../core/klein_solve.h" nogil:
-    ctypedef void (*sdsge_ztgexc_fn)()
-    ctypedef struct klein_spec:
-        sdsge_residual_fn residual
-        klein_zgges_fn zgges
-        sdsge_dgeqrf_fn dgeqrf
-        sdsge_dormqr_fn dormqr
-        sdsge_ztgexc_fn ztgexc
-        const double *ss_seed
-        const double *params
-        const signed char *incidence
-        int64_t n_var
-        int64_t n_state
-        int64_t n_ctrl
-        int64_t n_exog
-        int64_t n_par
-    ctypedef struct sdsge_solve1:
-        double *ss
-        double *a_real
-        double *b_real
-        double *c_real
-        double *d_real
-        c128 *s
-        c128 *t
-        c128 *z
-        double *f
-        double *p
-        c128 *eig
-        int64_t stab
-        double *A
-        double *B
-        int64_t *order
-        int64_t n_static
-        int64_t n_pred
-        int64_t n_both
-        int64_t n_fwd
-
-cdef extern from "../core/klein_solve.h" nogil:
-    int SDSGE_KLEIN_STAB_UNSET
-
-# LAPACK ``zgges`` reached through its scipy ``cython_lapack`` capsule address,
-# the same runtime-address mechanism ``_core.pyx`` uses. Each extension casts
-# the pointer once at import; the capsule is the shared thing, not the cast.
-cdef object _zgges_capsule = _cython_lapack.__pyx_capi__["zgges"]
-cdef klein_zgges_fn _zgges = <klein_zgges_fn>PyCapsule_GetPointer(
-    _zgges_capsule, PyCapsule_GetName(_zgges_capsule)
-)
-
-# The static rotation's QR, reached the same way. `Q` is never formed: dgeqrf
-# leaves the reflectors in place and dormqr applies Q' straight to each block.
-cdef object _dgeqrf_capsule = _cython_lapack.__pyx_capi__["dgeqrf"]
-cdef sdsge_dgeqrf_fn _dgeqrf = <sdsge_dgeqrf_fn>PyCapsule_GetPointer(
-    _dgeqrf_capsule, PyCapsule_GetName(_dgeqrf_capsule)
-)
-cdef object _dormqr_capsule = _cython_lapack.__pyx_capi__["dormqr"]
-cdef sdsge_dormqr_fn _dormqr = <sdsge_dormqr_fn>PyCapsule_GetPointer(
-    _dormqr_capsule, PyCapsule_GetName(_dormqr_capsule)
-)
-
-cdef object _ztgexc_capsule = _cython_lapack.__pyx_capi__["ztgexc"]
-cdef sdsge_ztgexc_fn _ztgexc = <sdsge_ztgexc_fn>PyCapsule_GetPointer(
-    _ztgexc_capsule, PyCapsule_GetName(_ztgexc_capsule)
-)
 
 # regime_pencil.h first: occbin.h includes it for the solve's pencil cfuncs.
 cdef extern from "regime_pencil.h" nogil:
@@ -1031,10 +951,6 @@ def occbin_solve1(size_t residual_addr, seed, params, incidence,
 
     cdef occbin_solve1_spec spec
     spec.first.residual = <sdsge_residual_fn><void*>residual_addr
-    spec.first.zgges = _zgges
-    spec.first.dgeqrf = _dgeqrf
-    spec.first.dormqr = _dormqr
-    spec.first.ztgexc = _ztgexc
     spec.first.ss_seed = &seedv[0]
     spec.first.params = &parv[0] if n_par > 0 else NULL
     spec.first.incidence = &incv[0]
@@ -1043,6 +959,7 @@ def occbin_solve1(size_t residual_addr, seed, params, incidence,
     spec.first.n_ctrl = n_ctrl
     spec.first.n_exog = n_exog
     spec.first.n_par = n_par
+    spec.first.reorder = 1
     spec.pencil = &pencils[0]
     spec.rows = &row_ptrs[0]
     spec.n_row = &n_rows[0]

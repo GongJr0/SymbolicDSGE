@@ -14,34 +14,10 @@ from libc.stdint cimport int64_t, uint64_t
 
 from cpython.mem cimport PyMem_Malloc, PyMem_Free
 
-from cpython.pycapsule cimport (
-    PyCapsule_GetName,
-    PyCapsule_GetPointer,
-)
-
 import os
 import numpy as np
-import scipy.linalg.cython_lapack as _cython_lapack
 from threadpoolctl import threadpool_limits
-
 from ._status import EstimStatus
-
-cdef object _zgges_capsule = _cython_lapack.__pyx_capi__["zgges"]
-cdef klein_zgges_fn _zgges = <klein_zgges_fn>PyCapsule_GetPointer(
-    _zgges_capsule, PyCapsule_GetName(_zgges_capsule)
-)
-
-# The static rotation's QR, reached the same way. `Q` is never formed: dgeqrf
-# leaves the reflectors in place and dormqr applies Q' straight to each block.
-cdef object _dgeqrf_capsule = _cython_lapack.__pyx_capi__["dgeqrf"]
-cdef sdsge_dgeqrf_fn _dgeqrf = <sdsge_dgeqrf_fn>PyCapsule_GetPointer(
-    _dgeqrf_capsule, PyCapsule_GetName(_dgeqrf_capsule)
-)
-cdef object _dormqr_capsule = _cython_lapack.__pyx_capi__["dormqr"]
-cdef sdsge_dormqr_fn _dormqr = <sdsge_dormqr_fn>PyCapsule_GetPointer(
-    _dormqr_capsule, PyCapsule_GetName(_dormqr_capsule)
-)
-
 
 # --- DTO -> C struct fill helpers -------------------------------------------
 #
@@ -134,12 +110,6 @@ cdef void _fill_klein_spec(klein_spec *sp, object sol_dto, list hold,
                            const signed char *incidence) except *:
 
     sp.residual = <sdsge_residual_fn><void*><size_t>sol_dto.residual_addr
-    sp.zgges = _zgges
-    sp.dgeqrf = _dgeqrf
-    sp.dormqr = _dormqr
-    # Reordering doesn't change determinancy status;
-    # estimation rejects either ordering.
-    sp.ztgexc = NULL
     sp.ss_seed = _f64p(sol_dto.ss_seed, hold)
     sp.incidence = incidence
     sp.n_var = <int64_t>sol_dto.n_var
@@ -147,6 +117,9 @@ cdef void _fill_klein_spec(klein_spec *sp, object sol_dto, list hold,
     sp.n_ctrl = <int64_t>sol_dto.n_ctrl
     sp.n_exog = <int64_t>sol_dto.n_exog
     sp.n_par = <int64_t>sol_dto.n_par
+    # Reordering doesn't change determinacy status;
+    # estimation rejects either ordering.
+    sp.reorder = 0
 
 
 cdef const double *_fill_P0(sdsge_obj_common *b, object kf_dto,

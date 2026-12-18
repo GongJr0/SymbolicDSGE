@@ -43,10 +43,9 @@ typedef void (*klein_zgges_fn)(const char *jobvsl, const char *jobvsr,
  * no-op returning KLEIN_QZ_OK. */
 arena_size klein_qz_arena_size(i64 n);
 
-i64 klein_qz(klein_zgges_fn zgges, i64 n, c128 *SDSGE_RESTRICT s,
-             c128 *SDSGE_RESTRICT t, c128 *SDSGE_RESTRICT z,
-             i64 *SDSGE_RESTRICT sdim, f64 *SDSGE_RESTRICT arena,
-             i64 *SDSGE_RESTRICT iarena);
+i64 klein_qz(i64 n, c128 *SDSGE_RESTRICT s, c128 *SDSGE_RESTRICT t,
+             c128 *SDSGE_RESTRICT z, i64 *SDSGE_RESTRICT sdim,
+             f64 *SDSGE_RESTRICT arena, i64 *SDSGE_RESTRICT iarena);
 
 #define KLEIN_QZ_OK 0
 #define KLEIN_QZ_LAPACK_FAIL -401

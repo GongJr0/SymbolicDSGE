@@ -5,7 +5,7 @@
  */
 
 #include "pencil.h"
-
+#include "../_common/sdsge_blas.h"
 /* 0 static, 1 pred, 2 both, 3 fwd: the group's position in `order`. */
 static inline int pencil_class(const i8 inc) {
   const int lag = (inc & SDSGE_INC_LAG) != 0;
@@ -97,7 +97,8 @@ void sdsge_pencil_assemble(const f64 *SDSGE_RESTRICT a,
     for (i64 k = 0; k < nspred; ++k) {
       E[r * nd + k] = c[row * n_var + order[n_static + k]];
     }
-    /* E, current columns of the led block: -B[:, both | fwd] at [nspred, nd). */
+    /* E, current columns of the led block: -B[:, both | fwd] at [nspred, nd).
+     */
     for (i64 k = 0; k < nsfwrd; ++k) {
       E[r * nd + nspred + k] = b[row * n_var + order[n_static + n_pred + k]];
     }
@@ -121,12 +122,11 @@ arena_size sdsge_pencil_rotate_arena_size(const i64 n_var, const i64 n_static,
   return make_sizer(n_var * n_static + n_static + lwork, 0);
 }
 
-i64 sdsge_pencil_rotate_static(sdsge_dgeqrf_fn dgeqrf, sdsge_dormqr_fn dormqr,
-                               const f64 *SDSGE_RESTRICT b,
-                               const i64 *SDSGE_RESTRICT order,
-                               const i64 n_var, const i64 n_static,
-                               f64 *const *blocks, const i64 *n_cols,
-                               const i64 n_block, f64 *SDSGE_RESTRICT arena) {
+i64 sdsge_pencil_rotate_static(const f64 *SDSGE_RESTRICT b,
+                               const i64 *SDSGE_RESTRICT order, const i64 n_var,
+                               const i64 n_static, f64 *const *blocks,
+                               const i64 *n_cols, const i64 n_block,
+                               f64 *SDSGE_RESTRICT arena) {
   if (n_static <= 0) {
     return SDSGE_PENCIL_OK;
   }
@@ -141,8 +141,7 @@ i64 sdsge_pencil_rotate_static(sdsge_dgeqrf_fn dgeqrf, sdsge_dormqr_fn dormqr,
   f64 *qr = arena;
   f64 *tau = qr + n_var * n_static;
   f64 *work = tau + n_static;
-  const int lwork_i =
-      (int)(64 * (widest > n_var ? widest : n_var) + n_var);
+  const int lwork_i = (int)(64 * (widest > n_var ? widest : n_var) + n_var);
 
   /* Column-major copy of the static columns: the LAPACK view of the row-major
    * block would be its transpose, and the QR wanted is of the block itself. */
@@ -156,7 +155,7 @@ i64 sdsge_pencil_rotate_static(sdsge_dgeqrf_fn dgeqrf, sdsge_dormqr_fn dormqr,
   const int m_i = (int)n_var;
   const int k_i = (int)n_static;
   int info = 0;
-  dgeqrf(&m_i, &k_i, qr, &m_i, tau, work, &lwork_i, &info);
+  sdsgeob_LAPACK_dgeqrf(&m_i, &k_i, qr, &m_i, tau, work, &lwork_i, &info);
   if (info != 0) {
     return SDSGE_PENCIL_QR_FAIL;
   }
@@ -170,8 +169,8 @@ i64 sdsge_pencil_rotate_static(sdsge_dgeqrf_fn dgeqrf, sdsge_dormqr_fn dormqr,
     /* C is the column-major (n_cols, n_var) view of the row-major block, so
      * C := C @ Q reads back as Q' @ block. */
     const int c_rows = (int)n_cols[blk];
-    dormqr(&side, &trans, &c_rows, &m_i, &k_i, qr, &m_i, tau, blocks[blk],
-           &c_rows, work, &lwork_i, &info);
+    sdsgeob_LAPACK_dormqr(&side, &trans, &c_rows, &m_i, &k_i, qr, &m_i, tau,
+                          blocks[blk], &c_rows, work, &lwork_i, &info);
     if (info != 0) {
       return SDSGE_PENCIL_QR_FAIL;
     }

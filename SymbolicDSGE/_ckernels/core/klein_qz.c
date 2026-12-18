@@ -5,6 +5,7 @@
  */
 
 #include "klein_qz.h"
+#include "../_common/sdsge_blas.h"
 #include "../_common/sdsge_common.h"
 #include "../_common/sdsge_complex.h"
 
@@ -26,10 +27,9 @@ arena_size klein_qz_arena_size(const i64 n) {
                     (n + 1) / 2 /* bwork, n Fortran LOGICALs */);
 }
 
-i64 klein_qz(klein_zgges_fn zgges, i64 n, c128 *SDSGE_RESTRICT s,
-             c128 *SDSGE_RESTRICT t, c128 *SDSGE_RESTRICT z,
-             i64 *SDSGE_RESTRICT sdim, f64 *SDSGE_RESTRICT arena,
-             i64 *SDSGE_RESTRICT iarena) {
+i64 klein_qz(i64 n, c128 *SDSGE_RESTRICT s, c128 *SDSGE_RESTRICT t,
+             c128 *SDSGE_RESTRICT z, i64 *SDSGE_RESTRICT sdim,
+             f64 *SDSGE_RESTRICT arena, i64 *SDSGE_RESTRICT iarena) {
   if (n == 0) {
     *sdim = 0;
     return KLEIN_QZ_OK;
@@ -58,9 +58,9 @@ i64 klein_qz(klein_zgges_fn zgges, i64 n, c128 *SDSGE_RESTRICT s,
   int sdim32 = 0;
   const int lwork = (int)(KLEIN_QZ_LWORK_PER_N * n);
 
-  zgges(&jobvsl, &jobvsr, &sort, &klein_ouc, &n32, s, &n32, t, &n32, &sdim32,
-        alpha, beta, &vsl_dummy, &ldvsl, z, &n32, work, &lwork, rwork, bwork,
-        &info);
+  sdsgeob_LAPACK_zgges(&jobvsl, &jobvsr, &sort, &klein_ouc, &n32, s, &n32, t,
+                       &n32, &sdim32, alpha, beta, &vsl_dummy, &ldvsl, z, &n32,
+                       work, &lwork, rwork, bwork, &info);
   *sdim = (i64)sdim32;
   return (info != 0) ? KLEIN_QZ_LAPACK_FAIL : KLEIN_QZ_OK;
 }
