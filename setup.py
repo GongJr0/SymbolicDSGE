@@ -25,6 +25,10 @@ from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
 from setuptools.modified import newer_group
 
+from Cython.Build import cythonize
+import numpy as np
+import sdsge_openblas
+
 _CKERNELS = os.path.join("SymbolicDSGE", "_ckernels")
 _COMMON = os.path.join(_CKERNELS, "_common")
 _COMMON_NAME = "_common"
@@ -125,11 +129,10 @@ def _lib_name(subname: str) -> str:
 def _include_dirs(subname: str) -> list[str]:
     subsystems = [subname, *_dependency_closure(subname)]
     dirs = [os.path.join(_CKERNELS, s) for s in subsystems]
+    dirs.append(sdsge_openblas.get_include_dir())
     if subname != _COMMON_NAME:
         dirs.append(_COMMON)
     if _needs_numpy_random(subname):
-        import numpy as np
-
         dirs.append(np.get_include())
     return dirs
 
@@ -382,11 +385,6 @@ class SDSGEBuildExt(build_ext):
 
 
 def _extensions() -> list[Extension]:
-    try:
-        from Cython.Build import cythonize
-    except ImportError:
-        return []
-
     common_sources = _hand_c(_COMMON)
     extra_args = _compile_args()
     clang_cl_lib_dir = _clang_cl_lib_dir()
@@ -400,11 +398,13 @@ def _extensions() -> list[Extension]:
             s for s in _link_order(subname) if _hand_c(os.path.join(_CKERNELS, s))
         ]
 
-        library_dirs: list[str] = []
-        libraries = [_lib_name(s) for s in linked] + [_lib_name(_COMMON_NAME)]
+        library_dirs: list[str] = [sdsge_openblas.get_lib_dir()]
+        libraries = (
+            [_lib_name(s) for s in linked]
+            + [_lib_name(_COMMON_NAME)]
+            + [sdsge_openblas.get_library()]
+        )
         if _needs_numpy_random(subname):
-            import numpy as np
-
             library_dirs.append(
                 os.path.join(os.path.dirname(np.__file__), "random", "lib")
             )
