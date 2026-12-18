@@ -5,12 +5,15 @@
 """Parity: native ``klein_qz`` vs ``scipy.linalg.ordqz``.
 
 ``klein_qz`` (the pyx shim over ``klein_qz.c``) computes the ordered complex
-generalized Schur (QZ) decomposition with the Klein 'ouc' ordering. Both it and
-``ordqz`` reduce through the same LAPACK path (unordered ``zgges`` then a
-``ztgsen`` reorder on the same 'outside unit circle' select set), so the ordered
-factors agree entrywise -- tolerance, not bit-exact. ``ordqz`` returns
-``(s, t, alpha, beta, q, z)``; indices ``[0, 1, 5]`` are the ``(s, t, z)`` the
-native routine produces.
+generalized Schur (QZ) decomposition with the Klein 'ouc' ordering. ``ordqz``
+returns ``(s, t, alpha, beta, q, z)``; indices ``[0, 1, 5]`` are the
+``(s, t, z)`` the native routine produces.
+
+The factors themselves are not unique: a real pencil's QZ holds as well
+conjugated, and each Schur vector carries a free phase, so two LAPACK builds can
+disagree entrywise and both be right. Parity compares what the decomposition
+determines: the eigenvalues on each side of the split, and the deflating
+subspace the leading block spans.
 """
 
 from __future__ import annotations
@@ -25,6 +28,17 @@ RTOL = 1e-8
 ATOL = 1e-10
 
 
+def _ouc_count(s, t):
+    return int(np.sum(np.abs(np.diag(s)) > np.abs(np.diag(t))))
+
+
+def _sorted_eigs(e):
+    """Real parts and |imag| sorted together: a conjugate-closed set compares
+    equal whichever member of each pair the reduction placed first."""
+    order = np.lexsort((np.abs(e.imag), e.real))
+    return np.stack([e.real[order], np.abs(e.imag)[order]])
+
+
 @pytest.mark.parametrize("N", [1, 2, 3, 4, 5, 8, 12])
 def test_klein_qz_matches_ordqz(N):
     rng = np.random.default_rng(N * 131 + 7)
@@ -34,9 +48,19 @@ def test_klein_qz_matches_ordqz(N):
     s, t, z = klein_qz(a, b)
     os_, ot, _alpha, _beta, _q, oz = ordqz(a, b, sort="ouc", output="complex")
 
-    np.testing.assert_allclose(s, os_, rtol=RTOL, atol=ATOL)
-    np.testing.assert_allclose(t, ot, rtol=RTOL, atol=ATOL)
-    np.testing.assert_allclose(z, oz, rtol=RTOL, atol=ATOL)
+    k = _ouc_count(s, t)
+    assert k == _ouc_count(os_, ot)
+
+    eig = np.diag(s) / np.diag(t)
+    oeig = np.diag(os_) / np.diag(ot)
+    for block in (slice(0, k), slice(k, N)):
+        np.testing.assert_allclose(
+            _sorted_eigs(eig[block]), _sorted_eigs(oeig[block]), rtol=RTOL, atol=ATOL
+        )
+
+    lead = z[:, :k] @ z[:, :k].conj().T
+    olead = oz[:, :k] @ oz[:, :k].conj().T
+    np.testing.assert_allclose(lead, olead, rtol=RTOL, atol=ATOL)
 
 
 @pytest.mark.parametrize("N", [2, 4, 6])

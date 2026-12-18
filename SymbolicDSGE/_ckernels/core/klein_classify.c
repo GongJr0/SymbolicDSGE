@@ -5,6 +5,7 @@
  */
 
 #include "klein_classify.h"
+#include "../_common/sdsge_blas.h"
 #include "../_common/sdsge_common.h"
 #include "../_common/sdsge_complex.h"
 #include <math.h>   /* INFINITY */
@@ -84,9 +85,9 @@ static inline void klein_pair_copy(c128 *SDSGE_RESTRICT z11,
 /* Move the diagonal block at `ifst` to `ilst`, 1-based, updating Z with it.
  * `info != 0` means ztgex2 gave up partway and left the factors swapped up to
  * wherever it stopped, so the caller restores rather than continuing. */
-static int klein_exchange(sdsge_ztgexc_fn ztgexc, c128 *SDSGE_RESTRICT s,
-                          c128 *SDSGE_RESTRICT t, c128 *SDSGE_RESTRICT z,
-                          const i64 nd, const i64 ifst, const i64 ilst) {
+static int klein_exchange(c128 *SDSGE_RESTRICT s, c128 *SDSGE_RESTRICT t,
+                          c128 *SDSGE_RESTRICT z, const i64 nd, const i64 ifst,
+                          const i64 ilst) {
   const int wantq = 0, wantz = 1; /* Q is unread downstream, Z feeds the rule */
   const int n32 = (int)nd, ldq = 1; /* ldq >= 1 even unreferenced */
   const int ifst32 = (int)ifst;
@@ -94,8 +95,8 @@ static int klein_exchange(sdsge_ztgexc_fn ztgexc, c128 *SDSGE_RESTRICT s,
   int info = 0;
   c128 q_dummy = c128_make(0.0, 0.0);
 
-  ztgexc(&wantq, &wantz, &n32, s, &n32, t, &n32, &q_dummy, &ldq, z, &n32,
-         &ifst32, &ilst32, &info);
+  sdsgeob_ztgexc_(&wantq, &wantz, &n32, s, &n32, t, &n32, &q_dummy, &ldq, z,
+                  &n32, &ifst32, &ilst32, &info);
   return info;
 }
 
@@ -103,11 +104,10 @@ arena_size klein_classify_arena_size(const i64 nd, const i64 n_s) {
   return make_sizer(2 * (3 * nd * nd + 2 * n_s * n_s), 0);
 }
 
-i64 klein_reorder_argmax(sdsge_ztgexc_fn ztgexc, c128 *SDSGE_RESTRICT s,
-                         c128 *SDSGE_RESTRICT t, c128 *SDSGE_RESTRICT z,
-                         const i64 nd, const i64 n_s, const i64 sdim,
-                         c128 *SDSGE_RESTRICT z11, c128 *SDSGE_RESTRICT z11i,
-                         c128 *SDSGE_RESTRICT tmp,
+i64 klein_reorder_argmax(c128 *SDSGE_RESTRICT s, c128 *SDSGE_RESTRICT t,
+                         c128 *SDSGE_RESTRICT z, const i64 nd, const i64 n_s,
+                         const i64 sdim, c128 *SDSGE_RESTRICT z11,
+                         c128 *SDSGE_RESTRICT z11i, c128 *SDSGE_RESTRICT tmp,
                          const c128 *SDSGE_RESTRICT eye,
                          i64 *SDSGE_RESTRICT piv, f64 *SDSGE_RESTRICT arena) {
   const i64 sq = nd * nd;
@@ -133,8 +133,8 @@ i64 klein_reorder_argmax(sdsge_ztgexc_fn ztgexc, c128 *SDSGE_RESTRICT s,
     for (i64 j = n_s + 1; j <= sdim; ++j) {
       klein_triple_copy(s, t, z, keep_s, keep_t, keep_z, sq);
       /* A pair ztgexc declines to swap is an outcome, not an error. */
-      if (klein_exchange(ztgexc, s, t, z, nd, k, n_s) != 0 ||
-          klein_exchange(ztgexc, s, t, z, nd, j, n_s) != 0) {
+      if (klein_exchange(s, t, z, nd, k, n_s) != 0 ||
+          klein_exchange(s, t, z, nd, j, n_s) != 0) {
         continue;
       }
       f64 r = 0.0;
@@ -154,8 +154,8 @@ i64 klein_reorder_argmax(sdsge_ztgexc_fn ztgexc, c128 *SDSGE_RESTRICT s,
 
   klein_triple_copy(s, t, z, keep_s, keep_t, keep_z, sq);
   if (best_k > 0) {
-    klein_exchange(ztgexc, s, t, z, nd, best_k, n_s);
-    klein_exchange(ztgexc, s, t, z, nd, best_j, n_s);
+    klein_exchange(s, t, z, nd, best_k, n_s);
+    klein_exchange(s, t, z, nd, best_j, n_s);
   }
   return rc;
 }

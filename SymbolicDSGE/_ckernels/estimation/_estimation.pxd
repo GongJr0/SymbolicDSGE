@@ -14,11 +14,15 @@ Same stem as ``_estimation.pyx``, so these are visible there with no cimport.
 
 from libc.stdint cimport int64_t, uint64_t
 
-cdef extern from "../_common/sdsge_complex.h":
-    ctypedef struct c128:
-        double re
-        double im
-
+from ..core._core cimport (
+    bc_residual_fn,
+    klein_spec,
+    sdsge_pencil_dim,
+    sdsge_residual_fn,
+    sdsge_solve1,
+    sdsge_solve2,
+    sgu_klein_spec,
+)
 
 cdef extern from "optim.h":
     ctypedef double (*sdsge_objective_fn)(const double *x, void *ctx) noexcept nogil
@@ -44,76 +48,6 @@ cdef extern from "sdsge_common.h":
     ctypedef struct arena_size:
         int64_t n_float
         int64_t n_int
-
-
-cdef extern from "../core/klein_solve.h":
-    ctypedef void (*sdsge_residual_fn)()
-    ctypedef void (*bc_residual_fn)()
-    ctypedef void (*klein_zgges_fn)()
-    ctypedef void (*sdsge_dgeqrf_fn)()
-    ctypedef void (*sdsge_dormqr_fn)()
-    ctypedef void (*sdsge_ztgexc_fn)()
-    int64_t sdsge_pencil_dim(const signed char *incidence, int64_t n_var)
-
-    ctypedef struct klein_spec:
-        sdsge_residual_fn residual
-        klein_zgges_fn zgges
-        sdsge_dgeqrf_fn dgeqrf
-        sdsge_dormqr_fn dormqr
-        sdsge_ztgexc_fn ztgexc
-        const double *ss_seed
-        const double *params
-        const signed char *incidence
-        int64_t n_var
-        int64_t n_state
-        int64_t n_ctrl
-        int64_t n_exog
-        int64_t n_par
-
-    ctypedef struct sgu_klein_spec:
-        klein_spec first
-        bc_residual_fn bc_residual
-        const double *Q
-
-    ctypedef struct sdsge_solve1:
-        double *ss
-        double *a_real
-        double *b_real
-        double *c_real
-        double *d_real
-        c128 *s
-        c128 *t
-        c128 *z
-        double *f
-        double *p
-        c128 *eig
-        int64_t stab
-        double *A
-        double *B
-        int64_t *order
-        int64_t n_static
-        int64_t n_pred
-        int64_t n_both
-        int64_t n_fwd
-
-    ctypedef struct sdsge_solve2:
-        double *f_xx
-        double *bx
-        double *gxx
-        double *hxx
-        double *gxu
-        double *hxu
-        double *guu
-        double *huu
-        double *gss
-        double *hss
-
-    arena_size sdsge_klein_solve1_arena_size(
-        int64_t n_var, int64_t n_state, int64_t n_ctrl, int64_t n_par,
-        int64_t n_exog, int64_t nd) nogil
-    arena_size sdsge_sgu_klein_solve2_arena_size(
-        int64_t n_var, int64_t n_state, int64_t n_ctrl, int64_t n_par,
-        int64_t n_exog, int64_t nd) nogil
 
 
 cdef extern from "../kalman/kalman.h":

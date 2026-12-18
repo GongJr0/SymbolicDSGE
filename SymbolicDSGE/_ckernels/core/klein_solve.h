@@ -10,18 +10,12 @@
 #include "../_common/sdsge_common.h"
 #include "../_common/sdsge_complex.h"
 #include "bicomplex_hessian.h" /* bc_residual_fn */
-#include "klein_classify.h"    /* sdsge_ztgexc_fn */
 #include "klein_preproc.h"     /* sdsge_residual_fn */
-#include "klein_qz.h"          /* klein_zgges_fn */
 #include "pencil.h"            /* SDSGE_INC_*, sdsge_pencil_partition */
 
-/* First-order Klein solve: the dimensions and the two cfuncs it drives. */
+/* First-order Klein solve: the dimensions and the cfunc it drives. */
 typedef struct {
   sdsge_residual_fn residual;
-  klein_zgges_fn zgges;
-  sdsge_dgeqrf_fn dgeqrf;
-  sdsge_dormqr_fn dormqr;
-  sdsge_ztgexc_fn ztgexc;
   const f64 *ss_seed;  /* n_var: Newton seed for the steady state */
   const f64 *params;   /* n_par: calib_params order */
   const i8 *incidence; /* n_var: SDSGE_INC_* bits, unioned over the regimes */
@@ -30,6 +24,10 @@ typedef struct {
   i64 n_ctrl;
   i64 n_exog;
   i64 n_par;
+  /* Nonzero: when stable roots outnumber states, take the best-conditioned
+   * leading block a single swap reaches. Estimation clears it, since it
+   * rejects indeterminate draws either way. */
+  int reorder;
 } klein_spec;
 
 /* First-order Klein solve outputs; every buffer is caller-owned.

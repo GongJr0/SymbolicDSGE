@@ -10,17 +10,6 @@
 #include "../_common/sdsge_common.h"
 #include "../_common/sdsge_complex.h"
 
-/* LAPACK ztgexc, reached through a runtime function-pointer address (pulled
- * from scipy.linalg.cython_lapack.__pyx_capi__['ztgexc'] on the Python side),
- * so this translation unit links against no LAPACK at build time. All INTEGER
- * arguments are 32-bit `int` (LAPACK default INTEGER; scipy's cython_lapack is
- * not ILP64). */
-typedef void (*sdsge_ztgexc_fn)(const int *wantq, const int *wantz,
-                                const int *n, c128 *a, const int *lda, c128 *b,
-                                const int *ldb, c128 *q, const int *ldq,
-                                c128 *z, const int *ldz, const int *ifst,
-                                int *ilst, int *info);
-
 /* Whether the generalized eigenvalue at diagonal slot `i` of an n by n Schur
  * pencil is finite. The eig fill and the leading-block screen are the same
  * question asked twice, so both ask it here and a NaN magnitude reports
@@ -69,18 +58,17 @@ i64 klein_z11_pair(const c128 *SDSGE_RESTRICT s, const c128 *SDSGE_RESTRICT z,
 arena_size klein_classify_arena_size(i64 nd, i64 n_s);
 
 /* Best-conditioned leading n_s block over the single swaps of the sdim stable
- * roots, by ztgexc. Assumes sdim > n_s and a live ztgexc; the caller owns that
- * branch. Leaves s/t/z in the winning configuration with z11/z11i holding its
- * pair, and returns the unsearched block's verdict when nothing beats it.
+ * roots, by ztgexc. Assumes sdim > n_s; the caller owns that branch. Leaves
+ * s/t/z in the winning configuration with z11/z11i holding its pair, and
+ * returns the unsearched block's verdict when nothing beats it.
  *
  * The swap that evicts leading slot k for excess slot j is two exchanges, both
  * landing on n_s: one call only ever reaches slot n_s, since the blocks it
  * walks past shift back one each. */
-i64 klein_reorder_argmax(sdsge_ztgexc_fn ztgexc, c128 *SDSGE_RESTRICT s,
-                         c128 *SDSGE_RESTRICT t, c128 *SDSGE_RESTRICT z,
-                         const i64 nd, const i64 n_s, const i64 sdim,
-                         c128 *SDSGE_RESTRICT z11, c128 *SDSGE_RESTRICT z11i,
-                         c128 *SDSGE_RESTRICT tmp,
+i64 klein_reorder_argmax(c128 *SDSGE_RESTRICT s, c128 *SDSGE_RESTRICT t,
+                         c128 *SDSGE_RESTRICT z, const i64 nd, const i64 n_s,
+                         const i64 sdim, c128 *SDSGE_RESTRICT z11,
+                         c128 *SDSGE_RESTRICT z11i, c128 *SDSGE_RESTRICT tmp,
                          const c128 *SDSGE_RESTRICT eye,
                          i64 *SDSGE_RESTRICT piv, f64 *SDSGE_RESTRICT arena);
 

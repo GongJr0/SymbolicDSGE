@@ -33,29 +33,28 @@ typedef struct {
 /* nonstat (n_o): 1 where output o of y_t = H s_{t-1} + ... loads on a unit
  * root of p, else 0. */
 arena_size sdsge_moments_nonstationary_arena_size(i64 n_s);
-i64 sdsge_moments_nonstationary(sdsge_dgees_fn dgees, const f64 *p,
-                                const f64 *H, i64 n_s, i64 n_o, i64 *nonstat,
-                                f64 *arena, i64 *iarena);
+i64 sdsge_moments_nonstationary(const f64 *p, const f64 *H, i64 n_s, i64 n_o,
+                                i64 *nonstat, f64 *arena, i64 *iarena);
 
 /* out (n_o, n_o): Cov(y_t), noise included. With normalize, the correlation
  * matrix; correlations of a zero-variance output are NaN. Rows and columns of
  * nonstationary outputs are NaN. */
 arena_size sdsge_moments_cov_arena_size(i64 n_s, i64 n_e, i64 n_o);
-i64 sdsge_moments_cov(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
-                      int normalize, f64 *out, f64 *arena, i64 *iarena);
+i64 sdsge_moments_cov(const sdsge_moments_spec *spec, int normalize, f64 *out,
+                      f64 *arena, i64 *iarena);
 
 /* out (n_lags, n_o, n_o): slice k - 1 is Cov(y_t, y_{t-k}), k = 1..n_lags.
  * Noise is iid and absent at every lag; R is not read. Rows and columns of
  * nonstationary outputs are NaN. */
 arena_size sdsge_moments_autocov_arena_size(i64 n_s, i64 n_e, i64 n_o);
-i64 sdsge_moments_autocov(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
-                          i64 n_lags, f64 *out, f64 *arena, i64 *iarena);
+i64 sdsge_moments_autocov(const sdsge_moments_spec *spec, i64 n_lags, f64 *out,
+                          f64 *arena, i64 *iarena);
 
 /* out (n_o, n_lags): Corr(y_t, y_{t-k}) of each output with itself,
  * k = 1..n_lags. */
 arena_size sdsge_moments_autocorr_arena_size(i64 n_s, i64 n_e, i64 n_o);
-i64 sdsge_moments_autocorr(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
-                           i64 n_lags, f64 *out, f64 *arena, i64 *iarena);
+i64 sdsge_moments_autocorr(const sdsge_moments_spec *spec, i64 n_lags, f64 *out,
+                           f64 *arena, i64 *iarena);
 
 /* Shocks are orthogonalized by the lower Cholesky factor of Q in declaration
  * order over its nonzero-variance shocks; a zero-variance shock gets a zero
@@ -64,8 +63,8 @@ i64 sdsge_moments_autocorr(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
  *
  * out (n_o, n_e [+ 1]): unconditional shares; nonstationary rows are NaN. */
 arena_size sdsge_moments_vardec_arena_size(i64 n_s, i64 n_e, i64 n_o);
-i64 sdsge_moments_vardec(sdsge_dgees_fn dgees, const sdsge_moments_spec *spec,
-                         f64 *out, f64 *arena, i64 *iarena);
+i64 sdsge_moments_vardec(const sdsge_moments_spec *spec, f64 *out, f64 *arena,
+                         i64 *iarena);
 
 /* out (n_h, n_o, n_e [+ 1]): shares of the h-step forecast error variance at
  * each of `horizons`, which are positive and strictly increasing. */
@@ -106,27 +105,23 @@ typedef struct {
 
 /* out (n_o): E[y_t] as a deviation from the steady state. */
 arena_size sdsge_moments_so_mean_arena_size(i64 n_s, i64 n_e);
-i64 sdsge_moments_so_mean(sdsge_dgees_fn dgees,
-                          const sdsge_moments_so_spec *spec, f64 *out,
+i64 sdsge_moments_so_mean(const sdsge_moments_so_spec *spec, f64 *out,
                           f64 *arena, i64 *iarena);
 
 /* out (n_o, n_o): Cov(y_t), noise included; with normalize, the correlation
  * matrix, NaN for a zero-variance output. */
 arena_size sdsge_moments_so_cov_arena_size(i64 n_s, i64 n_e, i64 n_o);
-i64 sdsge_moments_so_cov(sdsge_dgees_fn dgees,
-                         const sdsge_moments_so_spec *spec, int normalize,
+i64 sdsge_moments_so_cov(const sdsge_moments_so_spec *spec, int normalize,
                          f64 *out, f64 *arena, i64 *iarena);
 
 /* out (n_lags, n_o, n_o): slice k - 1 is Cov(y_t, y_{t-k}); R is not read. */
 arena_size sdsge_moments_so_autocov_arena_size(i64 n_s, i64 n_e, i64 n_o);
-i64 sdsge_moments_so_autocov(sdsge_dgees_fn dgees,
-                             const sdsge_moments_so_spec *spec, i64 n_lags,
+i64 sdsge_moments_so_autocov(const sdsge_moments_so_spec *spec, i64 n_lags,
                              f64 *out, f64 *arena, i64 *iarena);
 
 /* out (n_o, n_lags): Corr(y_t, y_{t-k}) of each output with itself. */
 arena_size sdsge_moments_so_autocorr_arena_size(i64 n_s, i64 n_e, i64 n_o);
-i64 sdsge_moments_so_autocorr(sdsge_dgees_fn dgees,
-                              const sdsge_moments_so_spec *spec, i64 n_lags,
+i64 sdsge_moments_so_autocorr(const sdsge_moments_so_spec *spec, i64 n_lags,
                               f64 *out, f64 *arena, i64 *iarena);
 
 #endif // !SDSGE_MOMENTS_H

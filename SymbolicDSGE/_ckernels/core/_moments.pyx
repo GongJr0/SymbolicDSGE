@@ -5,8 +5,6 @@
 # cython: language_level=3, boundscheck=False, wraparound=False, cdivision=True
 """Theoretical moment and variance decomposition kernels."""
 from libc.stdint cimport int64_t
-from scipy.linalg.cython_lapack cimport dgees
-
 import numpy as np
 
 cdef extern from "../_common/sdsge_common.h":
@@ -20,21 +18,14 @@ cdef extern from "lyapunov.h" nogil:
     int64_t SDSGE_LYAPUNOV_SCHUR_FAIL
     int64_t SDSGE_LYAPUNOV_SINGULAR
     int64_t SDSGE_LYAPUNOV_UNIT_ROOT
-    ctypedef int (*sdsge_dselect2_fn)(double *wr, double *wi) noexcept nogil
-    ctypedef void (*sdsge_dgees_fn)(char *jobvs, char *sort,
-                                    sdsge_dselect2_fn select, int *n,
-                                    double *a, int *lda, int *sdim, double *wr,
-                                    double *wi, double *vs, int *ldvs, double *work,
-                                    int *lwork, int *bwork, int *info) noexcept nogil
     cdef arena_size sdsge_lyapunov_arena_size(int64_t n)
-    cdef int64_t sdsge_lyapunov(sdsge_dgees_fn dgees, double *A, double *W,
-                                int64_t n, double *X, double *u, int64_t *n_unit,
-                                double *arena, int64_t *iarena) nogil
+    cdef int64_t sdsge_lyapunov(double *A, double *W, int64_t n, double *X,
+                                double *u, int64_t *n_unit, double *arena,
+                                int64_t *iarena) nogil
 
     cdef arena_size sdsge_lyapunov3_arena_size(int64_t n)
-    cdef int64_t sdsge_lyapunov3(sdsge_dgees_fn dgees, double *A, double *R,
-                                 int64_t n, double *X, double *arena,
-                                 int64_t *iarena) nogil
+    cdef int64_t sdsge_lyapunov3(double *A, double *R, int64_t n, double *X,
+                                 double *arena, int64_t *iarena) nogil
 
 
 cdef extern from "moments.h" nogil:
@@ -72,27 +63,23 @@ cdef extern from "moments.h" nogil:
 
     # First-order
     arena_size sdsge_moments_nonstationary_arena_size(int64_t n_s)
-    int64_t sdsge_moments_nonstationary(sdsge_dgees_fn dgees, const double *p,
+    int64_t sdsge_moments_nonstationary(const double *p,
                                         const double *H, int64_t n_s, int64_t n_o,
                                         int64_t *nonstat, double *arena,
                                         int64_t *iarena)
     arena_size sdsge_moments_cov_arena_size(int64_t n_s, int64_t n_e, int64_t n_o)
-    int64_t sdsge_moments_cov(sdsge_dgees_fn dgees,
-                              const sdsge_moments_spec *spec, int normalize,
+    int64_t sdsge_moments_cov(const sdsge_moments_spec *spec, int normalize,
                               double *out, double *arena, int64_t *iarena)
     arena_size sdsge_moments_autocov_arena_size(int64_t n_s, int64_t n_e,
                                                 int64_t n_o)
-    int64_t sdsge_moments_autocov(sdsge_dgees_fn dgees,
-                                  const sdsge_moments_spec *spec, int64_t n_lags,
+    int64_t sdsge_moments_autocov(const sdsge_moments_spec *spec, int64_t n_lags,
                                   double *out, double *arena, int64_t *iarena)
     arena_size sdsge_moments_autocorr_arena_size(int64_t n_s, int64_t n_e,
                                                  int64_t n_o)
-    int64_t sdsge_moments_autocorr(sdsge_dgees_fn dgees,
-                                   const sdsge_moments_spec *spec, int64_t n_lags,
+    int64_t sdsge_moments_autocorr(const sdsge_moments_spec *spec, int64_t n_lags,
                                    double *out, double *arena, int64_t *iarena)
     arena_size sdsge_moments_vardec_arena_size(int64_t n_s, int64_t n_e, int64_t n_o)
-    int64_t sdsge_moments_vardec(sdsge_dgees_fn dgees,
-                                 const sdsge_moments_spec *spec, double *out,
+    int64_t sdsge_moments_vardec(const sdsge_moments_spec *spec, double *out,
                                  double *arena, int64_t *iarena)
     arena_size sdsge_moments_cond_vardec_arena_size(int64_t n_s, int64_t n_e,
                                                     int64_t n_o)
@@ -102,28 +89,23 @@ cdef extern from "moments.h" nogil:
 
     # Second-order
     arena_size sdsge_moments_so_mean_arena_size(int64_t n_s, int64_t n_e)
-    int64_t sdsge_moments_so_mean(sdsge_dgees_fn dgees,
-                                  const sdsge_moments_so_spec *spec, double *out,
+    int64_t sdsge_moments_so_mean(const sdsge_moments_so_spec *spec, double *out,
                                   double *arena, int64_t *iarena)
     arena_size sdsge_moments_so_cov_arena_size(int64_t n_s, int64_t n_e,
                                                int64_t n_o)
-    int64_t sdsge_moments_so_cov(sdsge_dgees_fn dgees,
-                                 const sdsge_moments_so_spec *spec, int normalize,
+    int64_t sdsge_moments_so_cov(const sdsge_moments_so_spec *spec, int normalize,
                                  double *out, double *arena, int64_t *iarena)
     arena_size sdsge_moments_so_autocov_arena_size(int64_t n_s, int64_t n_e,
                                                    int64_t n_o)
-    int64_t sdsge_moments_so_autocov(sdsge_dgees_fn dgees,
-                                     const sdsge_moments_so_spec *spec,
+    int64_t sdsge_moments_so_autocov(const sdsge_moments_so_spec *spec,
                                      int64_t n_lags, double *out, double *arena,
                                      int64_t *iarena)
     arena_size sdsge_moments_so_autocorr_arena_size(int64_t n_s, int64_t n_e,
                                                     int64_t n_o)
-    int64_t sdsge_moments_so_autocorr(sdsge_dgees_fn dgees,
-                                      const sdsge_moments_so_spec *spec,
+    int64_t sdsge_moments_so_autocorr(const sdsge_moments_so_spec *spec,
                                       int64_t n_lags, double *out, double *arena,
                                       int64_t *iarena)
 
-cdef sdsge_dgees_fn _dgees = <sdsge_dgees_fn>dgees
 CLASSIFICATION_TOL = SDSGE_CLASSIFICATION_TOL
 
 
@@ -157,7 +139,7 @@ def lyapunov(A, W):
     cdef int64_t status
     with nogil:
         status = sdsge_lyapunov(
-            _dgees, &Av[0, 0], &Wv[0, 0], n, &Xv[0, 0], &uv[0, 0], &n_unit,
+            &Av[0, 0], &Wv[0, 0], n, &Xv[0, 0], &uv[0, 0], &n_unit,
             &arv[0], &iarv[0])
     return status, X, u[:, :n_unit]
 
@@ -186,7 +168,7 @@ def lyapunov3(A, R):
     cdef int64_t status
     with nogil:
         status = sdsge_lyapunov3(
-            _dgees, &Av[0, 0], &Rv[0, 0, 0], n, &Xv[0, 0, 0], &arv[0], &iarv[0]
+            &Av[0, 0], &Rv[0, 0, 0], n, &Xv[0, 0, 0], &arv[0], &iarv[0]
         )
     return status, X
 
@@ -281,7 +263,7 @@ def fo_nonstationary(p, H):
     cdef int64_t status
     with nogil:
         status = sdsge_moments_nonstationary(
-            _dgees, &pv[0, 0], &Hv[0, 0], n_s, n_o, &ov[0], &arv[0], &iarv[0])
+            &pv[0, 0], &Hv[0, 0], n_s, n_o, &ov[0], &arv[0], &iarv[0])
     _check(status)
     return out.astype(np.bool_)
 
@@ -303,7 +285,7 @@ def fo_cov(p, Bs, Q, H, J, R, bint normalize):
     cdef int64_t status
     with nogil:
         status = sdsge_moments_cov(
-            _dgees, &spec, normalize, &ov[0, 0], &arv[0], &iarv[0])
+            &spec, normalize, &ov[0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
 
@@ -327,7 +309,7 @@ def fo_autocov(p, Bs, Q, H, J, int64_t n_lags):
     cdef int64_t status
     with nogil:
         status = sdsge_moments_autocov(
-            _dgees, &spec, n_lags, &ov[0, 0, 0], &arv[0], &iarv[0])
+            &spec, n_lags, &ov[0, 0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
 
@@ -350,7 +332,7 @@ def fo_autocorr(p, Bs, Q, H, J, R, int64_t n_lags):
     cdef int64_t status
     with nogil:
         status = sdsge_moments_autocorr(
-            _dgees, &spec, n_lags, &ov[0, 0], &arv[0], &iarv[0])
+            &spec, n_lags, &ov[0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
 
@@ -373,7 +355,7 @@ def fo_variance_decomposition(p, Bs, Q, H, J, R):
     cdef int64_t status
     with nogil:
         status = sdsge_moments_vardec(
-            _dgees, &spec, &ov[0, 0], &arv[0], &iarv[0])
+            &spec, &ov[0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
 
@@ -495,7 +477,7 @@ def so_mean(hx, hu, hxx, hxu, huu, hss, Q, G, Gu, Gxx, Gxu, Guu, Gss):
     cdef int64_t[::1] iarv = iarena
     cdef int64_t status
     with nogil:
-        status = sdsge_moments_so_mean(_dgees, &spec, &ov[0], &arv[0], &iarv[0])
+        status = sdsge_moments_so_mean(&spec, &ov[0], &arv[0], &iarv[0])
     _check(status)
     return out
 
@@ -518,7 +500,7 @@ def so_cov(hx, hu, hxx, hxu, huu, hss, Q, G, Gu, Gxx, Gxu, Guu, Gss, R,
     cdef int64_t status
     with nogil:
         status = sdsge_moments_so_cov(
-            _dgees, &spec, normalize, &ov[0, 0], &arv[0], &iarv[0])
+            &spec, normalize, &ov[0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
 
@@ -543,7 +525,7 @@ def so_autocov(hx, hu, hxx, hxu, huu, hss, Q, G, Gu, Gxx, Gxu, Guu, Gss,
     cdef int64_t status
     with nogil:
         status = sdsge_moments_so_autocov(
-            _dgees, &spec, n_lags, &ov[0, 0, 0], &arv[0], &iarv[0])
+            &spec, n_lags, &ov[0, 0, 0], &arv[0], &iarv[0])
     _check(status)
     return out
 
@@ -568,6 +550,6 @@ def so_autocorr(hx, hu, hxx, hxu, huu, hss, Q, G, Gu, Gxx, Gxu, Guu, Gss, R,
     cdef int64_t status
     with nogil:
         status = sdsge_moments_so_autocorr(
-            _dgees, &spec, n_lags, &ov[0, 0], &arv[0], &iarv[0])
+            &spec, n_lags, &ov[0, 0], &arv[0], &iarv[0])
     _check(status)
     return out

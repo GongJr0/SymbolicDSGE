@@ -49,20 +49,6 @@ i64 sdsge_pencil_partition(const i8 *SDSGE_RESTRICT incidence, i64 n_var,
                            i64 *SDSGE_RESTRICT n_both,
                            i64 *SDSGE_RESTRICT n_fwd);
 
-/* LAPACK QR, reached through runtime function-pointer addresses pulled from
- * scipy.linalg.cython_lapack on the Python side, exactly as `klein_zgges_fn`
- * is, so this translation unit links against no LAPACK at build time. INTEGER
- * arguments are 32-bit `int`: scipy's cython_lapack is not ILP64. */
-typedef void (*sdsge_dgeqrf_fn)(const int *m, const int *n, f64 *a,
-                                const int *lda, f64 *tau, f64 *work,
-                                const int *lwork, int *info);
-
-typedef void (*sdsge_dormqr_fn)(const char *side, const char *trans,
-                                const int *m, const int *n, const int *k,
-                                const f64 *a, const int *lda, const f64 *tau,
-                                f64 *c, const int *ldc, f64 *work,
-                                const int *lwork, int *info);
-
 /* Scratch `sdsge_pencil_rotate_static` needs for a shape. */
 arena_size sdsge_pencil_rotate_arena_size(i64 n_var, i64 n_static, i64 n_cols);
 
@@ -78,12 +64,11 @@ arena_size sdsge_pencil_rotate_arena_size(i64 n_var, i64 n_static, i64 n_cols);
  * Q is never formed. The reflectors come from a QR of the static columns of
  * `b`, and `dormqr` applies Q' straight to each block. A row-major `(n_var,
  * n_cols)` buffer is a column-major `(n_cols, n_var)` view of its transpose, so
- * `Q' A` is `A^T Q` from LAPACK's side, which is `side='R', trans='N'` and needs
- * no transpose of the block itself.
+ * `Q' A` is `A^T Q` from LAPACK's side, which is `side='R', trans='N'` and
+ * needs no transpose of the block itself.
  *
  * A no-op when `n_static == 0`. */
-i64 sdsge_pencil_rotate_static(sdsge_dgeqrf_fn dgeqrf, sdsge_dormqr_fn dormqr,
-                               const f64 *SDSGE_RESTRICT b,
+i64 sdsge_pencil_rotate_static(const f64 *SDSGE_RESTRICT b,
                                const i64 *SDSGE_RESTRICT order, i64 n_var,
                                i64 n_static, f64 *const *blocks,
                                const i64 *n_cols, i64 n_block,
@@ -99,10 +84,10 @@ i64 sdsge_pencil_rotate_static(sdsge_dgeqrf_fn dgeqrf, sdsge_dormqr_fn dormqr,
  *
  * Column space is `[pred | both | both' | fwd]`: the leading `nspred =
  * n_pred + n_both` are the predetermined block the post-proc splits on, and the
- * trailing `nsfwrd = n_both + n_fwd` are the led block. A variable carrying both
- * a lag and a lead appears in each, tied together by the identity rows the
- * companion block contributes; when `n_both` is zero there is no companion block
- * and `nd` is just `ndynamic`.
+ * trailing `nsfwrd = n_both + n_fwd` are the led block. A variable carrying
+ * both a lag and a lead appears in each, tied together by the identity rows the
+ * companion block contributes; when `n_both` is zero there is no companion
+ * block and `nd` is just `ndynamic`.
  *
  * The static rows must already be rotated out: rows `[n_static, n_var)` of the
  * blocks are the ones read, which is only the dynamic system once a QR has

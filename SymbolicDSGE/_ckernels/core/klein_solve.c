@@ -253,9 +253,8 @@ i64 sdsge_klein_from_pencil(const klein_spec *spec, sdsge_solve1 *out,
    * so they stay one system; `b` supplies the static columns being cleared. */
   f64 *blocks[4] = {a_rot, b_rot, c_rot, d_rot};
   const i64 widths[4] = {n, n, n, ne};
-  if (sdsge_pencil_rotate_static(spec->dgeqrf, spec->dormqr, out->b_real, ord,
-                                 n, nstatic, blocks, widths, 4,
-                                 stage) != SDSGE_PENCIL_OK) {
+  if (sdsge_pencil_rotate_static(out->b_real, ord, n, nstatic, blocks, widths,
+                                 4, stage) != SDSGE_PENCIL_OK) {
     return SDSGE_KLEIN_SOLVE_QR;
   }
 
@@ -265,7 +264,7 @@ i64 sdsge_klein_from_pencil(const klein_spec *spec, sdsge_solve1 *out,
   sdsge_to_complex_colmajor(dmat, out->s, nd);
   sdsge_to_complex_colmajor(emat, out->t, nd);
   i64 sdim = 0;
-  if (klein_qz(spec->zgges, nd, out->s, out->t, out->z, &sdim, stage, iarena) !=
+  if (klein_qz(nd, out->s, out->t, out->z, &sdim, stage, iarena) !=
       KLEIN_QZ_OK) {
     return SDSGE_KLEIN_SOLVE_QZ;
   }
@@ -283,14 +282,14 @@ i64 sdsge_klein_from_pencil(const klein_spec *spec, sdsge_solve1 *out,
 
   /* More stable roots than states leaves the QZ's leading block one arbitrary
    * choice among several, so take the best-conditioned one it can reach by a
-   * single swap. Estimation leaves ztgexc NULL and keeps the QZ's own: an
+   * single swap. Estimation clears `reorder` and keeps the QZ's own: an
    * indeterminate draw is rejected either way. */
   klein_fill_eye(eye, nspred);
   f64 rcond = 0.0;
   i64 rc;
-  if (sdim > nspred && spec->ztgexc != NULL) {
-    rc = klein_reorder_argmax(spec->ztgexc, out->s, out->t, out->z, nd, nspred,
-                              sdim, z11, z11i, tmp, eye, piv, stage);
+  if (sdim > nspred && spec->reorder) {
+    rc = klein_reorder_argmax(out->s, out->t, out->z, nd, nspred, sdim, z11,
+                              z11i, tmp, eye, piv, stage);
   } else {
     rc = klein_z11_pair(out->s, out->z, nd, nspred, z11, z11i, tmp, eye, piv,
                         &rcond);

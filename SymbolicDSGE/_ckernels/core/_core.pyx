@@ -11,23 +11,13 @@ declared with those.
 """
 
 from libc.stdint cimport int64_t
-
-from cpython.pycapsule cimport PyCapsule_GetName, PyCapsule_GetPointer
-
 import numpy as np
-import scipy.linalg.cython_lapack as _cython_lapack
 
 
 cdef extern from "../_common/sdsge_complex.h":
-    ctypedef struct c128:
-        double re
-        double im
     c128 c128_sqrt(c128 a)
 
 cdef extern from "../_common/sdsge_bicomplex.h" nogil:
-    ctypedef struct bc256:
-        c128 a
-        c128 b
     bc256 bc256_add(bc256 x, bc256 y)
     bc256 bc256_sub(bc256 x, bc256 y)
     bc256 bc256_neg(bc256 x)
@@ -79,11 +69,6 @@ cdef extern from "core.h" nogil:
         double *out, double *arena,
         int64_t T, int64_t nx, int64_t ny, int64_t n_exog)
 
-cdef extern from "../_common/sdsge_common.h" nogil:
-    ctypedef struct arena_size:
-        int64_t n_float
-        int64_t n_int
-
 cdef extern from "spike.h" nogil:
     ctypedef void (*spike_residual_fn)(
         c128 *a, c128 *b, c128 *out, int64_t n)
@@ -91,23 +76,12 @@ cdef extern from "spike.h" nogil:
         spike_residual_fn fn, c128 *a, c128 *b, c128 *out, int64_t n)
 
 cdef extern from "bicomplex_hessian.h" nogil:
-    ctypedef void (*bc_residual_fn)(
-        const bc256 *fwd, const bc256 *cur, const bc256 *prev, const bc256 *eps,
-        const bc256 *par, bc256 *out)
     arena_size sdsge_bicomplex_hessian_arena_size(
         int64_t n_var, int64_t n_par, int64_t n_exog, int64_t n_eq)
     void sdsge_bicomplex_hessian(
         bc_residual_fn residual, const double *ss, const double *par,
         int64_t n_var, int64_t n_par, int64_t n_exog, int64_t n_eq,
         double *hessian, double *arena)
-
-cdef extern from "pencil.h" nogil:
-    ctypedef void (*sdsge_dgeqrf_fn)()
-    ctypedef void (*sdsge_dormqr_fn)()
-    int SDSGE_INC_LAG
-    int SDSGE_INC_CUR
-    int SDSGE_INC_LEAD
-    int64_t sdsge_pencil_dim(const signed char *incidence, int64_t n_var)
 
 
 # The incidence bits are a wire format between the compiler and the solve, so
@@ -127,8 +101,6 @@ cdef inline int64_t _nspred(signed char[::1] incidence) noexcept:
 
 
 cdef extern from "klein_preproc.h" nogil:
-    ctypedef void (*sdsge_residual_fn)(
-        c128 *fwd, c128 *cur, c128 *prev, c128 *eps, c128 *par, c128 *out)
     arena_size klein_preproc_arena_size(
         int64_t n_var, int64_t n_par, int64_t n_exog, int64_t n_eq)
     void klein_preproc(
@@ -137,22 +109,17 @@ cdef extern from "klein_preproc.h" nogil:
         double *a, double *b, double *c, double *d, double *arena)
 
 cdef extern from "klein_qz.h" nogil:
-    # Opaque function-pointer alias; the real zgges signature lives in the
-    # header. We only reinterpret the scipy cython_lapack ``zgges`` capsule
-    # pointer to this type and hand it straight to the C routine.
-    ctypedef void (*klein_zgges_fn)()
     arena_size klein_qz_arena_size(int64_t n)
     int64_t c_klein_qz "klein_qz" (
-        klein_zgges_fn zgges_ptr, int64_t n, c128 *s, c128 *t, c128 *z,
+        int64_t n, c128 *s, c128 *t, c128 *z,
         int64_t *sdim, double *arena, int64_t *iarena)
     int KLEIN_QZ_OK
     int KLEIN_QZ_LAPACK_FAIL
 
 cdef extern from "klein_classify.h" nogil:
-    ctypedef void (*sdsge_ztgexc_fn)()
     arena_size klein_classify_arena_size(int64_t nd, int64_t n_s)
     int64_t klein_reorder_argmax(
-            sdsge_ztgexc_fn ztgexc, c128 *s, c128 *t, c128 *z,
+            c128 *s, c128 *t, c128 *z,
             int64_t nd, int64_t n_s, int64_t sdim,
             c128 *z11, c128 *z11i, c128 *tmp, const c128 *eye,
             int64_t *piv, double *arena)
@@ -160,80 +127,6 @@ cdef extern from "klein_classify.h" nogil:
             const c128 *s, const c128 *z, int64_t nd, int64_t n_s,
             c128 *z11, c128 *z11i, c128 *tmp, const c128 *eye,
             int64_t *piv, double *rcond)
-
-cdef extern from "klein_solve.h" nogil:
-    int SDSGE_KLEIN_STAB_UNSET
-    ctypedef struct klein_spec:
-        sdsge_residual_fn residual
-        klein_zgges_fn zgges
-        sdsge_dgeqrf_fn dgeqrf
-        sdsge_dormqr_fn dormqr
-        sdsge_ztgexc_fn ztgexc
-        const double *ss_seed
-        const double *params
-        const signed char *incidence
-        int64_t n_var
-        int64_t n_state
-        int64_t n_ctrl
-        int64_t n_exog
-        int64_t n_par
-
-    ctypedef struct sdsge_solve1:
-        double *ss
-        double *a_real
-        double *b_real
-        double *c_real
-        double *d_real
-        c128 *s
-        c128 *t
-        c128 *z
-        double *f
-        double *p
-        c128 *eig
-        int64_t stab
-        double *A
-        double *B
-        int64_t *order
-        int64_t n_static
-        int64_t n_pred
-        int64_t n_both
-        int64_t n_fwd
-
-    ctypedef struct sgu_klein_spec:
-        klein_spec first
-        bc_residual_fn bc_residual
-        const double *Q
-    ctypedef struct sdsge_solve2:
-        double *f_xx
-        double *bx
-        double *gxx
-        double *hxx
-        double *gxu
-        double *hxu
-        double *guu
-        double *huu
-        double *gss
-        double *hss
-
-    arena_size sdsge_klein_solve1_arena_size(
-        int64_t n_var, int64_t n_state, int64_t n_ctrl, int64_t n_par,
-        int64_t n_exog, int64_t nd)
-    int64_t sdsge_klein_solve1(const klein_spec *spec, sdsge_solve1 *out,
-                               double *arena, int64_t *iarena)
-    int SDSGE_KLEIN_SOLVE_OK
-    int SDSGE_KLEIN_SOLVE_QZ
-    int SDSGE_KLEIN_SOLVE_SHOCK_SINGULAR
-    int SDSGE_KLEIN_SOLVE_NO_STATES
-    int SDSGE_KLEIN_SOLVE_ABSENT_VAR
-    int SDSGE_KLEIN_SOLVE_QR
-    int SDSGE_KLEIN_SOLVE_STATIC_SINGULAR
-
-    arena_size sdsge_sgu_klein_solve2_arena_size(
-        int64_t n_var, int64_t n_state, int64_t n_ctrl, int64_t n_par,
-        int64_t n_exog, int64_t nd)
-    int64_t sdsge_sgu_klein_solve2(const sgu_klein_spec *spec,
-                                   sdsge_solve1 *out1, sdsge_solve2 *out2,
-                                   double *arena, int64_t *iarena)
 
 cdef extern from "steady_state.h" nogil:
     arena_size sdsge_steady_state_solve_arena_size(
@@ -257,31 +150,6 @@ cdef extern from "second_order.h" nogil:
         double *gxx, double *hxx, double *gxu, double *hxu,
         double *guu, double *huu, double *gss, double *hss,
         double *arena, int64_t *iarena)
-
-# LAPACK ``zgges`` reached through its scipy ``cython_lapack`` capsule address
-# (no build-time LAPACK link), cast to the C routine's expected pointer type
-# once at import. This is the exact runtime-address mechanism the native
-# estimation objective (#327) uses.
-cdef object _zgges_capsule = _cython_lapack.__pyx_capi__["zgges"]
-cdef klein_zgges_fn _zgges = <klein_zgges_fn>PyCapsule_GetPointer(
-    _zgges_capsule, PyCapsule_GetName(_zgges_capsule)
-)
-
-# The static rotation's QR, reached the same way. `Q` is never formed: dgeqrf
-# leaves the reflectors in place and dormqr applies Q' straight to each block.
-cdef object _dgeqrf_capsule = _cython_lapack.__pyx_capi__["dgeqrf"]
-cdef sdsge_dgeqrf_fn _dgeqrf = <sdsge_dgeqrf_fn>PyCapsule_GetPointer(
-    _dgeqrf_capsule, PyCapsule_GetName(_dgeqrf_capsule)
-)
-cdef object _dormqr_capsule = _cython_lapack.__pyx_capi__["dormqr"]
-cdef sdsge_dormqr_fn _dormqr = <sdsge_dormqr_fn>PyCapsule_GetPointer(
-    _dormqr_capsule, PyCapsule_GetName(_dormqr_capsule)
-)
-
-cdef object _ztgexc_capsule = _cython_lapack.__pyx_capi__["ztgexc"]
-cdef sdsge_ztgexc_fn _ztgexc = <sdsge_ztgexc_fn>PyCapsule_GetPointer(
-    _ztgexc_capsule, PyCapsule_GetName(_ztgexc_capsule)
-)
 
 
 def blas_config():
@@ -594,10 +462,9 @@ def klein_preprocess(
 
 def klein_qz(a, b):
     """Native generalized Schur (QZ) with the Klein 'ouc' ordering, via LAPACK
-    ``zgges`` (reached through the scipy ``cython_lapack`` capsule pointer, no
-    build-time LAPACK link). Returns ``(s, t, z)`` == ``scipy.linalg.ordqz(a, b,
-    sort="ouc", output="complex")`` indices ``[0, 1, 5]``: ordered Schur factors
-    ``S``/``T`` and right Schur vectors ``Z``.
+    ``zgges``. Returns ``(s, t, z)`` == ``scipy.linalg.ordqz(a, b, sort="ouc",
+    output="complex")`` indices ``[0, 1, 5]``: ordered Schur factors ``S``/``T``
+    and right Schur vectors ``Z``.
 
     Thin buffer-marshalling shim: the workspace query, ``zgges`` calls, and the
     'ouc' selctg all live in the C routine ``klein_qz`` (``klein_qz.c``), shared
@@ -626,7 +493,7 @@ def klein_qz(a, b):
     cdef int64_t[::1] iarv = iarena
     with nogil:
         status = c_klein_qz(
-            _zgges, n,
+            n,
             <c128 *>&av[0, 0], <c128 *>&bv[0, 0], <c128 *>&zv[0, 0],
             &sdim, &arv[0], &iarv[0])
     if status != KLEIN_QZ_OK:
@@ -665,7 +532,7 @@ def klein_reorder(s, t, z, int64_t nspred, int64_t sdim):
 
     with nogil:
         rc = klein_reorder_argmax(
-            _ztgexc, <c128 *>&sv[0, 0], <c128 *>&tv[0, 0], <c128 *>&zv[0, 0],
+            <c128 *>&sv[0, 0], <c128 *>&tv[0, 0], <c128 *>&zv[0, 0],
             nd, nspred, sdim,
             <c128 *>&z11[0, 0], <c128 *>&z11i[0, 0],
             <c128 *>&tmp[0, 0], <c128 *>&eye[0, 0],
@@ -779,10 +646,6 @@ def klein_solve1(
 
     cdef klein_spec spec
     spec.residual = <sdsge_residual_fn><void*>residual_addr
-    spec.zgges = _zgges
-    spec.dgeqrf = _dgeqrf
-    spec.dormqr = _dormqr
-    spec.ztgexc = _ztgexc
     spec.ss_seed = &seedv[0]
     spec.params = &parv[0] if n_par > 0 else NULL
     spec.incidence = &incv[0]
@@ -791,6 +654,7 @@ def klein_solve1(
     spec.n_ctrl = n_ctrl
     spec.n_exog = n_exog
     spec.n_par = n_par
+    spec.reorder = 1
 
     cdef sdsge_solve1 out
     out.ss = &ssv[0]
@@ -922,10 +786,6 @@ def sgu_klein_solve2(
 
     cdef sgu_klein_spec spec
     spec.first.residual = <sdsge_residual_fn><void*>residual_addr
-    spec.first.zgges = _zgges
-    spec.first.dgeqrf = _dgeqrf
-    spec.first.dormqr = _dormqr
-    spec.first.ztgexc = _ztgexc
     spec.first.ss_seed = &seedv[0]
     spec.first.params = &parv[0] if n_par > 0 else NULL
     spec.first.incidence = &incv[0]
@@ -934,6 +794,7 @@ def sgu_klein_solve2(
     spec.first.n_ctrl = n_ctrl
     spec.first.n_exog = n_exog
     spec.first.n_par = n_par
+    spec.first.reorder = 1
     spec.bc_residual = <bc_residual_fn><void*>bc_residual_addr
     spec.Q = &Qv[0, 0] if n_exog > 0 else NULL
 

@@ -155,11 +155,10 @@ class SolveDTO(NamedTuple):
 class EstimDTO(NamedTuple):
     """Mirror of ``sdsge_obj_common``: the mode-independent objective inputs.
 
-    Runtime addresses arrive as ``int`` (cfunc ``.address`` / capsule pointer);
-    ``zgges`` is absent because the composer pulls it from the scipy cython_lapack
-    capsule, not from Python. The scratch fields on the C struct (``params``,
-    ``Q``, ``R``, ``corr_q``, ``corr_r``, ``std_q``, ``std_r``) and the
-    ``bk_violations`` output are composer-owned and omitted here.
+    Runtime addresses arrive as ``int`` (cfunc ``.address``). The scratch fields
+    on the C struct (``params``, ``Q``, ``R``, ``corr_q``, ``corr_r``,
+    ``std_q``, ``std_r``) and the ``bk_violations`` output are composer-owned
+    and omitted here.
     """
 
     solve_ctx: SolveDTO
