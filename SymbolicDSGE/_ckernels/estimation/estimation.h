@@ -11,7 +11,6 @@
 #include "../_common/sdsge_complex.h"
 #include "../core/bicomplex_hessian.h" /* bc_residual_fn */
 #include "../core/klein_preproc.h"     /* sdsge_residual_fn */
-#include "../core/klein_qz.h"          /* klein_zgges_fn */
 #include "../core/klein_solve.h"       /* klein specs, sdsge_solve1/2 */
 #include "../kalman/extended.h"        /* ekf_inputs */
 #include "../kalman/kalman.h"          /* meas_fn */

@@ -10,25 +10,6 @@
 #include "../_common/sdsge_common.h"
 #include "../_common/sdsge_complex.h"
 
-/* Klein 'outside unit circle' selctg for zgges: LOGICAL FUNCTION SELCTG(ALPHA,
- * BETA), receiving two complex*16 by pointer and returning a Fortran LOGICAL
- * (int). */
-typedef int (*klein_zselect2_fn)(const c128 *alpha, const c128 *beta);
-
-/* LAPACK zgges, reached through a runtime function-pointer address (pulled from
- * scipy.linalg.cython_lapack.__pyx_capi__['zgges'] on the Python side), so this
- * translation unit links against no LAPACK at build time. All INTEGER arguments
- * are 32-bit `int` (LAPACK default INTEGER; scipy's cython_lapack is not
- * ILP64); `bwork` is a Fortran LOGICAL array, i.e. `int*`. */
-typedef void (*klein_zgges_fn)(const char *jobvsl, const char *jobvsr,
-                               const char *sort, klein_zselect2_fn selctg,
-                               const int *n, c128 *a, const int *lda, c128 *b,
-                               const int *ldb, int *sdim, c128 *alpha,
-                               c128 *beta, c128 *vsl, const int *ldvsl,
-                               c128 *vsr, const int *ldvsr, c128 *work,
-                               const int *lwork, f64 *rwork, int *bwork,
-                               int *info);
-
 /* Native generalized Schur (QZ) with the Klein 'ouc' ordering, equivalent to
  * scipy.linalg.ordqz(a, b, sort="ouc", output="complex") indices [0, 1, 5].
  *

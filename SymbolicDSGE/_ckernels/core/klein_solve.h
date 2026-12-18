@@ -10,12 +10,10 @@
 #include "../_common/sdsge_common.h"
 #include "../_common/sdsge_complex.h"
 #include "bicomplex_hessian.h" /* bc_residual_fn */
-#include "klein_classify.h"    /* sdsge_ztgexc_fn */
 #include "klein_preproc.h"     /* sdsge_residual_fn */
-#include "klein_qz.h"          /* klein_zgges_fn */
 #include "pencil.h"            /* SDSGE_INC_*, sdsge_pencil_partition */
 
-/* First-order Klein solve: the dimensions and the two cfuncs it drives. */
+/* First-order Klein solve: the dimensions and the cfunc it drives. */
 typedef struct {
   sdsge_residual_fn residual;
   const f64 *ss_seed;  /* n_var: Newton seed for the steady state */

@@ -462,10 +462,9 @@ def klein_preprocess(
 
 def klein_qz(a, b):
     """Native generalized Schur (QZ) with the Klein 'ouc' ordering, via LAPACK
-    ``zgges`` (reached through the scipy ``cython_lapack`` capsule pointer, no
-    build-time LAPACK link). Returns ``(s, t, z)`` == ``scipy.linalg.ordqz(a, b,
-    sort="ouc", output="complex")`` indices ``[0, 1, 5]``: ordered Schur factors
-    ``S``/``T`` and right Schur vectors ``Z``.
+    ``zgges``. Returns ``(s, t, z)`` == ``scipy.linalg.ordqz(a, b, sort="ouc",
+    output="complex")`` indices ``[0, 1, 5]``: ordered Schur factors ``S``/``T``
+    and right Schur vectors ``Z``.
 
     Thin buffer-marshalling shim: the workspace query, ``zgges`` calls, and the
     'ouc' selctg all live in the C routine ``klein_qz`` (``klein_qz.c``), shared
