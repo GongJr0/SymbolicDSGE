@@ -155,7 +155,7 @@ i64 sdsge_pencil_rotate_static(const f64 *SDSGE_RESTRICT b,
   const int m_i = (int)n_var;
   const int k_i = (int)n_static;
   int info = 0;
-  sdsgeob_LAPACK_dgeqrf(&m_i, &k_i, qr, &m_i, tau, work, &lwork_i, &info);
+  sdsgeob_dgeqrf_(&m_i, &k_i, qr, &m_i, tau, work, &lwork_i, &info);
   if (info != 0) {
     return SDSGE_PENCIL_QR_FAIL;
   }
@@ -169,8 +169,8 @@ i64 sdsge_pencil_rotate_static(const f64 *SDSGE_RESTRICT b,
     /* C is the column-major (n_cols, n_var) view of the row-major block, so
      * C := C @ Q reads back as Q' @ block. */
     const int c_rows = (int)n_cols[blk];
-    sdsgeob_LAPACK_dormqr(&side, &trans, &c_rows, &m_i, &k_i, qr, &m_i, tau,
-                          blocks[blk], &c_rows, work, &lwork_i, &info);
+    sdsgeob_dormqr_(&side, &trans, &c_rows, &m_i, &k_i, qr, &m_i, tau,
+                    blocks[blk], &c_rows, work, &lwork_i, &info, 1, 1);
     if (info != 0) {
       return SDSGE_PENCIL_QR_FAIL;
     }

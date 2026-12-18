@@ -58,9 +58,9 @@ i64 klein_qz(i64 n, c128 *SDSGE_RESTRICT s, c128 *SDSGE_RESTRICT t,
   int sdim32 = 0;
   const int lwork = (int)(KLEIN_QZ_LWORK_PER_N * n);
 
-  sdsgeob_LAPACK_zgges(&jobvsl, &jobvsr, &sort, &klein_ouc, &n32, s, &n32, t,
-                       &n32, &sdim32, alpha, beta, &vsl_dummy, &ldvsl, z, &n32,
-                       work, &lwork, rwork, bwork, &info);
+  sdsgeob_zgges_(&jobvsl, &jobvsr, &sort, &klein_ouc, &n32, s, &n32, t, &n32,
+                 &sdim32, alpha, beta, &vsl_dummy, &ldvsl, z, &n32, work,
+                 &lwork, rwork, bwork, &info, 1, 1, 1);
   *sdim = (i64)sdim32;
   return (info != 0) ? KLEIN_QZ_LAPACK_FAIL : KLEIN_QZ_OK;
 }

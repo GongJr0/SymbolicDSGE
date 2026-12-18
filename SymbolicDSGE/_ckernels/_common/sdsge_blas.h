@@ -9,7 +9,9 @@
 #include "sdsge_complex.h"
 
 /* LAPACK_GLOBAL names the library's prefixed Fortran symbols. The complex
- * defines make every complex prototype take c128 and keep <complex.h> out. */
+ * defines make every complex prototype take c128 and keep <complex.h> out.
+ * Call LAPACK as sdsgeob_<routine>_ and pass the Fortran string lengths: the
+ * header's sdsgeob_LAPACK_* names differ between platform builds. */
 #ifdef LAPACK_GLOBAL
 #error "sdsge_blas.h must precede any LAPACK header inclusion"
 #endif

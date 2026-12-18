@@ -95,8 +95,8 @@ static int klein_exchange(c128 *SDSGE_RESTRICT s, c128 *SDSGE_RESTRICT t,
   int info = 0;
   c128 q_dummy = c128_make(0.0, 0.0);
 
-  sdsgeob_LAPACK_ztgexc(&wantq, &wantz, &n32, s, &n32, t, &n32, &q_dummy, &ldq,
-                        z, &n32, &ifst32, &ilst32, &info);
+  sdsgeob_ztgexc_(&wantq, &wantz, &n32, s, &n32, t, &n32, &q_dummy, &ldq, z,
+                  &n32, &ifst32, &ilst32, &info);
   return info;
 }
 

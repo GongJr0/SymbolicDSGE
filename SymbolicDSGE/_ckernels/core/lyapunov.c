@@ -51,8 +51,8 @@ i64 sdsge_lyapunov_schur(const f64 *SDSGE_RESTRICT A, const i64 n,
   const int lwork = (int)(SDSGE_LYAPUNOV_LWORK_PER_N * n);
   int sdim = 0;
   int info = 0;
-  sdsgeob_LAPACK_dgees(&jobvs, &sort, &lyap_unit_root, &n32, a, &n32, &sdim, wr,
-                       wi, vs, &n32, work, &lwork, bwork, &info);
+  sdsgeob_dgees_(&jobvs, &sort, &lyap_unit_root, &n32, a, &n32, &sdim, wr, wi,
+                 vs, &n32, work, &lwork, bwork, &info, 1, 1);
   if (info != 0) {
     return SDSGE_LYAPUNOV_SCHUR_FAIL;
   }
