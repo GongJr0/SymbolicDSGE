@@ -30,22 +30,6 @@ static arena_size ukf_cache_size(const i64 n_state, const i64 n_ctrl,
   return make_sizer(T * (na * nz + nz * n_obs + nv * nz), 0);
 }
 
-/* out(n,m) -= A(n,p) @ B(m,p)^T */
-static void ukf_sub_abt(const f64 *SDSGE_RESTRICT A,
-                        const f64 *SDSGE_RESTRICT B, f64 *SDSGE_RESTRICT out,
-                        i64 n, i64 p, i64 m) {
-  for (i64 i = 0; i < n; ++i) {
-    const f64 *Ai = A + i * p;
-    for (i64 j = 0; j < m; ++j) {
-      const f64 *Bj = B + j * p;
-      f64 s = 0.0;
-      for (i64 k = 0; k < p; ++k)
-        s += Ai[k] * Bj[k];
-      out[i * m + j] -= s;
-    }
-  }
-}
-
 static void ukf_build_sigma_points(const f64 *SDSGE_RESTRICT mean,
                                    const f64 *SDSGE_RESTRICT chol, f64 gamma,
                                    f64 *SDSGE_RESTRICT sigma, i64 n) {
@@ -61,28 +45,27 @@ static void ukf_build_sigma_points(const f64 *SDSGE_RESTRICT mean,
   }
 }
 
-static void ukf_weighted_mean(const f64 *SDSGE_RESTRICT sigma, f64 w0, f64 wi,
-                              i64 n_sig, i64 n, f64 *SDSGE_RESTRICT out) {
-  for (i64 j = 0; j < n; ++j)
-    out[j] = w0 * sigma[j];
-  for (i64 r = 1; r < n_sig; ++r) {
-    const f64 *row = sigma + r * n;
-    for (i64 j = 0; j < n; ++j)
-      out[j] += wi * row[j];
-  }
-}
-
-static void ukf_weighted_cov(const f64 *SDSGE_RESTRICT sigma,
-                             const f64 *SDSGE_RESTRICT mean, f64 w0, f64 wi,
-                             i64 n_sig, i64 n, f64 *SDSGE_RESTRICT out) {
-  sdsge_zero_mat(out, n, n);
+/* D(n_sig,n) := sigma - mean by row and WD := w_r D, with w0 on row 0 and wi
+ * below; WD^T D is then the weighted covariance. D may be NULL when only the
+ * weighted block is needed. */
+static void ukf_center(const f64 *SDSGE_RESTRICT sigma,
+                       const f64 *SDSGE_RESTRICT mean, f64 w0, f64 wi,
+                       i64 n_sig, i64 n, f64 *SDSGE_RESTRICT D,
+                       f64 *SDSGE_RESTRICT WD) {
   for (i64 r = 0; r < n_sig; ++r) {
     const f64 *row = sigma + r * n;
     const f64 w = (r == 0) ? w0 : wi;
-    for (i64 i = 0; i < n; ++i) {
-      const f64 di = row[i] - mean[i];
+    f64 *WDr = WD + r * n;
+    if (D) {
+      f64 *Dr = D + r * n;
+      for (i64 j = 0; j < n; ++j) {
+        const f64 d = row[j] - mean[j];
+        Dr[j] = d;
+        WDr[j] = w * d;
+      }
+    } else {
       for (i64 j = 0; j < n; ++j)
-        out[i * n + j] += w * di * (row[j] - mean[j]);
+        WDr[j] = w * (row[j] - mean[j]);
     }
   }
 }
@@ -107,52 +90,6 @@ static void ukf_project_vars(const ukf_inputs *in, const f64 *SDSGE_RESTRICT z,
       for (i64 k = 0; k < ns; ++k)
         s += 0.5 * gxx_i[j * ns + k] * x1[j] * x1[k];
     vars[ns + i] = in->steady_state[ns + i] + s;
-  }
-}
-
-static void ukf_weighted_cross(const f64 *SDSGE_RESTRICT sigma_a,
-                               const f64 *SDSGE_RESTRICT a_mean,
-                               const f64 *SDSGE_RESTRICT sigma_y,
-                               const f64 *SDSGE_RESTRICT y_mean, f64 w0, f64 wi,
-                               i64 n_sig, i64 na, i64 no,
-                               f64 *SDSGE_RESTRICT out) {
-  sdsge_zero_mat(out, na, no);
-  for (i64 r = 0; r < n_sig; ++r) {
-    const f64 *ar = sigma_a + r * na;
-    const f64 *yr = sigma_y + r * no;
-    const f64 w = (r == 0) ? w0 : wi;
-    for (i64 i = 0; i < na; ++i) {
-      const f64 dai = ar[i] - a_mean[i];
-      for (i64 j = 0; j < no; ++j)
-        out[i * no + j] += w * dai * (yr[j] - y_mean[j]);
-    }
-  }
-}
-
-static void ukf_weighted_meas_cov_cross(const f64 *SDSGE_RESTRICT sigma_z,
-                                        const f64 *SDSGE_RESTRICT z_mean,
-                                        const f64 *SDSGE_RESTRICT sigma_y,
-                                        const f64 *SDSGE_RESTRICT y_mean,
-                                        f64 w0, f64 wi, i64 n_sig, i64 nz,
-                                        i64 no, f64 *SDSGE_RESTRICT S,
-                                        f64 *SDSGE_RESTRICT Pzy) {
-  sdsge_zero_mat(S, no, no);
-  sdsge_zero_mat(Pzy, nz, no);
-
-  for (i64 r = 0; r < n_sig; ++r) {
-    const f64 *zr = sigma_z + r * nz;
-    const f64 *yr = sigma_y + r * no;
-    const f64 w = (r == 0) ? w0 : wi;
-    for (i64 i = 0; i < no; ++i) {
-      const f64 dyi = yr[i] - y_mean[i];
-      for (i64 j = 0; j < no; ++j)
-        S[i * no + j] += w * dyi * (yr[j] - y_mean[j]);
-    }
-    for (i64 i = 0; i < nz; ++i) {
-      const f64 dzi = zr[i] - z_mean[i];
-      for (i64 j = 0; j < no; ++j)
-        Pzy[i * no + j] += w * dzi * (yr[j] - y_mean[j]);
-    }
   }
 }
 
@@ -197,6 +134,7 @@ arena_size ukf_arena_size(const i64 n_state, const i64 n_ctrl, const i64 n_exog,
                         n_sig * na + n_sig * nz + n_sig * n_obs + 4 * n_obs +
                         2 * n_obs * n_obs + nz * n_obs + n_sig * nv + 2 * nv +
                         nv * n_obs + na +
+                        n_sig * (1 + 2 * nz + 2 * n_obs + nv) +
                         sdsge_second_order_step_scratch(n_state, n_exog),
                     0);
 }
@@ -252,11 +190,20 @@ static int ukf_hot_loop(const ukf_inputs *in, f64 *SDSGE_RESTRICT arena,
   f64 *vars_filt = vars_pred + nv;
   f64 *Pvy = vars_filt + nv;
   f64 *z_aug = Pvy + nv * no;
+  f64 *w_m = z_aug + na;
+  f64 *D_z = w_m + n_sig;
+  f64 *WD_z = D_z + n_sig * nz;
+  f64 *D_y = WD_z + n_sig * nz;
+  f64 *WD_y = D_y + n_sig * no;
+  f64 *WD_v = WD_y + n_sig * no;
   /* Whitened in place once S is factored. */
   f64 *W = Pzy;
 
   memcpy(z_prev, in->z0, (size_t)nz * sizeof(f64));
   memcpy(P_prev, in->P0, (size_t)(nz * nz) * sizeof(f64));
+  w_m[0] = w0_m;
+  for (i64 i = 1; i < n_sig; ++i)
+    w_m[i] = wi;
 
   /* Q is fixed for the run. The augmented root is block diagonal and only its
    * state block moves, so the innovation block is written here and never again.
@@ -297,14 +244,16 @@ static int ukf_hot_loop(const ukf_inputs *in, f64 *SDSGE_RESTRICT arena,
       in->meas(sigma_v + r * nv, in->params, sigma_y + r * no);
     }
 
-    ukf_weighted_mean(sigma_z, w0_m, wi, n_sig, nz, z_pred);
-    ukf_weighted_cov(sigma_z, z_pred, w0_c, wi, n_sig, nz, P_pred);
+    sdsge_matvec_atb(sigma_z, w_m, z_pred, n_sig, nz);
+    ukf_center(sigma_z, z_pred, w0_c, wi, n_sig, nz, D_z, WD_z);
+    sdsge_matmul_atb(WD_z, D_z, P_pred, n_sig, nz, nz);
     if (in->symmetrize)
       sdsge_sym_inplace(P_pred, nz);
 
-    ukf_weighted_mean(sigma_y, w0_m, wi, n_sig, no, y_pred);
-    ukf_weighted_meas_cov_cross(sigma_z, z_pred, sigma_y, y_pred, w0_c, wi,
-                                n_sig, nz, no, S, Pzy);
+    sdsge_matvec_atb(sigma_y, w_m, y_pred, n_sig, no);
+    ukf_center(sigma_y, y_pred, w0_c, wi, n_sig, no, D_y, WD_y);
+    sdsge_matmul_atb(WD_y, D_y, S, n_sig, no, no);
+    sdsge_matmul_atb(WD_z, D_y, Pzy, n_sig, nz, no);
     for (i64 i = 0; i < no * no; ++i)
       S[i] += in->R[i];
     if (in->symmetrize)
@@ -327,17 +276,16 @@ static int ukf_hot_loop(const ukf_inputs *in, f64 *SDSGE_RESTRICT arena,
                       sdsge_dot(std_innov, std_innov, no));
 
     if (in->store_history) {
-      ukf_weighted_mean(sigma_v, w0_m, wi, n_sig, nv, vars_pred);
-      ukf_weighted_cross(sigma_v, vars_pred, sigma_y, y_pred, w0_c, wi, n_sig,
-                         nv, no, Pvy);
+      sdsge_matvec_atb(sigma_v, w_m, vars_pred, n_sig, nv);
+      ukf_center(sigma_v, vars_pred, w0_c, wi, n_sig, nv, NULL, WD_v);
+      sdsge_matmul_atb(WD_v, D_y, Pvy, n_sig, nv, no);
       kf_whiten_pc_t(L, Pvy, nv, no);
       kf_state_update(vars_pred, Pvy, std_innov, vars_filt, nv, no);
 
       if (cache) {
         f64 *Cv = cache->Cv + t * nv * nz;
-        ukf_weighted_cross(sigma_v, vars_pred, sigma_z, z_pred, w0_c, wi, n_sig,
-                           nv, nz, Cv);
-        ukf_sub_abt(Pvy, W, Cv, nv, no, nz);
+        sdsge_matmul_atb(WD_v, D_z, Cv, n_sig, nv, nz);
+        sdsge_matmul_abt_sub(Pvy, W, Cv, nv, no, nz);
       }
 
       /* Every cross with a is w_i * gamma * A_chol @ (x_{+j} - x_{-j}): the
@@ -362,7 +310,7 @@ static int ukf_hot_loop(const ukf_inputs *in, f64 *SDSGE_RESTRICT arena,
 
         f64 *C = cache->C + t * na * nz;
         memcpy(C, dz, (size_t)(na * nz) * sizeof(f64));
-        ukf_sub_abt(dyw, W, C, na, no, nz);
+        sdsge_matmul_abt_sub(dyw, W, C, na, no, nz);
         sdsge_trmm_lower_inplace(P_chol, C, wi * gamma, nz, nz);
         if (ne > 0)
           sdsge_trmm_lower_inplace(Q_chol, C + nz * nz, wi * gamma, ne, nz);

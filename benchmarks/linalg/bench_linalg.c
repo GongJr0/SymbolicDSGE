@@ -182,6 +182,42 @@ static f64 k_matmul_abt_plus_c(bench *b, f64 *t) {
   return checksum(b->w, n * n);
 }
 
+/* The accumulating and in-place kernels restore their operand each call, so
+ * every rep and every build computes the same thing. */
+static f64 k_matmul_abt_sub(bench *b, f64 *t) {
+  const i64 n = b->n;
+  const size_t nn = (size_t)(n * n) * sizeof(f64);
+  TIME_IT(t, memcpy(b->w, b->C, nn);
+          sdsge_matmul_abt_sub(b->A, b->B, b->w, n, n, n));
+  return checksum(b->w, n * n);
+}
+
+static f64 k_trsm_right_lower_t(bench *b, f64 *t) {
+  const i64 n = b->n;
+  const size_t nn = (size_t)(n * n) * sizeof(f64);
+  TIME_IT(t, memcpy(b->w, b->C, nn);
+          sdsge_trsm_right_lower_t(b->L, b->w, b->w, n, n));
+  return checksum(b->w, n * n);
+}
+
+static f64 k_trsm_right_lower(bench *b, f64 *t) {
+  const i64 n = b->n;
+  TIME_IT(t, sdsge_trsm_right_lower(b->L, b->C, b->w, n, n));
+  return checksum(b->w, n * n);
+}
+
+static f64 k_trsm_left_lower(bench *b, f64 *t) {
+  const i64 n = b->n;
+  TIME_IT(t, sdsge_trsm_left_lower(b->L, b->C, b->w, n, n));
+  return checksum(b->w, n * n);
+}
+
+static f64 k_syrk_downdate(bench *b, f64 *t) {
+  const i64 n = b->n;
+  TIME_IT(t, sdsge_syrk_downdate(b->S, b->A, b->w, n, n));
+  return checksum(b->w, n * n);
+}
+
 static f64 k_matvec(bench *b, f64 *t) {
   const i64 n = b->n;
   TIME_IT(t, sdsge_matvec(b->A, b->x, b->v, n, n));
@@ -289,6 +325,11 @@ static const kernel KERNELS[] = {
     {"matmul_atb", 3, "SDSGE_BLAS_GEMM_TRANS_WORK", k_matmul_atb},
     {"matmul_abt", 3, "SDSGE_BLAS_GEMM_TRANS_WORK", k_matmul_abt},
     {"matmul_abt_plus_c", 3, "SDSGE_BLAS_GEMM_TRANS_WORK", k_matmul_abt_plus_c},
+    {"matmul_abt_sub", 3, "SDSGE_BLAS_GEMM_TRANS_WORK", k_matmul_abt_sub},
+    {"trsm_right_lower_t", 3, "SDSGE_BLAS_TRSM_RIGHT_WORK", k_trsm_right_lower_t},
+    {"trsm_right_lower", 3, "SDSGE_BLAS_TRSM_RIGHT_WORK", k_trsm_right_lower},
+    {"trsm_left_lower", 3, "SDSGE_BLAS_TRSM_LEFT_WORK", k_trsm_left_lower},
+    {"syrk_downdate", 3, "SDSGE_BLAS_SYRK_WORK", k_syrk_downdate},
     {"matvec", 2, "SDSGE_BLAS_GEMV_N_WORK", k_matvec},
     {"matvec_plus_vec", 2, "SDSGE_BLAS_GEMV_N_WORK", k_matvec_plus_vec},
     {"matvec_atb", 2, "SDSGE_BLAS_GEMV_T_WORK", k_matvec_atb},

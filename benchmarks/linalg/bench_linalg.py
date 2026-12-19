@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from build_linalg import BUILD_INFO, OVERRIDES, exe_path
+from build_linalg import BUILD_INFO, HERE, LINALG, OVERRIDES, exe_path
 
 PATHS = tuple(OVERRIDES)
 
@@ -57,6 +57,11 @@ def collect(args: argparse.Namespace) -> dict:
     missing = [p for p in PATHS if not exe_path(p).exists()]
     if missing:
         raise SystemExit(f"missing builds {missing}; run build_linalg.py first")
+    sources = (HERE / "bench_linalg.c", LINALG, LINALG.with_suffix(".h"))
+    newest = max(s.stat().st_mtime for s in sources)
+    stale = [p for p in PATHS if exe_path(p).stat().st_mtime < newest]
+    if stale:
+        raise SystemExit(f"builds {stale} predate their sources; rerun build_linalg.py")
     data: dict = {
         "rounds": args.rounds,
         "batches": args.batches,

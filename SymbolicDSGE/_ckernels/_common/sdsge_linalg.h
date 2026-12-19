@@ -40,6 +40,10 @@ void sdsge_matmul_abt(const f64 *A, const f64 *B, f64 *out, i64 n, i64 p,
 void sdsge_matmul_abt_plus_c(const f64 *A, const f64 *B, const f64 *C, f64 *out,
                              i64 n, i64 p, i64 m);
 
+/* out(n,m) -= A(n,p) @ B(m,p)^T */
+void sdsge_matmul_abt_sub(const f64 *A, const f64 *B, f64 *out, i64 n, i64 p,
+                          i64 m);
+
 /* out(n) := A(n,m) @ x(m) */
 void sdsge_matvec(const f64 *A, const f64 *x, f64 *out, i64 n, i64 m);
 
