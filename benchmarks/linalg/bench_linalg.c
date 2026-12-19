@@ -10,15 +10,16 @@
  * Candidate kernels do not dispatch yet; the blas build calls BLAS or LAPACK
  * for them directly, conversions included.
  *
- * Usage: bench_linalg [--batches N] [--target-ns T] [kernel ...]
+ * Usage: bench_linalg [--batches N] [--target-ns T] [--sizes n,n,...]
+ *                     [kernel ...]
  * Each data line is: kernel, n, work, output checksum, then the per-call time
- * in ns of each batch. A batch repeats the call for at least T ns. */
+ * in ns of each batch. A batch repeats the call for at least T ns. --sizes
+ * replaces the default sweep. */
 
 #include "sdsge_blas.h"
 #include "sdsge_common.h"
 #include "sdsge_linalg.h"
 
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -88,7 +89,9 @@ static f64 uniform(void) {
   return (f64)(rng_state >> 11) * (2.0 / 9007199254740992.0) - 1.0;
 }
 
-/* Inputs come from plain loops: every build sees the same bits. */
+/* S and L come from BLAS and LAPACK called directly, not through the
+ * threshold-dispatched kernels: every build links the same library and sees
+ * the same bits. */
 static void bench_init(bench *b, i64 n) {
   const size_t nn = (size_t)(n * n) * sizeof(f64);
   const size_t nv = (size_t)n * sizeof(f64);
@@ -99,7 +102,7 @@ static void bench_init(bench *b, i64 n) {
   b->B = malloc(nn);
   b->C = malloc(nn);
   b->S = malloc(nn);
-  b->L = calloc((size_t)(n * n), sizeof(f64));
+  b->L = malloc(nn);
   b->w = malloc(nn);
   b->x = malloc(nv);
   b->y = malloc(nv);
@@ -115,20 +118,21 @@ static void bench_init(bench *b, i64 n) {
     b->x[i] = uniform();
     b->y[i] = uniform();
   }
+  sdsgeob_cblas_dsyrk(CblasRowMajor, CblasLower, CblasNoTrans, b->n32, b->n32,
+                      1.0, b->A, b->n32, 0.0, b->S, b->n32);
+  for (i64 i = 0; i < n; ++i) {
+    b->S[i * n + i] += (f64)n;
+    for (i64 j = 0; j < i; ++j)
+      b->S[j * n + i] = b->S[i * n + j];
+  }
+  /* Row-major lower is column-major upper: LAPACK runs with uplo 'U'. */
+  const char uplo = 'U';
+  lapack_int info;
+  memcpy(b->L, b->S, nn);
+  sdsgeob_dpotrf_(&uplo, &b->n32, b->L, &b->n32, &info, 1);
   for (i64 i = 0; i < n; ++i)
-    for (i64 j = 0; j < n; ++j) {
-      f64 s = i == j ? (f64)n : 0.0;
-      for (i64 k = 0; k < n; ++k)
-        s += b->A[i * n + k] * b->A[j * n + k];
-      b->S[i * n + j] = s;
-    }
-  for (i64 j = 0; j < n; ++j)
-    for (i64 i = j; i < n; ++i) {
-      f64 s = b->S[i * n + j];
-      for (i64 k = 0; k < j; ++k)
-        s -= b->L[i * n + k] * b->L[j * n + k];
-      b->L[i * n + j] = i == j ? sqrt(s) : s / b->L[j * n + j];
-    }
+    for (i64 j = i + 1; j < n; ++j)
+      b->L[i * n + j] = 0.0;
 }
 
 static void bench_free(bench *b) {
@@ -343,17 +347,41 @@ static const kernel KERNELS[] = {
 
 #define N_KERNELS (sizeof(KERNELS) / sizeof(KERNELS[0]))
 
-static const i64 SIZES[] = {1,  2,  3,  4,  6,  8,   12,  16,
-                            24, 32, 48, 64, 96, 128, 192, 256};
+/* Every integer through 10, then about 1.25x: order-3 work steps stay near 2x
+ * and odd sizes sample the remainder handling that powers of two skip. */
+static const i64 SIZES[] = {1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 13,
+                            16, 20, 25, 32, 40, 50, 64, 80, 100, 128};
+
+#define MAX_SIZES 64
 
 int main(int argc, char **argv) {
   int picked[N_KERNELS] = {0};
   int any = 0;
+  i64 sizes[MAX_SIZES];
+  size_t n_sizes = sizeof(SIZES) / sizeof(SIZES[0]);
+  memcpy(sizes, SIZES, sizeof(SIZES));
   for (int i = 1; i < argc; ++i) {
     if (strcmp(argv[i], "--batches") == 0 && i + 1 < argc) {
       g_batches = atoi(argv[++i]);
     } else if (strcmp(argv[i], "--target-ns") == 0 && i + 1 < argc) {
       g_target_ns = atof(argv[++i]);
+    } else if (strcmp(argv[i], "--sizes") == 0 && i + 1 < argc) {
+      const char *p = argv[++i];
+      char *end;
+      n_sizes = 0;
+      while (*p && n_sizes < MAX_SIZES) {
+        sizes[n_sizes] = strtoll(p, &end, 10);
+        if (end == p || sizes[n_sizes] < 1) {
+          fprintf(stderr, "sizes must be positive integers: %s\n", argv[i]);
+          return 2;
+        }
+        ++n_sizes;
+        p = *end == ',' ? end + 1 : end;
+      }
+      if (*p) {
+        fprintf(stderr, "at most %d sizes\n", MAX_SIZES);
+        return 2;
+      }
     } else {
       size_t k = 0;
       while (k < N_KERNELS && strcmp(argv[i], KERNELS[k].name) != 0)
@@ -382,8 +410,8 @@ int main(int argc, char **argv) {
   for (size_t k = 0; k < N_KERNELS; ++k) {
     if (any && !picked[k])
       continue;
-    for (size_t s = 0; s < sizeof(SIZES) / sizeof(SIZES[0]); ++s) {
-      const i64 n = SIZES[s];
+    for (size_t s = 0; s < n_sizes; ++s) {
+      const i64 n = sizes[s];
       i64 work = 1;
       for (int o = 0; o < KERNELS[k].order; ++o)
         work *= n;

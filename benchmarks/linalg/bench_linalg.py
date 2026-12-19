@@ -34,6 +34,7 @@ def _run(path: str, args: argparse.Namespace) -> dict:
         str(exe_path(path)),
         "--batches", str(args.batches),
         "--target-ns", str(args.target_ms * 1e6),
+        *(["--sizes", ",".join(map(str, args.sizes))] if args.sizes else []),
         *args.kernels,
     ]  # fmt: skip
     out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
@@ -145,6 +146,7 @@ def main() -> None:
     parser.add_argument("--batches", type=int, default=5)
     parser.add_argument("--target-ms", type=float, default=2.0)
     parser.add_argument("--kernels", nargs="+", default=[])
+    parser.add_argument("--sizes", nargs="+", type=int, default=[])
     parser.add_argument("--output-dir", type=Path, default=Path("bench_out/linalg"))
     parser.add_argument("--load", type=Path)
     args = parser.parse_args()
