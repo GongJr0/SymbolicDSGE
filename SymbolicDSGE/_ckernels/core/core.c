@@ -52,24 +52,16 @@ void sdsge_simulate_linear_states(
   f64 *SDSGE_RESTRICT cur = arena;
   f64 *SDSGE_RESTRICT next = arena + n;
 
-  for (i64 i = 0; i < n; ++i) {
-    cur[i] = x0[i];
-  }
+  memcpy(cur, x0, (size_t)n * sizeof(f64));
 
+  /* The shock term has no lag: every row of out takes its B e_t first, and the
+   * recursion adds A x_{t-1} into the separate `next`. */
+  sdsge_matmul_abt(shock, B, out, T, k, n);
   for (i64 t = 0; t < T; ++t) {
-    const f64 *SDSGE_RESTRICT st = shock + t * k;
     f64 *SDSGE_RESTRICT row = out + t * n;
-    for (i64 i = 0; i < n; ++i) {
-      const f64 *SDSGE_RESTRICT Ai = A + i * n;
-      const f64 *SDSGE_RESTRICT Bi = B + i * k;
-      f64 s = 0.0;
-      for (i64 j = 0; j < n; ++j)
-        s += Ai[j] * cur[j];
-      for (i64 j = 0; j < k; ++j)
-        s += Bi[j] * st[j];
-      next[i] = s;
-      row[i] = ss != NULL ? s + ss[i] : s;
-    }
+    sdsge_matvec_plus_vec(A, cur, row, next, n, n);
+    for (i64 i = 0; i < n; ++i)
+      row[i] = ss != NULL ? next[i] + ss[i] : next[i];
     f64 *tmp = cur;
     cur = next;
     next = tmp;

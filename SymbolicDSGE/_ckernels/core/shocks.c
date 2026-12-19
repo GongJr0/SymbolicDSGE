@@ -5,6 +5,7 @@
  */
 
 #include "shocks.h"
+#include "../_common/sdsge_linalg.h"
 #include "../rng/philox.h"
 #include <stddef.h>
 
@@ -24,29 +25,35 @@ static inline void sdsge_shock_seed(sdsge_philox_state *st,
 }
 
 /* loc + factor @ v, scattered into the entry's columns, for any family whose
- * variate arrives standardized. */
+ * variate arrives standardized. Past width 1 the product is one panel gemm
+ * into `arena` (T, width), since the columns need not be contiguous in `out`;
+ * width 1 needs no stage and may pass NULL. */
 static void sdsge_shock_apply_affine(const sdsge_shock_plan *plan,
                                      const sdsge_shock_entry *entry,
                                      const f64 *SDSGE_RESTRICT v,
+                                     f64 *SDSGE_RESTRICT arena,
                                      f64 *SDSGE_RESTRICT out) {
   const i64 width = entry->width;
   const i64 n_exog = plan->n_exog;
   const i64 T = plan->T;
   const f64 shock_scale = plan->shock_scale;
 
+  if (width == 1) {
+    const f64 f = entry->factor[0];
+    const f64 loc = (entry->loc == NULL) ? 0.0 : entry->loc[0];
+    const i64 column = entry->columns[0];
+    for (i64 t = 0; t < T; ++t)
+      out[t * n_exog + column] = shock_scale * (loc + f * v[t]);
+    return;
+  }
+
+  sdsge_matmul_abt(v, entry->factor, arena, T, width, width);
   for (i64 t = 0; t < T; ++t) {
-    const f64 *SDSGE_RESTRICT v_t = v + t * width;
+    const f64 *SDSGE_RESTRICT stage_t = arena + t * width;
     f64 *SDSGE_RESTRICT out_t = out + t * n_exog;
     for (i64 i = 0; i < width; ++i) {
-      const f64 *SDSGE_RESTRICT factor_row = entry->factor + i * width;
-      f64 acc = (entry->loc == NULL) ? 0.0 : entry->loc[i];
-      /* factor is lower-triangular on the Cholesky path, but the eigh
-       * fallback for a semidefinite covariance is dense, so sum the full row.
-       */
-      for (i64 j = 0; j < width; ++j) {
-        acc += factor_row[j] * v_t[j];
-      }
-      out_t[entry->columns[i]] = shock_scale * acc;
+      const f64 loc = (entry->loc == NULL) ? 0.0 : entry->loc[i];
+      out_t[entry->columns[i]] = shock_scale * (loc + stage_t[i]);
     }
   }
 }
@@ -62,7 +69,8 @@ static void sdsge_shock_draw_normal(const sdsge_shock_plan *plan,
 
   sdsge_shock_seed(&st, entry, rep_idx, 0);
   sdsge_philox_standard_normal_fill(&st, plan->T * entry->width, scratch);
-  sdsge_shock_apply_affine(plan, entry, scratch, out);
+  sdsge_shock_apply_affine(plan, entry, scratch,
+                           scratch + plan->T * entry->width, out);
 }
 
 /* Uniform is univariate by construction, and its standardization is a special
@@ -117,7 +125,7 @@ static void sdsge_shock_draw_student_t(const sdsge_shock_plan *plan,
       v_t[i] *= s;
     }
   }
-  sdsge_shock_apply_affine(plan, entry, v, out);
+  sdsge_shock_apply_affine(plan, entry, v, g + T, out);
 }
 
 static void sdsge_shock_draw_exponential(const sdsge_shock_plan *plan,
@@ -133,7 +141,7 @@ static void sdsge_shock_draw_exponential(const sdsge_shock_plan *plan,
   for (i64 t = 0; t < plan->T; ++t) {
     v[t] -= 1.0; /* center at zero */
   }
-  sdsge_shock_apply_affine(plan, entry, v, out);
+  sdsge_shock_apply_affine(plan, entry, v, NULL, out);
 }
 
 static void sdsge_shock_draw_gamma(const sdsge_shock_plan *plan,
@@ -151,7 +159,7 @@ static void sdsge_shock_draw_gamma(const sdsge_shock_plan *plan,
   for (i64 t = 0; t < plan->T; ++t) {
     v[t] = (v[t] - a) * invsq_a; /* center at zero, scale to var 1 */
   }
-  sdsge_shock_apply_affine(plan, entry, v, out);
+  sdsge_shock_apply_affine(plan, entry, v, NULL, out);
 }
 
 static void sdsge_shock_draw_beta(const sdsge_shock_plan *plan,
@@ -173,7 +181,7 @@ static void sdsge_shock_draw_beta(const sdsge_shock_plan *plan,
   for (i64 t = 0; t < plan->T; ++t) {
     v[t] = (v[t] - mean) * invstd; /* center at zero, scale to var 1 */
   }
-  sdsge_shock_apply_affine(plan, entry, v, out);
+  sdsge_shock_apply_affine(plan, entry, v, NULL, out);
 }
 
 /* Knots are uniform in `z`, so the cell is arithmetic and `q` is never
@@ -240,7 +248,7 @@ static void sdsge_shock_draw_table_continuous(const sdsge_shock_plan *plan,
   for (i64 i = 0; i < n; ++i) {
     v[i] = sdsge_shock_table_lookup_interpolate(t, v[i], inv_dz);
   }
-  sdsge_shock_apply_affine(plan, entry, v, out);
+  sdsge_shock_apply_affine(plan, entry, v, v + n, out);
 }
 
 static void sdsge_shock_draw_table_discrete(const sdsge_shock_plan *plan,
@@ -259,7 +267,7 @@ static void sdsge_shock_draw_table_discrete(const sdsge_shock_plan *plan,
   for (i64 i = 0; i < n; ++i) {
     v[i] = sdsge_shock_table_lookup(t, v[i], inv_dz);
   }
-  sdsge_shock_apply_affine(plan, entry, v, out);
+  sdsge_shock_apply_affine(plan, entry, v, v + n, out);
 }
 
 /* Indexed by `native_shock`, in enum order. Draws only: what a family spends is
@@ -295,6 +303,8 @@ static void sdsge_shock_apply_path(const sdsge_shock_plan *plan,
 
 arena_size sdsge_shock_entry_arena_size(const native_shock family,
                                         const i64 width, const i64 T) {
+  /* The affine stage, used only past width 1. */
+  const i64 arena = width > 1 ? T * width : 0;
   switch (family) {
   case SDSGE_SHOCK_PATH:
     /* A path is read from `path` and needs no scratch. */
@@ -303,13 +313,13 @@ arena_size sdsge_shock_entry_arena_size(const native_shock family,
   /* Tables go through the Gaussion core, scratch reserved as needed for it */
   case SDSGE_SHOCK_TABLE_CONTINUOUS:
   case SDSGE_SHOCK_TABLE_DISCRETE:
-    return make_sizer(T * width, 0);
+    return make_sizer(T * width + arena, 0);
   case SDSGE_SHOCK_UNIFORM:
     /* Transformed one draw at a time into `out`, staging nothing. */
     return make_sizer(0, 0);
   case SDSGE_SHOCK_STUDENT_T:
     /* The Gaussian core, plus the chi-square it is divided by. */
-    return make_sizer(T * (width + 1), 0);
+    return make_sizer(T * (width + 1) + arena, 0);
 
   case SDSGE_SHOCK_EXPONENTIAL:
   case SDSGE_SHOCK_GAMMA:
