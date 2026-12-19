@@ -6,6 +6,7 @@
 
 #include "core.h"
 #include <stddef.h>
+#include <string.h>
 
 void sdsge_assemble_transition(const f64 *SDSGE_RESTRICT p,
                                const f64 *SDSGE_RESTRICT f, const i64 n_state,
@@ -79,17 +80,9 @@ void sdsge_affine_observations(const f64 *SDSGE_RESTRICT states,
                                const f64 *SDSGE_RESTRICT C,
                                const f64 *SDSGE_RESTRICT d,
                                f64 *SDSGE_RESTRICT out, i64 T, i64 m, i64 n) {
-  for (i64 t = 0; t < T; ++t) {
-    const f64 *row = states + t * n;
-    f64 *ot = out + t * m;
-    for (i64 i = 0; i < m; ++i) {
-      const f64 *Ci = C + i * n;
-      f64 s = d[i];
-      for (i64 j = 0; j < n; ++j)
-        s += Ci[j] * row[j];
-      ot[i] = s;
-    }
-  }
+  for (i64 t = 0; t < T; ++t)
+    memcpy(out + t * m, d, (size_t)m * sizeof(f64));
+  sdsge_matmul_abt_acc(states, C, 1.0, out, T, n, m);
 }
 
 arena_size sdsge_simulate_second_order_pruned_arena_size(const i64 nx,

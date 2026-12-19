@@ -285,7 +285,7 @@ static int ukf_hot_loop(const ukf_inputs *in, f64 *SDSGE_RESTRICT arena,
       if (cache) {
         f64 *Cv = cache->Cv + t * nv * nz;
         sdsge_matmul_atb(WD_v, D_z, Cv, n_sig, nv, nz);
-        sdsge_matmul_abt_sub(Pvy, W, Cv, nv, no, nz);
+        sdsge_matmul_abt_acc(Pvy, W, -1.0, Cv, nv, no, nz);
       }
 
       /* Every cross with a is w_i * gamma * A_chol @ (x_{+j} - x_{-j}): the
@@ -310,7 +310,7 @@ static int ukf_hot_loop(const ukf_inputs *in, f64 *SDSGE_RESTRICT arena,
 
         f64 *C = cache->C + t * na * nz;
         memcpy(C, dz, (size_t)(na * nz) * sizeof(f64));
-        sdsge_matmul_abt_sub(dyw, W, C, na, no, nz);
+        sdsge_matmul_abt_acc(dyw, W, -1.0, C, na, no, nz);
         sdsge_trmm_lower_inplace(P_chol, C, wi * gamma, nz, nz);
         if (ne > 0)
           sdsge_trmm_lower_inplace(Q_chol, C + nz * nz, wi * gamma, ne, nz);
