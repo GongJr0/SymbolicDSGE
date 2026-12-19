@@ -10,7 +10,10 @@ per-call time on each path, ``sdsge/blas``, and ``base/best`` (baseline over
 the faster path). Per kernel it gives the smallest work from which BLAS is
 faster at every larger size.
 
-``--load`` formats a saved run instead of timing.
+``--panel`` times the transposed products at tall shapes, rows x inner x cols,
+over the product of ``--rows``, ``--inner``, and ``--cols``; the table and its
+crossover are per (rows, inner), across cols. ``--load`` formats a saved run
+instead of timing.
 """
 
 from __future__ import annotations
@@ -34,7 +37,13 @@ def _run(path: str, args: argparse.Namespace) -> dict:
         str(exe_path(path)),
         "--batches", str(args.batches),
         "--target-ns", str(args.target_ms * 1e6),
-        *(["--sizes", ",".join(map(str, args.sizes))] if args.sizes else []),
+        *(["--panel"] if args.panel else []),
+        *(
+            arg
+            for flag in ("sizes", "rows", "inner", "cols")
+            if getattr(args, flag)
+            for arg in (f"--{flag}", ",".join(map(str, getattr(args, flag))))
+        ),
         *args.kernels,
     ]  # fmt: skip
     out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
@@ -47,9 +56,9 @@ def _run(path: str, args: argparse.Namespace) -> dict:
             key, _, value = line[2:].partition(" ")
             run["meta"][key] = value
         elif line:
-            name, n, work, check, *samples = line.split("\t")
+            name, shape, work, check, *samples = line.split("\t")
             run["rows"].append(
-                (name, int(n), int(work), float(check), [float(s) for s in samples])
+                (name, shape, int(work), float(check), [float(s) for s in samples])
             )
     return run
 
@@ -80,12 +89,12 @@ def collect(args: argparse.Namespace) -> dict:
             run = _run(path, args)
             data.update(run["meta"])
             data["kernels"] = run["kernels"]
-            for name, n, work, check, samples in run["rows"]:
-                data["work"].setdefault(name, {})[str(n)] = work
-                data["check"][path].setdefault(name, {})[str(n)] = check
-                data["samples"][path].setdefault(name, {}).setdefault(
-                    str(n), []
-                ).extend(samples)
+            for name, shape, work, check, samples in run["rows"]:
+                data["work"].setdefault(name, {})[shape] = work
+                data["check"][path].setdefault(name, {})[shape] = check
+                data["samples"][path].setdefault(name, {}).setdefault(shape, []).extend(
+                    samples
+                )
     return data
 
 
@@ -102,6 +111,31 @@ def _ns(x: float) -> str:
     return f"{x:.0f}" if x >= 100 else f"{x:.1f}"
 
 
+def _table(data: dict, name: str, shapes: dict[str, str], col: str) -> list[str]:
+    """Rows for `shapes` (key -> printed label) and their crossover."""
+    lines = [
+        f"{col:>5} {'work':>10} {'baseline':>10} {'sdsge':>10} {'blas':>10}"
+        f" {'sdsge/blas':>10} {'base/best':>9} {'relerr':>8}"
+    ]
+    works, ratios = [], []
+    for key, shown in shapes.items():
+        work = data["work"][name][key]
+        b, s, l = (float(np.median(data["samples"][p][name][key])) for p in PATHS)
+        ref = data["check"]["sdsge"][name][key]
+        relerr = max(
+            abs(data["check"][p][name][key] - ref) / max(1.0, abs(ref)) for p in PATHS
+        )
+        works.append(work)
+        ratios.append(s / l)
+        lines.append(
+            f"{shown:>5} {work:>10} {_ns(b):>10} {_ns(s):>10} {_ns(l):>10}"
+            f" {s / l:>10.2f} {b / min(s, l):>9.2f} {relerr:>8.1e}"
+        )
+    cross = _crossover(works, [r > 1 for r in ratios])
+    lines.append(f"BLAS faster from work {cross if cross is not None else 'never'}")
+    return lines
+
+
 def summarize(data: dict) -> str:
     lines = [
         f"# {data['config']}",
@@ -111,32 +145,26 @@ def summarize(data: dict) -> str:
         " calls, a small advantage these times leave out",
         "# times are median ns per call",
     ]
-    head = (
-        f"{'n':>5} {'work':>10} {'baseline':>10} {'sdsge':>10} {'blas':>10}"
-        f" {'sdsge/blas':>10} {'base/best':>9} {'relerr':>8}"
-    )
     for name, macro in data["kernels"].items():
         if macro is None:
             label = "candidate, not dispatched"
         else:
             value = data["build"]["thresholds"].get(macro)
             label = f"{macro} = {'never' if value is None else value}"
-        lines += ["", f"{name}  ({label})", head]
-        works, ratios = [], []
-        for n, work in data["work"][name].items():
-            b, s, l = (float(np.median(data["samples"][p][name][n])) for p in PATHS)
-            ref = data["check"]["sdsge"][name][n]
-            relerr = max(
-                abs(data["check"][p][name][n] - ref) / max(1.0, abs(ref)) for p in PATHS
-            )
-            works.append(work)
-            ratios.append(s / l)
-            lines.append(
-                f"{n:>5} {work:>10} {_ns(b):>10} {_ns(s):>10} {_ns(l):>10}"
-                f" {s / l:>10.2f} {b / min(s, l):>9.2f} {relerr:>8.1e}"
-            )
-        cross = _crossover(works, [r > 1 for r in ratios])
-        lines.append(f"BLAS faster from work {cross if cross is not None else 'never'}")
+        if data.get("mode") != "panel":
+            shapes = {key: key for key in data["work"][name]}
+            lines += ["", f"{name}  ({label})", *_table(data, name, shapes, "n")]
+            continue
+        groups: dict[tuple[str, str], dict[str, str]] = {}
+        for key in data["work"][name]:
+            rows, inner, cols = key.split("x")
+            groups.setdefault((rows, inner), {})[key] = cols
+        for (rows, inner), shapes in groups.items():
+            lines += [
+                "",
+                f"{name}  ({label})  rows {rows}, inner {inner}",
+                *_table(data, name, shapes, "cols"),
+            ]
     return "\n".join(lines)
 
 
@@ -147,6 +175,10 @@ def main() -> None:
     parser.add_argument("--target-ms", type=float, default=2.0)
     parser.add_argument("--kernels", nargs="+", default=[])
     parser.add_argument("--sizes", nargs="+", type=int, default=[])
+    parser.add_argument("--panel", action="store_true")
+    parser.add_argument("--rows", nargs="+", type=int, default=[])
+    parser.add_argument("--inner", nargs="+", type=int, default=[])
+    parser.add_argument("--cols", nargs="+", type=int, default=[])
     parser.add_argument("--output-dir", type=Path, default=Path("bench_out/linalg"))
     parser.add_argument("--load", type=Path)
     args = parser.parse_args()
@@ -159,11 +191,12 @@ def main() -> None:
         data = collect(args)
         out = Path(__file__).resolve().parents[1] / args.output_dir
         out.mkdir(parents=True, exist_ok=True)
-        (out / "linalg.json").write_text(json.dumps(data))
+        suffix = "_panel" if args.panel else ""
+        (out / f"linalg{suffix}.json").write_text(json.dumps(data))
     table = summarize(data)
     print(table)
     if args.load is None:
-        (out / "summary.txt").write_text(table + "\n", encoding="utf-8")
+        (out / f"summary{suffix}.txt").write_text(table + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

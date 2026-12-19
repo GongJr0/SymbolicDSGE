@@ -11,10 +11,12 @@
  * for them directly, conversions included.
  *
  * Usage: bench_linalg [--batches N] [--target-ns T] [--sizes n,n,...]
+ *                     [--panel [--rows r,..] [--inner p,..] [--cols m,..]]
  *                     [kernel ...]
- * Each data line is: kernel, n, work, output checksum, then the per-call time
- * in ns of each batch. A batch repeats the call for at least T ns. --sizes
- * replaces the default sweep. */
+ * Each data line is: kernel, n (or rowsxinnerxcols with --panel), work, output
+ * checksum, then the per-call time in ns of each batch. A batch repeats the
+ * call for at least T ns. --sizes replaces the square sweep; --panel times the
+ * transposed products over the product of rows, inner, and cols instead. */
 
 #include "sdsge_blas.h"
 #include "sdsge_common.h"
@@ -347,50 +349,140 @@ static const kernel KERNELS[] = {
 
 #define N_KERNELS (sizeof(KERNELS) / sizeof(KERNELS[0]))
 
+/* Panel shapes: A(rows, inner) @ B(cols, inner)^T, the tall product the
+ * time-panel call sites hand the gemm kernels. work = rows * inner * cols. */
+typedef struct {
+  i64 rows, inner, cols;
+  f64 *A, *B, *C, *w;
+} panel;
+
+static void panel_init(panel *q, i64 rows, i64 inner, i64 cols) {
+  rng_state = 0x9E3779B97F4A7C15ull;
+  q->rows = rows;
+  q->inner = inner;
+  q->cols = cols;
+  q->A = malloc((size_t)(rows * inner) * sizeof(f64));
+  q->B = malloc((size_t)(cols * inner) * sizeof(f64));
+  q->C = malloc((size_t)(rows * cols) * sizeof(f64));
+  q->w = malloc((size_t)(rows * cols) * sizeof(f64));
+  for (i64 i = 0; i < rows * inner; ++i)
+    q->A[i] = uniform();
+  for (i64 i = 0; i < cols * inner; ++i)
+    q->B[i] = uniform();
+  for (i64 i = 0; i < rows * cols; ++i)
+    q->C[i] = uniform();
+}
+
+static void panel_free(panel *q) {
+  free(q->A);
+  free(q->B);
+  free(q->C);
+  free(q->w);
+}
+
+static f64 p_matmul_abt(panel *q, f64 *t) {
+  TIME_IT(t, sdsge_matmul_abt(q->A, q->B, q->w, q->rows, q->inner, q->cols));
+  return checksum(q->w, q->rows * q->cols);
+}
+
+static f64 p_matmul_abt_acc(panel *q, f64 *t) {
+  const size_t nw = (size_t)(q->rows * q->cols) * sizeof(f64);
+  TIME_IT(t, memcpy(q->w, q->C, nw);
+          sdsge_matmul_abt_acc(q->A, q->B, -1.0, q->w, q->rows, q->inner,
+                               q->cols));
+  return checksum(q->w, q->rows * q->cols);
+}
+
+typedef struct {
+  const char *name;
+  const char *threshold;
+  f64 (*run)(panel *, f64 *);
+} panel_kernel;
+
+static const panel_kernel PANEL_KERNELS[] = {
+    {"matmul_abt", "SDSGE_BLAS_GEMM_TRANS_WORK", p_matmul_abt},
+    {"matmul_abt_acc", "SDSGE_BLAS_GEMM_TRANS_WORK", p_matmul_abt_acc},
+};
+
+#define N_PANEL_KERNELS (sizeof(PANEL_KERNELS) / sizeof(PANEL_KERNELS[0]))
+
 /* Every integer through 10, then about 1.25x: order-3 work steps stay near 2x
  * and odd sizes sample the remainder handling that powers of two skip. */
 static const i64 SIZES[] = {1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 13,
                             16, 20, 25, 32, 40, 50, 64, 80, 100, 128};
+static const i64 PANEL_ROWS[] = {200, 1000};
+static const i64 PANEL_INNER[] = {1, 2, 3, 5, 8};
+static const i64 PANEL_COLS[] = {2, 4, 8, 16, 32};
 
-#define MAX_SIZES 64
+#define MAX_LIST 64
+
+typedef struct {
+  i64 v[MAX_LIST];
+  size_t n;
+} list;
+
+static list list_of(const i64 *v, size_t n) {
+  list l;
+  memcpy(l.v, v, n * sizeof(i64));
+  l.n = n;
+  return l;
+}
+
+/* Comma-separated positive integers; returns 0 on a malformed or long list. */
+static int parse_list(const char *s, list *l) {
+  char *end;
+  l->n = 0;
+  while (*s) {
+    if (l->n == MAX_LIST)
+      return 0;
+    l->v[l->n] = strtoll(s, &end, 10);
+    if (end == s || l->v[l->n] < 1)
+      return 0;
+    ++l->n;
+    s = *end == ',' ? end + 1 : end;
+  }
+  return l->n > 0;
+}
+
+static void print_samples(const f64 *t) {
+  for (int i = 0; i < g_batches; ++i)
+    printf("\t%.6g", t[i]);
+  printf("\n");
+  fflush(stdout);
+}
 
 int main(int argc, char **argv) {
-  int picked[N_KERNELS] = {0};
-  int any = 0;
-  i64 sizes[MAX_SIZES];
-  size_t n_sizes = sizeof(SIZES) / sizeof(SIZES[0]);
-  memcpy(sizes, SIZES, sizeof(SIZES));
+  const char *names[N_KERNELS];
+  size_t n_names = 0;
+  int panel_mode = 0;
+  list sizes = list_of(SIZES, sizeof(SIZES) / sizeof(SIZES[0]));
+  list rows = list_of(PANEL_ROWS, sizeof(PANEL_ROWS) / sizeof(i64));
+  list inner = list_of(PANEL_INNER, sizeof(PANEL_INNER) / sizeof(i64));
+  list cols = list_of(PANEL_COLS, sizeof(PANEL_COLS) / sizeof(i64));
   for (int i = 1; i < argc; ++i) {
-    if (strcmp(argv[i], "--batches") == 0 && i + 1 < argc) {
+    const char *a = argv[i];
+    list *target = strcmp(a, "--sizes") == 0   ? &sizes
+                   : strcmp(a, "--rows") == 0  ? &rows
+                   : strcmp(a, "--inner") == 0 ? &inner
+                   : strcmp(a, "--cols") == 0  ? &cols
+                                               : NULL;
+    if (strcmp(a, "--batches") == 0 && i + 1 < argc) {
       g_batches = atoi(argv[++i]);
-    } else if (strcmp(argv[i], "--target-ns") == 0 && i + 1 < argc) {
+    } else if (strcmp(a, "--target-ns") == 0 && i + 1 < argc) {
       g_target_ns = atof(argv[++i]);
-    } else if (strcmp(argv[i], "--sizes") == 0 && i + 1 < argc) {
-      const char *p = argv[++i];
-      char *end;
-      n_sizes = 0;
-      while (*p && n_sizes < MAX_SIZES) {
-        sizes[n_sizes] = strtoll(p, &end, 10);
-        if (end == p || sizes[n_sizes] < 1) {
-          fprintf(stderr, "sizes must be positive integers: %s\n", argv[i]);
-          return 2;
-        }
-        ++n_sizes;
-        p = *end == ',' ? end + 1 : end;
-      }
-      if (*p) {
-        fprintf(stderr, "at most %d sizes\n", MAX_SIZES);
+    } else if (strcmp(a, "--panel") == 0) {
+      panel_mode = 1;
+    } else if (target != NULL && i + 1 < argc) {
+      if (!parse_list(argv[++i], target)) {
+        fprintf(stderr, "%s takes up to %d positive integers: %s\n", a,
+                MAX_LIST, argv[i]);
         return 2;
       }
+    } else if (a[0] == '-' || n_names == N_KERNELS) {
+      fprintf(stderr, "unknown argument: %s\n", a);
+      return 2;
     } else {
-      size_t k = 0;
-      while (k < N_KERNELS && strcmp(argv[i], KERNELS[k].name) != 0)
-        ++k;
-      if (k == N_KERNELS) {
-        fprintf(stderr, "unknown argument: %s\n", argv[i]);
-        return 2;
-      }
-      picked[k] = any = 1;
+      names[n_names++] = a;
     }
   }
   if (g_batches < 1 || g_batches > MAX_BATCHES || g_target_ns <= 0.0) {
@@ -399,19 +491,54 @@ int main(int argc, char **argv) {
     return 2;
   }
 
-  printf("# config %s\n# core %s\n", sdsgeob_openblas_get_config(),
-         sdsgeob_openblas_get_corename());
-  for (size_t k = 0; k < N_KERNELS; ++k)
-    if (!any || picked[k])
-      printf("# kernel %s %s\n", KERNELS[k].name,
-             KERNELS[k].threshold ? KERNELS[k].threshold : "-");
+  const size_t n_avail = panel_mode ? N_PANEL_KERNELS : N_KERNELS;
+  int picked[N_KERNELS] = {0};
+  for (size_t j = 0; j < n_names; ++j) {
+    size_t k = 0;
+    while (k < n_avail &&
+           strcmp(names[j], panel_mode ? PANEL_KERNELS[k].name
+                                       : KERNELS[k].name) != 0)
+      ++k;
+    if (k == n_avail) {
+      fprintf(stderr, "unknown %s kernel: %s\n",
+              panel_mode ? "panel" : "square", names[j]);
+      return 2;
+    }
+    picked[k] = 1;
+  }
+
+  printf("# config %s\n# core %s\n# mode %s\n", sdsgeob_openblas_get_config(),
+         sdsgeob_openblas_get_corename(), panel_mode ? "panel" : "square");
+  for (size_t k = 0; k < n_avail; ++k) {
+    if (n_names && !picked[k])
+      continue;
+    const char *name = panel_mode ? PANEL_KERNELS[k].name : KERNELS[k].name;
+    const char *thr =
+        panel_mode ? PANEL_KERNELS[k].threshold : KERNELS[k].threshold;
+    printf("# kernel %s %s\n", name, thr ? thr : "-");
+  }
 
   f64 t[MAX_BATCHES];
-  for (size_t k = 0; k < N_KERNELS; ++k) {
-    if (any && !picked[k])
+  for (size_t k = 0; k < n_avail; ++k) {
+    if (n_names && !picked[k])
       continue;
-    for (size_t s = 0; s < n_sizes; ++s) {
-      const i64 n = sizes[s];
+    if (panel_mode) {
+      for (size_t r = 0; r < rows.n; ++r)
+        for (size_t p = 0; p < inner.n; ++p)
+          for (size_t c = 0; c < cols.n; ++c) {
+            panel q;
+            panel_init(&q, rows.v[r], inner.v[p], cols.v[c]);
+            const f64 check = PANEL_KERNELS[k].run(&q, t);
+            printf("%s\t%lldx%lldx%lld\t%lld\t%.17g", PANEL_KERNELS[k].name,
+                   (long long)q.rows, (long long)q.inner, (long long)q.cols,
+                   (long long)(q.rows * q.inner * q.cols), check);
+            print_samples(t);
+            panel_free(&q);
+          }
+      continue;
+    }
+    for (size_t s = 0; s < sizes.n; ++s) {
+      const i64 n = sizes.v[s];
       i64 work = 1;
       for (int o = 0; o < KERNELS[k].order; ++o)
         work *= n;
@@ -420,10 +547,7 @@ int main(int argc, char **argv) {
       const f64 check = KERNELS[k].run(&b, t);
       printf("%s\t%lld\t%lld\t%.17g", KERNELS[k].name, (long long)n,
              (long long)work, check);
-      for (int i = 0; i < g_batches; ++i)
-        printf("\t%.6g", t[i]);
-      printf("\n");
-      fflush(stdout);
+      print_samples(t);
       bench_free(&b);
     }
   }
