@@ -86,9 +86,13 @@ void sdsge_sym_inplace(f64 *SDSGE_RESTRICT P, i64 n) {
 void sdsge_matmul(const f64 *SDSGE_RESTRICT A, const f64 *SDSGE_RESTRICT B,
                   f64 *SDSGE_RESTRICT out, i64 n, i64 p, i64 m) {
   if (n * p * m >= SDSGE_BLAS_GEMM_NN_WORK) {
+    /* Zeroed out with beta = 1 rather than beta = 0: the same result, and
+     * OpenBLAS's beta = 0 path measured up to 1.9x slower on ARM (neoversen1
+     * kernels on Apple M2), with no difference on x86. Likewise below. */
+    memset(out, 0, (size_t)(n * m) * sizeof(f64));
     sdsgeob_cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, (blasint)n,
                         (blasint)m, (blasint)p, 1.0, A, (blasint)p, B,
-                        (blasint)m, 0.0, out, (blasint)m);
+                        (blasint)m, 1.0, out, (blasint)m);
     return;
   }
   for (i64 i = 0; i < n; ++i) {
@@ -125,9 +129,10 @@ void sdsge_matmul_plus_c(const f64 *SDSGE_RESTRICT A,
 void sdsge_matmul_atb(const f64 *SDSGE_RESTRICT A, const f64 *SDSGE_RESTRICT B,
                       f64 *SDSGE_RESTRICT out, i64 n, i64 p, i64 m) {
   if (n * p * m >= SDSGE_BLAS_GEMM_TRANS_WORK) {
+    memset(out, 0, (size_t)(p * m) * sizeof(f64));
     sdsgeob_cblas_dgemm(CblasRowMajor, CblasTrans, CblasNoTrans, (blasint)p,
                         (blasint)m, (blasint)n, 1.0, A, (blasint)p, B,
-                        (blasint)m, 0.0, out, (blasint)m);
+                        (blasint)m, 1.0, out, (blasint)m);
     return;
   }
   /* Row-contraction accumulated row-by-row (matches sdsge_gram's order, and is
@@ -147,9 +152,10 @@ void sdsge_matmul_atb(const f64 *SDSGE_RESTRICT A, const f64 *SDSGE_RESTRICT B,
 void sdsge_matmul_abt(const f64 *SDSGE_RESTRICT A, const f64 *SDSGE_RESTRICT B,
                       f64 *SDSGE_RESTRICT out, i64 n, i64 p, i64 m) {
   if (n * p * m >= SDSGE_BLAS_GEMM_TRANS_WORK) {
+    memset(out, 0, (size_t)(n * m) * sizeof(f64));
     sdsgeob_cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasTrans, (blasint)n,
                         (blasint)m, (blasint)p, 1.0, A, (blasint)p, B,
-                        (blasint)p, 0.0, out, (blasint)m);
+                        (blasint)p, 1.0, out, (blasint)m);
     return;
   }
   for (i64 i = 0; i < n; ++i) {
