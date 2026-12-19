@@ -5,12 +5,10 @@
 """Time sdsge_linalg's hand-written loops, BLAS, and the shipped dispatch.
 
 Each round runs the three builds from build_linalg.py in shuffled order, and
-batches pool over rounds. Per kernel and size the table gives the median and
-standard deviation of the per-call time on each path, ``sdsge/blas``, ``sep``
-(the median gap ``sdsge - blas`` in standard deviations of the faster path),
-and ``base/best`` (baseline over the faster path). Per kernel it gives the
-smallest work from which BLAS is faster at every larger size, and the smallest
-from which it is faster by at least one standard deviation.
+batches pool over rounds. Per kernel and size the table gives the median
+per-call time on each path, ``sdsge/blas``, and ``base/best`` (baseline over
+the faster path). Per kernel it gives the smallest work from which BLAS is
+faster at every larger size.
 
 ``--load`` formats a saved run instead of timing.
 """
@@ -85,11 +83,6 @@ def collect(args: argparse.Namespace) -> dict:
     return data
 
 
-def _stats(samples: list[float]) -> tuple[float, float]:
-    x = np.asarray(samples)
-    return float(np.median(x)), float(x.std(ddof=1)) if x.size > 1 else 0.0
-
-
 def _crossover(works: list[int], wins: list[bool]) -> int | None:
     found = None
     for work, win in zip(reversed(works), reversed(wins)):
@@ -110,11 +103,11 @@ def summarize(data: dict) -> str:
         f" batches of >= {data['target_ms']} ms",
         f"# {data['build']['cc']} without LTO: the library build can inline sdsge"
         " calls, a small advantage these times leave out",
-        "# times are ns per call as median (sd); * marks |sep| < 1",
+        "# times are median ns per call",
     ]
     head = (
-        f"{'n':>5} {'work':>10} {'baseline':>19} {'sdsge':>19} {'blas':>19}"
-        f" {'sdsge/blas':>10} {'sep':>7} {'base/best':>9} {'relerr':>8}"
+        f"{'n':>5} {'work':>10} {'baseline':>10} {'sdsge':>10} {'blas':>10}"
+        f" {'sdsge/blas':>10} {'base/best':>9} {'relerr':>8}"
     )
     for name, macro in data["kernels"].items():
         if macro is None:
@@ -123,34 +116,21 @@ def summarize(data: dict) -> str:
             value = data["build"]["thresholds"].get(macro)
             label = f"{macro} = {'never' if value is None else value}"
         lines += ["", f"{name}  ({label})", head]
-        works, ratios, seps = [], [], []
+        works, ratios = [], []
         for n, work in data["work"][name].items():
-            (b, bsd), (s, ssd), (l, lsd) = (
-                _stats(data["samples"][p][name][n]) for p in PATHS
-            )
-            fast_sd = ssd if s <= l else lsd
-            sep = (s - l) / fast_sd if fast_sd > 0 else float(np.sign(s - l)) * np.inf
+            b, s, l = (float(np.median(data["samples"][p][name][n])) for p in PATHS)
             ref = data["check"]["sdsge"][name][n]
             relerr = max(
                 abs(data["check"][p][name][n] - ref) / max(1.0, abs(ref)) for p in PATHS
             )
             works.append(work)
             ratios.append(s / l)
-            seps.append(sep)
-            cells = [
-                f"{_ns(m)} ({_ns(sd)})" for m, sd in ((b, bsd), (s, ssd), (l, lsd))
-            ]
             lines.append(
-                f"{n:>5} {work:>10} {cells[0]:>19} {cells[1]:>19} {cells[2]:>19}"
-                f" {s / l:>10.2f} {sep:>6.1f}{'*' if abs(sep) < 1 else ' '}"
-                f" {b / min(s, l):>9.2f} {relerr:>8.1e}"
+                f"{n:>5} {work:>10} {_ns(b):>10} {_ns(s):>10} {_ns(l):>10}"
+                f" {s / l:>10.2f} {b / min(s, l):>9.2f} {relerr:>8.1e}"
             )
         cross = _crossover(works, [r > 1 for r in ratios])
-        cross_sd = _crossover(works, [s >= 1 for s in seps])
-        lines.append(
-            f"BLAS faster from work {cross if cross is not None else 'never'},"
-            f" by 1 sd from {cross_sd if cross_sd is not None else 'never'}"
-        )
+        lines.append(f"BLAS faster from work {cross if cross is not None else 'never'}")
     return "\n".join(lines)
 
 
