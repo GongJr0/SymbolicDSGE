@@ -13,16 +13,20 @@
 
 /* Smallest problem handed to BLAS or LAPACK: the product of the operand
  * dimensions for matrix products and triangular solves, the order for
- * Cholesky. Off x86 the matvec loops beat BLAS at every size measured (up to
- * 256). The left triangular solve keeps every right-hand side in its inner
- * loop, so it holds out longer than the right forms, which solve one row at a
- * time. benchmarks/linalg overrides each one at compile time to time both
- * paths. */
+ * Cholesky. Values are measured on x86-64 and ARM64; off x86 the matvec loops
+ * beat BLAS at every size measured. The left triangular solve keeps every
+ * right-hand side in its inner loop, so it holds out longer than the right
+ * forms, which solve one row at a time. benchmarks/linalg overrides each one
+ * at compile time to time both paths. */
 #ifndef SDSGE_BLAS_GEMM_NN_WORK
-#define SDSGE_BLAS_GEMM_NN_WORK 512
+#define SDSGE_BLAS_GEMM_NN_WORK 216
 #endif
 #ifndef SDSGE_BLAS_GEMM_TRANS_WORK
+#if defined(__x86_64__) || defined(_M_X64)
 #define SDSGE_BLAS_GEMM_TRANS_WORK 512
+#else
+#define SDSGE_BLAS_GEMM_TRANS_WORK 216
+#endif
 #endif
 #ifndef SDSGE_BLAS_GEMV_N_WORK
 #if defined(__x86_64__) || defined(_M_X64)
@@ -42,13 +46,25 @@
 #define SDSGE_BLAS_TRSM_RIGHT_WORK 512
 #endif
 #ifndef SDSGE_BLAS_TRSM_LEFT_WORK
+#if defined(__x86_64__) || defined(_M_X64)
 #define SDSGE_BLAS_TRSM_LEFT_WORK 4096
+#else
+#define SDSGE_BLAS_TRSM_LEFT_WORK 32768
+#endif
 #endif
 #ifndef SDSGE_BLAS_SYRK_WORK
+#if defined(__x86_64__) || defined(_M_X64)
 #define SDSGE_BLAS_SYRK_WORK 13824
+#else
+#define SDSGE_BLAS_SYRK_WORK 32768
+#endif
 #endif
 #ifndef SDSGE_LAPACK_CHOL_ORDER
-#define SDSGE_LAPACK_CHOL_ORDER 16
+#if defined(__x86_64__) || defined(_M_X64)
+#define SDSGE_LAPACK_CHOL_ORDER 25
+#else
+#define SDSGE_LAPACK_CHOL_ORDER 13
+#endif
 #endif
 
 void sdsge_zero_mat(f64 *SDSGE_RESTRICT out, i64 r, i64 c) {
