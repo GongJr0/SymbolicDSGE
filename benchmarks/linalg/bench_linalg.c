@@ -1,0 +1,362 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ege Güney Kıymaç
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+/* sdsge_linalg kernels at square sizes, single thread. build_linalg.py builds
+ * this three ways: shipped thresholds (baseline), every threshold forced to
+ * the hand-written loops (sdsge), and every threshold forced to BLAS (blas).
+ * Candidate kernels do not dispatch yet; the blas build calls BLAS or LAPACK
+ * for them directly, conversions included.
+ *
+ * Usage: bench_linalg [--batches N] [--target-ns T] [kernel ...]
+ * Each data line is: kernel, n, work, output checksum, then the per-call time
+ * in ns of each batch. A batch repeats the call for at least T ns. */
+
+#include "sdsge_blas.h"
+#include "sdsge_common.h"
+#include "sdsge_linalg.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+static double now_ns(void) {
+  static LARGE_INTEGER freq;
+  LARGE_INTEGER t;
+  if (!freq.QuadPart)
+    QueryPerformanceFrequency(&freq);
+  QueryPerformanceCounter(&t);
+  return (double)t.QuadPart * 1e9 / (double)freq.QuadPart;
+}
+#else
+#include <time.h>
+static double now_ns(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (double)ts.tv_sec * 1e9 + (double)ts.tv_nsec;
+}
+#endif
+
+#define MAX_BATCHES 256
+
+static int g_batches = 5;
+static double g_target_ns = 2e6;
+
+#define TIME_IT(t, ...)                                                        \
+  do {                                                                         \
+    long reps_ = 1;                                                            \
+    for (;;) {                                                                 \
+      double t0_ = now_ns();                                                   \
+      for (long r_ = 0; r_ < reps_; ++r_) {                                    \
+        __VA_ARGS__;                                                           \
+      }                                                                        \
+      if (now_ns() - t0_ >= g_target_ns)                                       \
+        break;                                                                 \
+      reps_ *= 2;                                                              \
+    }                                                                          \
+    for (int k_ = 0; k_ < g_batches; ++k_) {                                   \
+      double t0_ = now_ns();                                                   \
+      for (long r_ = 0; r_ < reps_; ++r_) {                                    \
+        __VA_ARGS__;                                                           \
+      }                                                                        \
+      (t)[k_] = (now_ns() - t0_) / (double)reps_;                              \
+    }                                                                          \
+  } while (0)
+
+typedef struct {
+  i64 n;
+  lapack_int n32;
+  f64 *A, *B, *C, *S, *L, *x, *y; /* S = A A^T + n I is SPD, L its factor */
+  f64 *w, *v;                     /* n*n and n outputs */
+  i64 *piv64;
+  lapack_int *piv32;
+} bench;
+
+static u64 rng_state;
+
+static f64 uniform(void) {
+  rng_state ^= rng_state << 13;
+  rng_state ^= rng_state >> 7;
+  rng_state ^= rng_state << 17;
+  return (f64)(rng_state >> 11) * (2.0 / 9007199254740992.0) - 1.0;
+}
+
+/* Inputs come from plain loops: every build sees the same bits. */
+static void bench_init(bench *b, i64 n) {
+  const size_t nn = (size_t)(n * n) * sizeof(f64);
+  const size_t nv = (size_t)n * sizeof(f64);
+  rng_state = 0x9E3779B97F4A7C15ull;
+  b->n = n;
+  b->n32 = (lapack_int)n;
+  b->A = malloc(nn);
+  b->B = malloc(nn);
+  b->C = malloc(nn);
+  b->S = malloc(nn);
+  b->L = calloc((size_t)(n * n), sizeof(f64));
+  b->w = malloc(nn);
+  b->x = malloc(nv);
+  b->y = malloc(nv);
+  b->v = malloc(nv);
+  b->piv64 = malloc((size_t)n * sizeof(i64));
+  b->piv32 = malloc((size_t)n * sizeof(lapack_int));
+  for (i64 i = 0; i < n * n; ++i) {
+    b->A[i] = uniform();
+    b->B[i] = uniform();
+    b->C[i] = uniform();
+  }
+  for (i64 i = 0; i < n; ++i) {
+    b->x[i] = uniform();
+    b->y[i] = uniform();
+  }
+  for (i64 i = 0; i < n; ++i)
+    for (i64 j = 0; j < n; ++j) {
+      f64 s = i == j ? (f64)n : 0.0;
+      for (i64 k = 0; k < n; ++k)
+        s += b->A[i * n + k] * b->A[j * n + k];
+      b->S[i * n + j] = s;
+    }
+  for (i64 j = 0; j < n; ++j)
+    for (i64 i = j; i < n; ++i) {
+      f64 s = b->S[i * n + j];
+      for (i64 k = 0; k < j; ++k)
+        s -= b->L[i * n + k] * b->L[j * n + k];
+      b->L[i * n + j] = i == j ? sqrt(s) : s / b->L[j * n + j];
+    }
+}
+
+static void bench_free(bench *b) {
+  free(b->A);
+  free(b->B);
+  free(b->C);
+  free(b->S);
+  free(b->L);
+  free(b->w);
+  free(b->x);
+  free(b->y);
+  free(b->v);
+  free(b->piv64);
+  free(b->piv32);
+}
+
+static f64 checksum(const f64 *a, i64 len) {
+  f64 s = 0.0;
+  for (i64 i = 0; i < len; ++i)
+    s += a[i] * (1.0 + (f64)(i % 7) / 7.0);
+  return s;
+}
+
+static f64 k_matmul(bench *b, f64 *t) {
+  const i64 n = b->n;
+  TIME_IT(t, sdsge_matmul(b->A, b->B, b->w, n, n, n));
+  return checksum(b->w, n * n);
+}
+
+static f64 k_matmul_plus_c(bench *b, f64 *t) {
+  const i64 n = b->n;
+  TIME_IT(t, sdsge_matmul_plus_c(b->A, b->B, b->C, b->w, n, n, n));
+  return checksum(b->w, n * n);
+}
+
+static f64 k_matmul_atb(bench *b, f64 *t) {
+  const i64 n = b->n;
+  TIME_IT(t, sdsge_matmul_atb(b->A, b->B, b->w, n, n, n));
+  return checksum(b->w, n * n);
+}
+
+static f64 k_matmul_abt(bench *b, f64 *t) {
+  const i64 n = b->n;
+  TIME_IT(t, sdsge_matmul_abt(b->A, b->B, b->w, n, n, n));
+  return checksum(b->w, n * n);
+}
+
+static f64 k_matmul_abt_plus_c(bench *b, f64 *t) {
+  const i64 n = b->n;
+  TIME_IT(t, sdsge_matmul_abt_plus_c(b->A, b->B, b->C, b->w, n, n, n));
+  return checksum(b->w, n * n);
+}
+
+static f64 k_matvec(bench *b, f64 *t) {
+  const i64 n = b->n;
+  TIME_IT(t, sdsge_matvec(b->A, b->x, b->v, n, n));
+  return checksum(b->v, n);
+}
+
+static f64 k_matvec_plus_vec(bench *b, f64 *t) {
+  const i64 n = b->n;
+  TIME_IT(t, sdsge_matvec_plus_vec(b->A, b->x, b->y, b->v, n, n));
+  return checksum(b->v, n);
+}
+
+static f64 k_matvec_atb(bench *b, f64 *t) {
+  const i64 n = b->n;
+  TIME_IT(t, sdsge_matvec_atb(b->A, b->x, b->v, n, n));
+  return checksum(b->v, n);
+}
+
+static f64 k_matvec_atb_plus_vec(bench *b, f64 *t) {
+  const i64 n = b->n;
+  TIME_IT(t, sdsge_matvec_atb_plus_vec(b->A, b->x, b->y, b->v, n, n));
+  return checksum(b->v, n);
+}
+
+static f64 k_chol(bench *b, f64 *t) {
+  const i64 n = b->n;
+  TIME_IT(t, sdsge_chol(b->S, 0.0, b->w, n));
+  return checksum(b->w, n * n);
+}
+
+static f64 k_dot(bench *b, f64 *t) {
+  volatile f64 sink = 0.0;
+#ifdef SDSGE_BENCH_BLAS
+  TIME_IT(t, sink = sdsgeob_cblas_ddot(b->n32, b->x, 1, b->y, 1));
+#else
+  TIME_IT(t, sink = sdsge_dot(b->x, b->y, b->n));
+#endif
+  return sink;
+}
+
+static f64 k_forward_subst(bench *b, f64 *t) {
+  const i64 n = b->n;
+  const size_t nv = (size_t)n * sizeof(f64);
+#ifdef SDSGE_BENCH_BLAS
+  TIME_IT(t, memcpy(b->v, b->y, nv);
+          sdsgeob_cblas_dtrsv(CblasRowMajor, CblasLower, CblasNoTrans,
+                              CblasNonUnit, b->n32, b->L, b->n32, b->v, 1));
+#else
+  TIME_IT(t, memcpy(b->v, b->y, nv); sdsge_forward_subst(b->L, b->v, b->v, n));
+#endif
+  return checksum(b->v, n);
+}
+
+/* Row-major lower L is column-major upper: LAPACK runs with uplo 'U'. */
+static f64 k_chol_solve(bench *b, f64 *t) {
+  const i64 n = b->n;
+#ifdef SDSGE_BENCH_BLAS
+  const size_t nn = (size_t)(n * n) * sizeof(f64);
+  const size_t nv = (size_t)n * sizeof(f64);
+  const char uplo = 'U';
+  const lapack_int one = 1;
+  lapack_int info;
+  TIME_IT(t, memcpy(b->w, b->S, nn); memcpy(b->v, b->y, nv);
+          sdsgeob_dpotrf_(&uplo, &b->n32, b->w, &b->n32, &info, 1);
+          sdsgeob_dpotrs_(&uplo, &b->n32, &one, b->w, &b->n32, b->v, &b->n32,
+                          &info, 1));
+#else
+  TIME_IT(t, sdsge_chol_solve(b->S, b->y, b->v, b->w, n));
+#endif
+  return checksum(b->v, n);
+}
+
+/* LAPACK factors the column-major view A^T; trans 'T' solves A x = y. */
+static f64 k_lu_solve(bench *b, f64 *t) {
+  const i64 n = b->n;
+  const size_t nn = (size_t)(n * n) * sizeof(f64);
+#ifdef SDSGE_BENCH_BLAS
+  const size_t nv = (size_t)n * sizeof(f64);
+  const char trans = 'T';
+  const lapack_int one = 1;
+  lapack_int info;
+  TIME_IT(t, memcpy(b->w, b->A, nn); memcpy(b->v, b->y, nv);
+          sdsgeob_dgetrf_(&b->n32, &b->n32, b->w, &b->n32, b->piv32, &info);
+          sdsgeob_dgetrs_(&trans, &b->n32, &one, b->w, &b->n32, b->piv32, b->v,
+                          &b->n32, &info, 1));
+#else
+  TIME_IT(t, memcpy(b->w, b->A, nn); sdsge_lu_factor_inplace(b->w, b->piv64, n);
+          sdsge_lu_solve(b->w, b->piv64, b->y, b->v, n, 1));
+#endif
+  return checksum(b->v, n);
+}
+
+/* work = n^order: the quantity the kernel's threshold compares against.
+ * threshold names the sdsge_linalg.c macro; NULL marks a candidate. */
+typedef struct {
+  const char *name;
+  int order;
+  const char *threshold;
+  f64 (*run)(bench *, f64 *);
+} kernel;
+
+static const kernel KERNELS[] = {
+    {"matmul", 3, "SDSGE_BLAS_GEMM_NN_WORK", k_matmul},
+    {"matmul_plus_c", 3, "SDSGE_BLAS_GEMM_NN_WORK", k_matmul_plus_c},
+    {"matmul_atb", 3, "SDSGE_BLAS_GEMM_TRANS_WORK", k_matmul_atb},
+    {"matmul_abt", 3, "SDSGE_BLAS_GEMM_TRANS_WORK", k_matmul_abt},
+    {"matmul_abt_plus_c", 3, "SDSGE_BLAS_GEMM_TRANS_WORK", k_matmul_abt_plus_c},
+    {"matvec", 2, "SDSGE_BLAS_GEMV_N_WORK", k_matvec},
+    {"matvec_plus_vec", 2, "SDSGE_BLAS_GEMV_N_WORK", k_matvec_plus_vec},
+    {"matvec_atb", 2, "SDSGE_BLAS_GEMV_T_WORK", k_matvec_atb},
+    {"matvec_atb_plus_vec", 2, "SDSGE_BLAS_GEMV_T_WORK", k_matvec_atb_plus_vec},
+    {"chol", 1, "SDSGE_LAPACK_CHOL_ORDER", k_chol},
+    {"dot", 1, NULL, k_dot},
+    {"forward_subst", 2, NULL, k_forward_subst},
+    {"chol_solve", 1, NULL, k_chol_solve},
+    {"lu_solve", 1, NULL, k_lu_solve},
+};
+
+#define N_KERNELS (sizeof(KERNELS) / sizeof(KERNELS[0]))
+
+static const i64 SIZES[] = {1,  2,  3,  4,  6,  8,   12,  16,
+                            24, 32, 48, 64, 96, 128, 192, 256};
+
+int main(int argc, char **argv) {
+  int picked[N_KERNELS] = {0};
+  int any = 0;
+  for (int i = 1; i < argc; ++i) {
+    if (strcmp(argv[i], "--batches") == 0 && i + 1 < argc) {
+      g_batches = atoi(argv[++i]);
+    } else if (strcmp(argv[i], "--target-ns") == 0 && i + 1 < argc) {
+      g_target_ns = atof(argv[++i]);
+    } else {
+      size_t k = 0;
+      while (k < N_KERNELS && strcmp(argv[i], KERNELS[k].name) != 0)
+        ++k;
+      if (k == N_KERNELS) {
+        fprintf(stderr, "unknown argument: %s\n", argv[i]);
+        return 2;
+      }
+      picked[k] = any = 1;
+    }
+  }
+  if (g_batches < 1 || g_batches > MAX_BATCHES || g_target_ns <= 0.0) {
+    fprintf(stderr, "batches must be in [1, %d], target-ns positive\n",
+            MAX_BATCHES);
+    return 2;
+  }
+
+  printf("# config %s\n# core %s\n", sdsgeob_openblas_get_config(),
+         sdsgeob_openblas_get_corename());
+  for (size_t k = 0; k < N_KERNELS; ++k)
+    if (!any || picked[k])
+      printf("# kernel %s %s\n", KERNELS[k].name,
+             KERNELS[k].threshold ? KERNELS[k].threshold : "-");
+
+  f64 t[MAX_BATCHES];
+  for (size_t k = 0; k < N_KERNELS; ++k) {
+    if (any && !picked[k])
+      continue;
+    for (size_t s = 0; s < sizeof(SIZES) / sizeof(SIZES[0]); ++s) {
+      const i64 n = SIZES[s];
+      i64 work = 1;
+      for (int o = 0; o < KERNELS[k].order; ++o)
+        work *= n;
+      bench b;
+      bench_init(&b, n);
+      const f64 check = KERNELS[k].run(&b, t);
+      printf("%s\t%lld\t%lld\t%.17g", KERNELS[k].name, (long long)n,
+             (long long)work, check);
+      for (int i = 0; i < g_batches; ++i)
+        printf("\t%.6g", t[i]);
+      printf("\n");
+      fflush(stdout);
+      bench_free(&b);
+    }
+  }
+  return 0;
+}

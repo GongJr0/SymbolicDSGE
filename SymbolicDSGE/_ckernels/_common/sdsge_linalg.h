@@ -10,9 +10,9 @@
 #include "sdsge_common.h"
 
 /* Dense linear-algebra primitives shared across the native subsystems. Plain C
- * on C-contiguous, row-major f64 buffers; no CPython, NumPy, or BLAS. Buffers
- * are caller-allocated and never alias unless a function documents otherwise.
- */
+ * on C-contiguous, row-major f64 buffers; no CPython or NumPy. Problems past
+ * the thresholds in sdsge_linalg.c go to BLAS or LAPACK. Buffers are
+ * caller-allocated and never alias unless a function documents otherwise. */
 
 /* out(r,c) := 0 */
 void sdsge_zero_mat(f64 *out, i64 r, i64 c);
