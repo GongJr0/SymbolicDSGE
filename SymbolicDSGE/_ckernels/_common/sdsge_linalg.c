@@ -12,8 +12,9 @@
 #include <string.h>
 
 /* Smallest problem handed to BLAS or LAPACK: the product of the operand
- * dimensions for matrix products, the order for Cholesky. Off x86 the matvec
- * loops beat BLAS at every size measured (up to 256). benchmarks/linalg
+ * dimensions for matrix products and triangular solves, the order for
+ * Cholesky. Off x86 the matvec loops beat BLAS at every size measured (up to
+ * 256). TRSM and SYRK are unmeasured and stay on the loops. benchmarks/linalg
  * overrides each one at compile time to time both paths. */
 #ifndef SDSGE_BLAS_GEMM_NN_WORK
 #define SDSGE_BLAS_GEMM_NN_WORK 512
@@ -34,6 +35,12 @@
 #else
 #define SDSGE_BLAS_GEMV_T_WORK INT64_MAX
 #endif
+#endif
+#ifndef SDSGE_BLAS_TRSM_WORK
+#define SDSGE_BLAS_TRSM_WORK INT64_MAX
+#endif
+#ifndef SDSGE_BLAS_SYRK_WORK
+#define SDSGE_BLAS_SYRK_WORK INT64_MAX
 #endif
 #ifndef SDSGE_LAPACK_CHOL_ORDER
 #define SDSGE_LAPACK_CHOL_ORDER 16
@@ -389,6 +396,93 @@ void sdsge_backward_subst_chol_t(const f64 *SDSGE_RESTRICT L, const f64 *b,
     for (i64 j = i + 1; j < n; ++j)
       s += L[j * n + i] * out[j];
     out[i] = (b[i] - s) / L[i * n + i];
+  }
+}
+
+void sdsge_trsm_right_lower_t(const f64 *SDSGE_RESTRICT L, const f64 *B,
+                              f64 *out, i64 n, i64 m) {
+  if (n * m * m >= SDSGE_BLAS_TRSM_WORK) {
+    if (out != B)
+      memcpy(out, B, (size_t)(n * m) * sizeof(f64));
+    sdsgeob_cblas_dtrsm(CblasRowMajor, CblasRight, CblasLower, CblasTrans,
+                        CblasNonUnit, (blasint)n, (blasint)m, 1.0, L,
+                        (blasint)m, out, (blasint)m);
+    return;
+  }
+  for (i64 i = 0; i < n; ++i)
+    sdsge_forward_subst(L, B + i * m, out + i * m, m);
+}
+
+void sdsge_trsm_right_lower(const f64 *SDSGE_RESTRICT L, const f64 *B,
+                            f64 *out, i64 n, i64 m) {
+  if (n * m * m >= SDSGE_BLAS_TRSM_WORK) {
+    if (out != B)
+      memcpy(out, B, (size_t)(n * m) * sizeof(f64));
+    sdsgeob_cblas_dtrsm(CblasRowMajor, CblasRight, CblasLower, CblasNoTrans,
+                        CblasNonUnit, (blasint)n, (blasint)m, 1.0, L,
+                        (blasint)m, out, (blasint)m);
+    return;
+  }
+  for (i64 i = 0; i < n; ++i)
+    sdsge_backward_subst_chol_t(L, B + i * m, out + i * m, m);
+}
+
+/* out may alias B: row i of B is read before row i of out is written, and the
+ * update reads only rows j < i of out, which are final. */
+void sdsge_trsm_left_lower(const f64 *SDSGE_RESTRICT L, const f64 *B, f64 *out,
+                           i64 m, i64 n) {
+  if (m * m * n >= SDSGE_BLAS_TRSM_WORK) {
+    if (out != B)
+      memcpy(out, B, (size_t)(m * n) * sizeof(f64));
+    sdsgeob_cblas_dtrsm(CblasRowMajor, CblasLeft, CblasLower, CblasNoTrans,
+                        CblasNonUnit, (blasint)m, (blasint)n, 1.0, L,
+                        (blasint)m, out, (blasint)n);
+    return;
+  }
+  for (i64 i = 0; i < m; ++i) {
+    f64 *Xi = out + i * n;
+    const f64 *Bi = B + i * n;
+    for (i64 c = 0; c < n; ++c)
+      Xi[c] = Bi[c];
+    for (i64 j = 0; j < i; ++j) {
+      const f64 l = L[i * m + j];
+      const f64 *Xj = out + j * n;
+      for (i64 c = 0; c < n; ++c)
+        Xi[c] -= l * Xj[c];
+    }
+    const f64 d = L[i * m + i];
+    for (i64 c = 0; c < n; ++c)
+      Xi[c] /= d;
+  }
+}
+
+void sdsge_syrk_downdate(const f64 *SDSGE_RESTRICT P,
+                         const f64 *SDSGE_RESTRICT W, f64 *SDSGE_RESTRICT out,
+                         i64 n, i64 m) {
+  if (n * n * m >= SDSGE_BLAS_SYRK_WORK) {
+    /* beta = 0 leaves out unread, so P enters in the mirror pass. */
+    sdsgeob_cblas_dsyrk(CblasRowMajor, CblasLower, CblasNoTrans, (blasint)n,
+                        (blasint)m, -1.0, W, (blasint)m, 0.0, out, (blasint)n);
+    for (i64 i = 0; i < n; ++i) {
+      for (i64 j = 0; j <= i; ++j) {
+        const f64 v = P[i * n + j] + out[i * n + j];
+        out[i * n + j] = v;
+        out[j * n + i] = v;
+      }
+    }
+    return;
+  }
+  for (i64 i = 0; i < n; ++i) {
+    const f64 *Wi = W + i * m;
+    for (i64 j = 0; j <= i; ++j) {
+      const f64 *Wj = W + j * m;
+      f64 s = 0.0;
+      for (i64 k = 0; k < m; ++k)
+        s += Wi[k] * Wj[k];
+      const f64 v = P[i * n + j] - s;
+      out[i * n + j] = v;
+      out[j * n + i] = v;
+    }
   }
 }
 

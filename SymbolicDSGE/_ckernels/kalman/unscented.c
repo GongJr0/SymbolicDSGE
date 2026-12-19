@@ -408,7 +408,7 @@ static arena_size ukf_smooth_loop_arena(const i64 n_state, const i64 n_ctrl,
                                         const i64 n_exog, const i64 n_obs) {
   const i64 nz = 2 * n_state;
   const arena_size fwd_arena = ukf_arena_size(n_state, n_ctrl, n_exog, n_obs);
-  const arena_size smooth_arena = make_sizer(3 * nz + 5 * nz * nz, 0);
+  const arena_size smooth_arena = make_sizer(3 * nz + 4 * nz * nz, 0);
   return sdsge_max_arena(fwd_arena, smooth_arena);
 }
 arena_size ukf_smooth_arena_size(const i64 n_state, const i64 n_ctrl,
@@ -448,8 +448,7 @@ int ukf_smooth(const ukf_inputs *in, f64 *SDSGE_RESTRICT arena,
   f64 *Plag = q + nz;
   f64 *dP = Plag + nz * nz;
   f64 *Lp = dP + nz * nz;
-  f64 *G = Lp + nz * nz;
-  f64 *tmp = G + nz * nz;
+  f64 *tmp = Lp + nz * nz;
 
   memcpy(out->x1_smooth + (T - 1) * ns, fwd->x1_filt + (T - 1) * ns,
          (size_t)ns * sizeof(f64));
@@ -496,13 +495,12 @@ int ukf_smooth(const ukf_inputs *in, f64 *SDSGE_RESTRICT arena,
     sdsge_matvec_plus_vec(Ct + ns * nz, q, zlag + ns,
                           out->x2_smooth + (t - 1) * ns, ns, nz);
 
-    /* Each period's cache entry is read once, so the gain whitens it in
-     * place. */
+    /* Each period's cache entry is read once, so the gain forms in place. */
     kf_whiten_pc_t(Lp, Ct, nz, nz);
-    kf_gain_from_whitened(Lp, Ct, G, nz, nz);
+    kf_gain_from_whitened(Lp, Ct, Ct, nz, nz);
     f64 *Ps_prev = out->P_smooth + (t - 1) * nz * nz;
-    sdsge_matmul(G, dP, tmp, nz, nz, nz);
-    sdsge_matmul_abt_plus_c(tmp, G, Plag, Ps_prev, nz, nz, nz);
+    sdsge_matmul(Ct, dP, tmp, nz, nz, nz);
+    sdsge_matmul_abt_plus_c(tmp, Ct, Plag, Ps_prev, nz, nz, nz);
 
     if (in->symmetrize) {
       sdsge_sym_inplace(Ps_prev, nz);

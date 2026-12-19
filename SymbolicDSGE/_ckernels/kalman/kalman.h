@@ -51,14 +51,14 @@ void kf_pc_t(const f64 *P_pred, const f64 *C, f64 *out, i64 n, i64 m);
  * L is the m×m chol of S. */
 void kf_whiten_pc_t(const f64 *L, f64 *PCt, i64 n, i64 m);
 
-/* out K(n,m) := W(n,m) L^{-1}, the gain from its whitened form. */
+/* out K(n,m) := W(n,m) L^{-1}, the gain from its whitened form. out may alias
+ * W. */
 void kf_gain_from_whitened(const f64 *L, const f64 *W, f64 *out, i64 n, i64 m);
 
 /* out G(m,n) := L^{-1} C(m,n), the whitened measurement. */
 void kf_whiten_meas(const f64 *L, const f64 *C, f64 *out, i64 m, i64 n);
 
-/* out(n,n) := P_pred - W(n,m) W^T. Each product is formed once and
- * subtracted from both mirrored entries. */
+/* out(n,n) := P_pred - W(n,m) W^T from the lower triangle, mirrored. */
 void kf_cov_downdate(const f64 *P_pred, const f64 *W, f64 *out, i64 n, i64 m);
 
 /* out(n) := x_pred(n) + K(n,m) @ v(m) */

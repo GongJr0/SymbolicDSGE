@@ -83,6 +83,20 @@ void sdsge_forward_subst(const f64 *L, const f64 *b, f64 *out, i64 n);
  * alias b. */
 void sdsge_backward_subst_chol_t(const f64 *L, const f64 *b, f64 *out, i64 n);
 
+/* out(n,m) := B(n,m) @ L(m,m)^-T for lower-triangular L. out may alias B. */
+void sdsge_trsm_right_lower_t(const f64 *L, const f64 *B, f64 *out, i64 n,
+                              i64 m);
+
+/* out(n,m) := B(n,m) @ L(m,m)^-1 for lower-triangular L. out may alias B. */
+void sdsge_trsm_right_lower(const f64 *L, const f64 *B, f64 *out, i64 n, i64 m);
+
+/* out(m,n) := L(m,m)^-1 @ B(m,n) for lower-triangular L. out may alias B. */
+void sdsge_trsm_left_lower(const f64 *L, const f64 *B, f64 *out, i64 m, i64 n);
+
+/* out(n,n) := P(n,n) - W(n,m) @ W(n,m)^T, computed on the lower triangle and
+ * mirrored. out must not alias P or W. */
+void sdsge_syrk_downdate(const f64 *P, const f64 *W, f64 *out, i64 n, i64 m);
+
 /* ---- Gram-matrix / normal-equation helpers (regression, diagnostics) ---- */
 
 /* G(p,p) := X(n,p)^T X(n,p). Lower triangle accumulated row-by-row (matching
