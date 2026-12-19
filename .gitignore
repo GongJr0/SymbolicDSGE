@@ -240,3 +240,6 @@ SymbolicDSGE/_ckernels/**/_*.c
 
 # cibuildwheel output
 wheelhouse/
+
+# Benchmark outputs
+benchmarks/bench_out/

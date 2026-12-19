@@ -34,83 +34,34 @@ void kf_measurement_cov(const f64 *SDSGE_RESTRICT C,
 
 void kf_pc_t(const f64 *SDSGE_RESTRICT P_pred, const f64 *SDSGE_RESTRICT C,
              f64 *SDSGE_RESTRICT out, i64 n, i64 m) {
-  for (i64 i = 0; i < n; ++i) {
-    for (i64 j = 0; j < m; ++j) {
-      f64 s = 0.0;
-      for (i64 k = 0; k < n; ++k)
-        s += P_pred[i * n + k] * C[j * n + k];
-      out[i * m + j] = s;
-    }
-  }
+  sdsge_matmul_abt(P_pred, C, out, n, n, m);
 }
 
 void kf_whiten_pc_t(const f64 *SDSGE_RESTRICT L, f64 *SDSGE_RESTRICT PCt, i64 n,
                     i64 m) {
-  for (i64 i = 0; i < n; ++i) {
-    sdsge_forward_subst(L, PCt + i * m, PCt + i * m, m);
-  }
+  sdsge_trsm_right_lower_t(L, PCt, PCt, n, m);
 }
 
-void kf_gain_from_whitened(const f64 *SDSGE_RESTRICT L,
-                           const f64 *SDSGE_RESTRICT W, f64 *SDSGE_RESTRICT out,
+void kf_gain_from_whitened(const f64 *SDSGE_RESTRICT L, const f64 *W, f64 *out,
                            i64 n, i64 m) {
-  for (i64 i = 0; i < n; ++i) {
-    sdsge_backward_subst_chol_t(L, W + i * m, out + i * m, m);
-  }
+  sdsge_trsm_right_lower(L, W, out, n, m);
 }
 
 void kf_whiten_meas(const f64 *SDSGE_RESTRICT L, const f64 *SDSGE_RESTRICT C,
                     f64 *SDSGE_RESTRICT out, i64 m, i64 n) {
-  for (i64 i = 0; i < m; ++i) {
-    f64 *Gi = out + i * n;
-    const f64 *Ci = C + i * n;
-    for (i64 c = 0; c < n; ++c) {
-      Gi[c] = Ci[c];
-    }
-
-    for (i64 j = 0; j < i; ++j) {
-      const f64 l = L[i * m + j];
-      const f64 *Gj = out + j * n;
-      for (i64 c = 0; c < n; ++c) {
-        Gi[c] -= l * Gj[c];
-      }
-    }
-
-    const f64 d = L[i * m + i];
-    for (i64 c = 0; c < n; ++c) {
-      Gi[c] /= d;
-    }
-  }
+  sdsge_trsm_left_lower(L, C, out, m, n);
 }
 
 void kf_cov_downdate(const f64 *SDSGE_RESTRICT P_pred,
                      const f64 *SDSGE_RESTRICT W, f64 *SDSGE_RESTRICT out,
                      i64 n, i64 m) {
-  for (i64 i = 0; i < n; ++i) {
-    const f64 *Wi = W + i * m;
-    for (i64 j = 0; j <= i; ++j) {
-      const f64 *Wj = W + j * m;
-
-      f64 s = 0.0;
-      for (i64 k = 0; k < m; ++k) {
-        s += Wi[k] * Wj[k];
-      }
-
-      out[i * n + j] = P_pred[i * n + j] - s;
-      out[j * n + i] = P_pred[j * n + i] - s;
-    }
-  }
+  sdsge_syrk_downdate(P_pred, W, out, n, m);
 }
 
 void kf_state_update(const f64 *SDSGE_RESTRICT x_pred,
                      const f64 *SDSGE_RESTRICT K, const f64 *SDSGE_RESTRICT v,
                      f64 *SDSGE_RESTRICT out, i64 n, i64 m) {
-  for (i64 i = 0; i < n; ++i) {
-    f64 s = x_pred[i];
-    for (i64 j = 0; j < m; ++j)
-      s += K[i * m + j] * v[j];
-    out[i] = s;
-  }
+  sdsge_matvec_plus_vec(K, v, x_pred, out, n, m);
 }
 
 void kf_identity_minus(const f64 *SDSGE_RESTRICT A, f64 *SDSGE_RESTRICT out,
@@ -131,30 +82,17 @@ void kf_joseph_cov(const f64 *SDSGE_RESTRICT K, const f64 *SDSGE_RESTRICT C,
   sdsge_matmul(K, C, KC, n, m, n);
   kf_identity_minus(KC, I_minus_KC, n);
   sdsge_matmul(I_minus_KC, P_pred, temp_nn, n, n, n);
-  sdsge_matmul_abt(temp_nn, I_minus_KC, out, n, n, n);
   sdsge_matmul(K, R, temp_nm, n, m, m);
-  for (i64 i = 0; i < n; ++i) {
-    for (i64 j = 0; j < n; ++j) {
-      f64 s = 0.0;
-      for (i64 k = 0; k < m; ++k)
-        s += temp_nm[i * m + k] * K[j * m + k];
-      out[i * n + j] += s;
-    }
-  }
+  /* KC is dead once I - KC is formed; it holds K R K^T. */
+  sdsge_matmul_abt(temp_nm, K, KC, n, m, n);
+  sdsge_matmul_abt_plus_c(temp_nn, I_minus_KC, KC, out, n, n, n);
 }
 
 void kf_build_bqbt(const f64 *SDSGE_RESTRICT B, const f64 *SDSGE_RESTRICT Q,
                    f64 *SDSGE_RESTRICT temp_nk, f64 *SDSGE_RESTRICT out, i64 n,
                    i64 k) {
   sdsge_matmul(B, Q, temp_nk, n, k, k);
-  for (i64 i = 0; i < n; ++i) {
-    for (i64 j = 0; j < n; ++j) {
-      f64 s = 0.0;
-      for (i64 l = 0; l < k; ++l)
-        s += temp_nk[i * k + l] * B[j * k + l];
-      out[i * n + j] = s;
-    }
-  }
+  sdsge_matmul_abt(temp_nk, B, out, n, k, n);
   sdsge_sym_inplace(out, n);
 }
 

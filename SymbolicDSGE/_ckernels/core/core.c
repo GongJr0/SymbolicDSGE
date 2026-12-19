@@ -6,6 +6,7 @@
 
 #include "core.h"
 #include <stddef.h>
+#include <string.h>
 
 void sdsge_assemble_transition(const f64 *SDSGE_RESTRICT p,
                                const f64 *SDSGE_RESTRICT f, const i64 n_state,
@@ -51,24 +52,16 @@ void sdsge_simulate_linear_states(
   f64 *SDSGE_RESTRICT cur = arena;
   f64 *SDSGE_RESTRICT next = arena + n;
 
-  for (i64 i = 0; i < n; ++i) {
-    cur[i] = x0[i];
-  }
+  memcpy(cur, x0, (size_t)n * sizeof(f64));
 
+  /* The shock term has no lag: every row of out takes its B e_t first, and the
+   * recursion adds A x_{t-1} into the separate `next`. */
+  sdsge_matmul_abt(shock, B, out, T, k, n);
   for (i64 t = 0; t < T; ++t) {
-    const f64 *SDSGE_RESTRICT st = shock + t * k;
     f64 *SDSGE_RESTRICT row = out + t * n;
-    for (i64 i = 0; i < n; ++i) {
-      const f64 *SDSGE_RESTRICT Ai = A + i * n;
-      const f64 *SDSGE_RESTRICT Bi = B + i * k;
-      f64 s = 0.0;
-      for (i64 j = 0; j < n; ++j)
-        s += Ai[j] * cur[j];
-      for (i64 j = 0; j < k; ++j)
-        s += Bi[j] * st[j];
-      next[i] = s;
-      row[i] = ss != NULL ? s + ss[i] : s;
-    }
+    sdsge_matvec_plus_vec(A, cur, row, next, n, n);
+    for (i64 i = 0; i < n; ++i)
+      row[i] = ss != NULL ? next[i] + ss[i] : next[i];
     f64 *tmp = cur;
     cur = next;
     next = tmp;
@@ -79,17 +72,9 @@ void sdsge_affine_observations(const f64 *SDSGE_RESTRICT states,
                                const f64 *SDSGE_RESTRICT C,
                                const f64 *SDSGE_RESTRICT d,
                                f64 *SDSGE_RESTRICT out, i64 T, i64 m, i64 n) {
-  for (i64 t = 0; t < T; ++t) {
-    const f64 *row = states + t * n;
-    f64 *ot = out + t * m;
-    for (i64 i = 0; i < m; ++i) {
-      const f64 *Ci = C + i * n;
-      f64 s = d[i];
-      for (i64 j = 0; j < n; ++j)
-        s += Ci[j] * row[j];
-      ot[i] = s;
-    }
-  }
+  for (i64 t = 0; t < T; ++t)
+    memcpy(out + t * m, d, (size_t)m * sizeof(f64));
+  sdsge_matmul_abt_acc(states, C, 1.0, out, T, n, m);
 }
 
 arena_size sdsge_simulate_second_order_pruned_arena_size(const i64 nx,

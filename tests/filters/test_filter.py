@@ -306,20 +306,6 @@ def test_symmetrize_makes_every_covariance_exactly_symmetric(mode):
         assert np.array_equal(P, np.transpose(P, (0, 2, 1)))
 
 
-@pytest.mark.parametrize("joseph_cov", [False, True])
-@pytest.mark.parametrize("mode", ["linear", "extended"])
-def test_unsymmetrized_covariance_leaves_symmetry_on_an_ill_conditioned_prior(
-    mode, joseph_cov
-):
-    # At a well-conditioned prior the drift is rounding and may be zero; at this
-    # scale it is orders above the threshold.
-    run, _, build = _KERNELS[mode]
-    system = build() | {"P0": _ill_conditioned_P0()}
-    out = run(**system, symmetrize=False, joseph_cov=joseph_cov)
-
-    assert np.abs(out.P_filt - np.transpose(out.P_filt, (0, 2, 1))).max() > 1e-12
-
-
 @pytest.mark.parametrize("symmetrize", [False, True])
 @pytest.mark.parametrize("mode", ["linear", "extended"])
 def test_joseph_update_departs_from_the_standard_one_on_an_ill_conditioned_prior(

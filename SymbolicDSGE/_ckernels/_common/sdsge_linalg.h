@@ -10,9 +10,9 @@
 #include "sdsge_common.h"
 
 /* Dense linear-algebra primitives shared across the native subsystems. Plain C
- * on C-contiguous, row-major f64 buffers; no CPython, NumPy, or BLAS. Buffers
- * are caller-allocated and never alias unless a function documents otherwise.
- */
+ * on C-contiguous, row-major f64 buffers; no CPython or NumPy. Problems past
+ * the thresholds in sdsge_linalg.c go to BLAS or LAPACK. Buffers are
+ * caller-allocated and never alias unless a function documents otherwise. */
 
 /* out(r,c) := 0 */
 void sdsge_zero_mat(f64 *out, i64 r, i64 c);
@@ -39,6 +39,10 @@ void sdsge_matmul_abt(const f64 *A, const f64 *B, f64 *out, i64 n, i64 p,
 /* out(n,m) := A(n,p) @ B(m,p)^T + C(n,m) */
 void sdsge_matmul_abt_plus_c(const f64 *A, const f64 *B, const f64 *C, f64 *out,
                              i64 n, i64 p, i64 m);
+
+/* out(n,m) += alpha * A(n,p) @ B(m,p)^T */
+void sdsge_matmul_abt_acc(const f64 *A, const f64 *B, f64 alpha, f64 *out,
+                          i64 n, i64 p, i64 m);
 
 /* out(n) := A(n,m) @ x(m) */
 void sdsge_matvec(const f64 *A, const f64 *x, f64 *out, i64 n, i64 m);
@@ -82,6 +86,20 @@ void sdsge_forward_subst(const f64 *L, const f64 *b, f64 *out, i64 n);
 /* Solve L^T x = b using lower-triangular L(n,n); writes x into out(n). out may
  * alias b. */
 void sdsge_backward_subst_chol_t(const f64 *L, const f64 *b, f64 *out, i64 n);
+
+/* out(n,m) := B(n,m) @ L(m,m)^-T for lower-triangular L. out may alias B. */
+void sdsge_trsm_right_lower_t(const f64 *L, const f64 *B, f64 *out, i64 n,
+                              i64 m);
+
+/* out(n,m) := B(n,m) @ L(m,m)^-1 for lower-triangular L. out may alias B. */
+void sdsge_trsm_right_lower(const f64 *L, const f64 *B, f64 *out, i64 n, i64 m);
+
+/* out(m,n) := L(m,m)^-1 @ B(m,n) for lower-triangular L. out may alias B. */
+void sdsge_trsm_left_lower(const f64 *L, const f64 *B, f64 *out, i64 m, i64 n);
+
+/* out(n,n) := P(n,n) - W(n,m) @ W(n,m)^T, computed on the lower triangle and
+ * mirrored. out must not alias P or W. */
+void sdsge_syrk_downdate(const f64 *P, const f64 *W, f64 *out, i64 n, i64 m);
 
 /* ---- Gram-matrix / normal-equation helpers (regression, diagnostics) ---- */
 

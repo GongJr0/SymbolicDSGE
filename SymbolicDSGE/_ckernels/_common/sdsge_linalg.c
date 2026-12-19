@@ -5,10 +5,67 @@
  */
 
 #include "sdsge_linalg.h"
+#include "sdsge_blas.h"
 #include <float.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Smallest problem handed to BLAS or LAPACK: the product of the operand
+ * dimensions for matrix products and triangular solves, the order for
+ * Cholesky. Values are measured on x86-64 and ARM64; off x86 the matvec loops
+ * beat BLAS at every size measured. The left triangular solve keeps every
+ * right-hand side in its inner loop, so it holds out longer than the right
+ * forms, which solve one row at a time. benchmarks/linalg overrides each one
+ * at compile time to time both paths. */
+#ifndef SDSGE_BLAS_GEMM_NN_WORK
+#define SDSGE_BLAS_GEMM_NN_WORK 216
+#endif
+#ifndef SDSGE_BLAS_GEMM_TRANS_WORK
+#if defined(__x86_64__) || defined(_M_X64)
+#define SDSGE_BLAS_GEMM_TRANS_WORK 512
+#else
+#define SDSGE_BLAS_GEMM_TRANS_WORK 216
+#endif
+#endif
+#ifndef SDSGE_BLAS_GEMV_N_WORK
+#if defined(__x86_64__) || defined(_M_X64)
+#define SDSGE_BLAS_GEMV_N_WORK 576
+#else
+#define SDSGE_BLAS_GEMV_N_WORK INT64_MAX
+#endif
+#endif
+#ifndef SDSGE_BLAS_GEMV_T_WORK
+#if defined(__x86_64__) || defined(_M_X64)
+#define SDSGE_BLAS_GEMV_T_WORK 256
+#else
+#define SDSGE_BLAS_GEMV_T_WORK INT64_MAX
+#endif
+#endif
+#ifndef SDSGE_BLAS_TRSM_RIGHT_WORK
+#define SDSGE_BLAS_TRSM_RIGHT_WORK 512
+#endif
+#ifndef SDSGE_BLAS_TRSM_LEFT_WORK
+#if defined(__x86_64__) || defined(_M_X64)
+#define SDSGE_BLAS_TRSM_LEFT_WORK 4096
+#else
+#define SDSGE_BLAS_TRSM_LEFT_WORK 32768
+#endif
+#endif
+#ifndef SDSGE_BLAS_SYRK_WORK
+#if defined(__x86_64__) || defined(_M_X64)
+#define SDSGE_BLAS_SYRK_WORK 13824
+#else
+#define SDSGE_BLAS_SYRK_WORK 32768
+#endif
+#endif
+#ifndef SDSGE_LAPACK_CHOL_ORDER
+#if defined(__x86_64__) || defined(_M_X64)
+#define SDSGE_LAPACK_CHOL_ORDER 25
+#else
+#define SDSGE_LAPACK_CHOL_ORDER 13
+#endif
+#endif
 
 void sdsge_zero_mat(f64 *SDSGE_RESTRICT out, i64 r, i64 c) {
   const i64 total = r * c;
@@ -28,6 +85,16 @@ void sdsge_sym_inplace(f64 *SDSGE_RESTRICT P, i64 n) {
 
 void sdsge_matmul(const f64 *SDSGE_RESTRICT A, const f64 *SDSGE_RESTRICT B,
                   f64 *SDSGE_RESTRICT out, i64 n, i64 p, i64 m) {
+  if (n * p * m >= SDSGE_BLAS_GEMM_NN_WORK) {
+    /* Zeroed out with beta = 1 rather than beta = 0: the same result, and
+     * OpenBLAS's beta = 0 path measured up to 1.9x slower on ARM (neoversen1
+     * kernels on Apple M2), with no difference on x86. Likewise below. */
+    memset(out, 0, (size_t)(n * m) * sizeof(f64));
+    sdsgeob_cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, (blasint)n,
+                        (blasint)m, (blasint)p, 1.0, A, (blasint)p, B,
+                        (blasint)m, 1.0, out, (blasint)m);
+    return;
+  }
   for (i64 i = 0; i < n; ++i) {
     for (i64 j = 0; j < m; ++j) {
       f64 s = 0.0;
@@ -42,6 +109,13 @@ void sdsge_matmul_plus_c(const f64 *SDSGE_RESTRICT A,
                          const f64 *SDSGE_RESTRICT B,
                          const f64 *SDSGE_RESTRICT C, f64 *SDSGE_RESTRICT out,
                          i64 n, i64 p, i64 m) {
+  if (n * p * m >= SDSGE_BLAS_GEMM_NN_WORK) {
+    memcpy(out, C, (size_t)(n * m) * sizeof(f64));
+    sdsgeob_cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, (blasint)n,
+                        (blasint)m, (blasint)p, 1.0, A, (blasint)p, B,
+                        (blasint)m, 1.0, out, (blasint)m);
+    return;
+  }
   for (i64 i = 0; i < n; ++i) {
     for (i64 j = 0; j < m; ++j) {
       f64 s = 0.0;
@@ -54,6 +128,13 @@ void sdsge_matmul_plus_c(const f64 *SDSGE_RESTRICT A,
 
 void sdsge_matmul_atb(const f64 *SDSGE_RESTRICT A, const f64 *SDSGE_RESTRICT B,
                       f64 *SDSGE_RESTRICT out, i64 n, i64 p, i64 m) {
+  if (n * p * m >= SDSGE_BLAS_GEMM_TRANS_WORK) {
+    memset(out, 0, (size_t)(p * m) * sizeof(f64));
+    sdsgeob_cblas_dgemm(CblasRowMajor, CblasTrans, CblasNoTrans, (blasint)p,
+                        (blasint)m, (blasint)n, 1.0, A, (blasint)p, B,
+                        (blasint)m, 1.0, out, (blasint)m);
+    return;
+  }
   /* Row-contraction accumulated row-by-row (matches sdsge_gram's order, and is
    * cache-optimal: A row and B row stream contiguously, out stays hot). */
   sdsge_zero_mat(out, p, m);
@@ -70,6 +151,13 @@ void sdsge_matmul_atb(const f64 *SDSGE_RESTRICT A, const f64 *SDSGE_RESTRICT B,
 
 void sdsge_matmul_abt(const f64 *SDSGE_RESTRICT A, const f64 *SDSGE_RESTRICT B,
                       f64 *SDSGE_RESTRICT out, i64 n, i64 p, i64 m) {
+  if (n * p * m >= SDSGE_BLAS_GEMM_TRANS_WORK) {
+    memset(out, 0, (size_t)(n * m) * sizeof(f64));
+    sdsgeob_cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasTrans, (blasint)n,
+                        (blasint)m, (blasint)p, 1.0, A, (blasint)p, B,
+                        (blasint)p, 1.0, out, (blasint)m);
+    return;
+  }
   for (i64 i = 0; i < n; ++i) {
     for (i64 j = 0; j < m; ++j) {
       f64 s = 0.0;
@@ -84,6 +172,13 @@ void sdsge_matmul_abt_plus_c(const f64 *SDSGE_RESTRICT A,
                              const f64 *SDSGE_RESTRICT B,
                              const f64 *SDSGE_RESTRICT C,
                              f64 *SDSGE_RESTRICT out, i64 n, i64 p, i64 m) {
+  if (n * p * m >= SDSGE_BLAS_GEMM_TRANS_WORK) {
+    memcpy(out, C, (size_t)(n * m) * sizeof(f64));
+    sdsgeob_cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasTrans, (blasint)n,
+                        (blasint)m, (blasint)p, 1.0, A, (blasint)p, B,
+                        (blasint)p, 1.0, out, (blasint)m);
+    return;
+  }
   for (i64 i = 0; i < n; ++i) {
     for (i64 j = 0; j < m; ++j) {
       f64 s = 0.0;
@@ -94,8 +189,34 @@ void sdsge_matmul_abt_plus_c(const f64 *SDSGE_RESTRICT A,
   }
 }
 
+void sdsge_matmul_abt_acc(const f64 *SDSGE_RESTRICT A,
+                          const f64 *SDSGE_RESTRICT B, f64 alpha,
+                          f64 *SDSGE_RESTRICT out, i64 n, i64 p, i64 m) {
+  if (n * p * m >= SDSGE_BLAS_GEMM_TRANS_WORK) {
+    sdsgeob_cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasTrans, (blasint)n,
+                        (blasint)m, (blasint)p, alpha, A, (blasint)p, B,
+                        (blasint)p, 1.0, out, (blasint)m);
+    return;
+  }
+  for (i64 i = 0; i < n; ++i) {
+    const f64 *Ai = A + i * p;
+    for (i64 j = 0; j < m; ++j) {
+      const f64 *Bj = B + j * p;
+      f64 s = 0.0;
+      for (i64 k = 0; k < p; ++k)
+        s += Ai[k] * Bj[k];
+      out[i * m + j] += alpha * s;
+    }
+  }
+}
+
 void sdsge_matvec(const f64 *SDSGE_RESTRICT A, const f64 *SDSGE_RESTRICT x,
                   f64 *SDSGE_RESTRICT out, i64 n, i64 m) {
+  if (n * m >= SDSGE_BLAS_GEMV_N_WORK) {
+    sdsgeob_cblas_dgemv(CblasRowMajor, CblasNoTrans, (blasint)n, (blasint)m,
+                        1.0, A, (blasint)m, x, 1, 0.0, out, 1);
+    return;
+  }
   for (i64 i = 0; i < n; ++i) {
     f64 s = 0.0;
     for (i64 j = 0; j < m; ++j)
@@ -108,6 +229,12 @@ void sdsge_matvec_plus_vec(const f64 *SDSGE_RESTRICT A,
                            const f64 *SDSGE_RESTRICT x,
                            const f64 *SDSGE_RESTRICT b, f64 *SDSGE_RESTRICT out,
                            i64 n, i64 m) {
+  if (n * m >= SDSGE_BLAS_GEMV_N_WORK) {
+    memcpy(out, b, (size_t)n * sizeof(f64));
+    sdsgeob_cblas_dgemv(CblasRowMajor, CblasNoTrans, (blasint)n, (blasint)m,
+                        1.0, A, (blasint)m, x, 1, 1.0, out, 1);
+    return;
+  }
   for (i64 i = 0; i < n; ++i) {
     f64 s = b[i];
     for (i64 j = 0; j < m; ++j)
@@ -117,6 +244,11 @@ void sdsge_matvec_plus_vec(const f64 *SDSGE_RESTRICT A,
 }
 
 void sdsge_matvec_atb(const f64 *A, const f64 *x, f64 *out, i64 n, i64 m) {
+  if (n * m >= SDSGE_BLAS_GEMV_T_WORK) {
+    sdsgeob_cblas_dgemv(CblasRowMajor, CblasTrans, (blasint)n, (blasint)m, 1.0,
+                        A, (blasint)m, x, 1, 0.0, out, 1);
+    return;
+  }
   sdsge_zero_mat(out, m, 1);
   for (i64 i = 0; i < n; ++i) {
     const f64 *Ai = A + i * m;
@@ -128,6 +260,13 @@ void sdsge_matvec_atb(const f64 *A, const f64 *x, f64 *out, i64 n, i64 m) {
 
 void sdsge_matvec_atb_plus_vec(const f64 *A, const f64 *x, const f64 *b,
                                f64 *out, i64 n, i64 m) {
+  if (n * m >= SDSGE_BLAS_GEMV_T_WORK) {
+    if (out != b)
+      memcpy(out, b, (size_t)m * sizeof(f64));
+    sdsgeob_cblas_dgemv(CblasRowMajor, CblasTrans, (blasint)n, (blasint)m, 1.0,
+                        A, (blasint)m, x, 1, 1.0, out, 1);
+    return;
+  }
   for (i64 k = 0; k < m; ++k)
     out[k] = b[k];
   for (i64 i = 0; i < n; ++i) {
@@ -187,9 +326,33 @@ f64 sdsge_logdet_from_chol(const f64 *SDSGE_RESTRICT L, i64 n) {
   return 2.0 * s;
 }
 
+/* Row-major lower L is column-major upper, hence uplo 'U'. dpotrf leaves the
+ * opposite triangle holding S; each row's part of it is zeroed once its pivot
+ * passes. */
+static int sdsge_chol_lapack(const f64 *SDSGE_RESTRICT S, f64 jitter,
+                             f64 pivot_tol, f64 *SDSGE_RESTRICT L, i64 n) {
+  const char uplo = 'U';
+  const lapack_int n32 = (lapack_int)n;
+  lapack_int info;
+  memcpy(L, S, (size_t)(n * n) * sizeof(f64));
+  if (jitter > 0.0)
+    for (i64 i = 0; i < n; ++i)
+      L[i * n + i] += jitter;
+  sdsgeob_dpotrf_(&uplo, &n32, L, &n32, &info, 1);
+  if (info != 0)
+    return SDSGE_NOT_PD;
+  for (i64 i = 0; i < n; ++i) {
+    const f64 d = L[i * n + i];
+    if (d * d <= pivot_tol)
+      return SDSGE_NOT_PD;
+    for (i64 j = i + 1; j < n; ++j)
+      L[i * n + j] = 0.0;
+  }
+  return SDSGE_OK;
+}
+
 int sdsge_chol(const f64 *SDSGE_RESTRICT S, f64 jitter, f64 *SDSGE_RESTRICT L,
                i64 n) {
-  sdsge_zero_mat(L, n, n);
   /* Scale reference for a relative positive-definiteness threshold: the
    * largest (jittered) diagonal entry. A genuinely rank-deficient matrix
    * has an exact-arithmetic pivot of zero, but in floating point that pivot
@@ -207,6 +370,9 @@ int sdsge_chol(const f64 *SDSGE_RESTRICT S, f64 jitter, f64 *SDSGE_RESTRICT L,
       scale = d;
   }
   const f64 pivot_tol = scale * (f64)n * DBL_EPSILON;
+  if (n >= SDSGE_LAPACK_CHOL_ORDER)
+    return sdsge_chol_lapack(S, jitter, pivot_tol, L, n);
+  sdsge_zero_mat(L, n, n);
   for (i64 i = 0; i < n; ++i) {
     for (i64 j = 0; j <= i; ++j) {
       f64 s = S[i * n + j];
@@ -269,15 +435,105 @@ void sdsge_forward_subst(const f64 *SDSGE_RESTRICT L, const f64 *b, f64 *out,
   }
 }
 
-/* out may alias b: descending i reads out[j] for j > i (already written)
- * and b[i] at the index about to be written. */
+/* Column sweep: once x[i] is known, row i of L (contiguous) updates every
+ * x[j < i]. Reading L^T by columns would stride L by n. */
 void sdsge_backward_subst_chol_t(const f64 *SDSGE_RESTRICT L, const f64 *b,
                                  f64 *out, i64 n) {
+  if (out != b)
+    memcpy(out, b, (size_t)n * sizeof(f64));
   for (i64 i = n - 1; i >= 0; --i) {
-    f64 s = 0.0;
-    for (i64 j = i + 1; j < n; ++j)
-      s += L[j * n + i] * out[j];
-    out[i] = (b[i] - s) / L[i * n + i];
+    const f64 *Li = L + i * n;
+    const f64 xi = out[i] / Li[i];
+    out[i] = xi;
+    for (i64 j = 0; j < i; ++j)
+      out[j] -= Li[j] * xi;
+  }
+}
+
+void sdsge_trsm_right_lower_t(const f64 *SDSGE_RESTRICT L, const f64 *B,
+                              f64 *out, i64 n, i64 m) {
+  if (n * m * m >= SDSGE_BLAS_TRSM_RIGHT_WORK) {
+    if (out != B)
+      memcpy(out, B, (size_t)(n * m) * sizeof(f64));
+    sdsgeob_cblas_dtrsm(CblasRowMajor, CblasRight, CblasLower, CblasTrans,
+                        CblasNonUnit, (blasint)n, (blasint)m, 1.0, L,
+                        (blasint)m, out, (blasint)m);
+    return;
+  }
+  for (i64 i = 0; i < n; ++i)
+    sdsge_forward_subst(L, B + i * m, out + i * m, m);
+}
+
+void sdsge_trsm_right_lower(const f64 *SDSGE_RESTRICT L, const f64 *B, f64 *out,
+                            i64 n, i64 m) {
+  if (n * m * m >= SDSGE_BLAS_TRSM_RIGHT_WORK) {
+    if (out != B)
+      memcpy(out, B, (size_t)(n * m) * sizeof(f64));
+    sdsgeob_cblas_dtrsm(CblasRowMajor, CblasRight, CblasLower, CblasNoTrans,
+                        CblasNonUnit, (blasint)n, (blasint)m, 1.0, L,
+                        (blasint)m, out, (blasint)m);
+    return;
+  }
+  for (i64 i = 0; i < n; ++i)
+    sdsge_backward_subst_chol_t(L, B + i * m, out + i * m, m);
+}
+
+/* out may alias B: row i of B is read before row i of out is written, and the
+ * update reads only rows j < i of out, which are final. */
+void sdsge_trsm_left_lower(const f64 *SDSGE_RESTRICT L, const f64 *B, f64 *out,
+                           i64 m, i64 n) {
+  if (m * m * n >= SDSGE_BLAS_TRSM_LEFT_WORK) {
+    if (out != B)
+      memcpy(out, B, (size_t)(m * n) * sizeof(f64));
+    sdsgeob_cblas_dtrsm(CblasRowMajor, CblasLeft, CblasLower, CblasNoTrans,
+                        CblasNonUnit, (blasint)m, (blasint)n, 1.0, L,
+                        (blasint)m, out, (blasint)n);
+    return;
+  }
+  for (i64 i = 0; i < m; ++i) {
+    f64 *Xi = out + i * n;
+    const f64 *Bi = B + i * n;
+    for (i64 c = 0; c < n; ++c)
+      Xi[c] = Bi[c];
+    for (i64 j = 0; j < i; ++j) {
+      const f64 l = L[i * m + j];
+      const f64 *Xj = out + j * n;
+      for (i64 c = 0; c < n; ++c)
+        Xi[c] -= l * Xj[c];
+    }
+    const f64 d = L[i * m + i];
+    for (i64 c = 0; c < n; ++c)
+      Xi[c] /= d;
+  }
+}
+
+void sdsge_syrk_downdate(const f64 *SDSGE_RESTRICT P,
+                         const f64 *SDSGE_RESTRICT W, f64 *SDSGE_RESTRICT out,
+                         i64 n, i64 m) {
+  if (n * n * m >= SDSGE_BLAS_SYRK_WORK) {
+    /* beta = 0 leaves out unread, so P enters in the mirror pass. */
+    sdsgeob_cblas_dsyrk(CblasRowMajor, CblasLower, CblasNoTrans, (blasint)n,
+                        (blasint)m, -1.0, W, (blasint)m, 0.0, out, (blasint)n);
+    for (i64 i = 0; i < n; ++i) {
+      for (i64 j = 0; j <= i; ++j) {
+        const f64 v = P[i * n + j] + out[i * n + j];
+        out[i * n + j] = v;
+        out[j * n + i] = v;
+      }
+    }
+    return;
+  }
+  for (i64 i = 0; i < n; ++i) {
+    const f64 *Wi = W + i * m;
+    for (i64 j = 0; j <= i; ++j) {
+      const f64 *Wj = W + j * m;
+      f64 s = 0.0;
+      for (i64 k = 0; k < m; ++k)
+        s += Wi[k] * Wj[k];
+      const f64 v = P[i * n + j] - s;
+      out[i * n + j] = v;
+      out[j * n + i] = v;
+    }
   }
 }
 
