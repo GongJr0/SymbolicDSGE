@@ -368,7 +368,8 @@ def test_a_custom_transform_output_shape_must_be_two_non_negative_dimensions() -
 #: Undersizing this is a scratch overrun rather than a wrong number, since
 #: ``NativeShockPlan.fill`` allocates off it and the kernel writes without a
 #: bound. Uniform and a path stage nothing: one transforms a draw at a time
-#: straight into ``out``, the other is already materialized.
+#: straight into ``out``, the other is already materialized. Past width 1 the
+#: affine families also stage the factor product, one row per period.
 ARENA_CASES = [
     pytest.param(("e_u",), np.zeros((T, 1)), 0, id="path"),
     pytest.param(("e_u", "e_v"), np.zeros((T, 2)), 0, id="path-pair"),
@@ -377,10 +378,10 @@ ARENA_CASES = [
     pytest.param(("e_u",), Shock("gamma", seed=0, a=2.0), T, id="gamma"),
     pytest.param(("e_u",), Shock("beta", seed=0, a=2.0, b=3.0), T, id="beta"),
     pytest.param(("e_u",), Shock("norm", seed=0), T, id="norm"),
-    pytest.param(("e_u", "e_v"), Shock("norm", seed=0), 2 * T, id="norm-pair"),
+    pytest.param(("e_u", "e_v"), Shock("norm", seed=0), 4 * T, id="norm-pair"),
     # The Gaussian core plus the chi-square it is divided by, one per period.
     pytest.param(("e_u",), Shock("t", seed=0, df=5), 2 * T, id="t"),
-    pytest.param(("e_u", "e_v"), Shock("t", seed=0, df=5), 3 * T, id="t-pair"),
+    pytest.param(("e_u", "e_v"), Shock("t", seed=0, df=5), 5 * T, id="t-pair"),
 ]
 
 
